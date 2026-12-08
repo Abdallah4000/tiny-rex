@@ -56,7 +56,7 @@ namespace TinyRex.UI
             help.rectTransform.At(1f, 0f, new Vector2(8f, -4f), new Vector2(38f, 38f));
             Ui.Label(help.rectTransform, "?", 26, Color.white).rectTransform.Stretch(0f, 0f, 2f, 3f);
 
-            title = Ui.Label(card, "", 32, skin.ink, TextAnchor.MiddleLeft);
+            title = Ui.Label(card, "", 36, skin.ink, TextAnchor.MiddleLeft);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
             title.rectTransform.pivot = new Vector2(0f, 1f);
@@ -102,6 +102,9 @@ namespace TinyRex.UI
             progress.color = free ? root.Skin.green : root.Skin.soft;
             SetReward(q);
             go.gameObject.SetActive(true);
+            bar.transform.parent.gameObject.SetActive(true);
+            chip.anchoredPosition = new Vector2(-196f, 0f);
+            chip.sizeDelta = new Vector2(150f, 56f);
             bg.color = root.Skin.card;
             glow.color = new Color(1f, 1f, 1f, 0f);
             chip.localScale = Vector3.one;
@@ -122,12 +125,14 @@ namespace TinyRex.UI
             card.gameObject.SetActive(true);
             celebrate = 0f;
             onCelebrated = done;
-            title.text = "Quest complete!  " + (string.IsNullOrEmpty(q.done) ? "" : q.done);
+            title.text = "Quest complete!";
             title.color = Color.white;
             progress.text = "";
-            Ui.SetFill(bar, 1f);
+            bar.transform.parent.gameObject.SetActive(false);
             SetReward(q);
             go.gameObject.SetActive(false);
+            chip.anchoredPosition = new Vector2(-20f, 0f); // the reward takes the button's place at the right end
+            chip.sizeDelta = new Vector2(190f, 72f);
             Plunkiva.Core.AudioManager.PlaySound(root.Skin.unlock);
             Plunkiva.Core.Haptics.Medium();
         }

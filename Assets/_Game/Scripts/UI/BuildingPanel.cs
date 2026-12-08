@@ -33,11 +33,16 @@ namespace TinyRex.UI
             roomButton = Ui.Btn(body, "Room", skin.star, skin.purple, () => { if (b != null) root.ShowRoom(b); }, 36);
             ((RectTransform)roomButton.transform).At(0.5f, 0f, new Vector2(0f, 4f), new Vector2(960f, 112f));
             // picture badge of the building, sitting on the card's top-left corner
-            Image badge = Ui.Img(card, skin.circle, Color.white, "Picture Badge");
-            badge.rectTransform.At(0f, 1f, new Vector2(26f, 70f), new Vector2(190f, 190f));
-            Ui.SoftShadow(badge.rectTransform, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.18f), 16f, 8f);
-            picture = Ui.Img(badge.rectTransform, null, Color.white, "Picture");
-            picture.rectTransform.Stretch(-12f, -12f, -6f, 6f);
+            // round picture badge: the building fills the circle (masked), with a white ring around it
+            Image ringBg = Ui.Img(card, skin.circle, Color.white, "Picture Badge");
+            ringBg.rectTransform.At(0f, 1f, new Vector2(26f, 70f), new Vector2(190f, 190f));
+            Ui.SoftShadow(ringBg.rectTransform, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.18f), 16f, 8f);
+            Image disc = Ui.Img(ringBg.rectTransform, skin.circle, new Color(0.86f, 0.93f, 1f), "Disc");
+            disc.rectTransform.Stretch(8f, 8f, 8f, 8f);
+            disc.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            picture = Ui.Img(disc.rectTransform, null, Color.white, "Picture");
+            picture.preserveAspect = true;
+            picture.rectTransform.Stretch(-34f, -34f, -22f, -34f); // zoomed in so the room fills the circle
             info = Row(body, 0f, 34, skin.soft, 56f);
             needIcon = Ui.Img(body, null, Color.white, "Need");
             needIcon.rectTransform.At(1f, 1f, new Vector2(0f, 0f), new Vector2(64f, 64f));
@@ -190,7 +195,7 @@ namespace TinyRex.UI
             if (b == null) return;
             if (root.Town.Model.TryHireManager(b.Id))
             {
-                root.Toast("Manager hired!");
+                root.Notify("Manager hired!", $"{b.Def.displayName} now collects its coins by itself, even while you're away.", skin.briefcase, skin.purple);
                 root.Celebrate(root.Town.ViewOf(b.Id).Center);
                 root.Town.SaveNow();
             }

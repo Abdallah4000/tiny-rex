@@ -18,11 +18,12 @@ namespace TinyRex.UI
 
         public RenderTexture Texture { get; }
 
-        public ModelStage(int size)
+        /// <param name="slot">Which stage (0, 1, …): each films in its own spot so two stages never see each other.</param>
+        public ModelStage(int size, int slot = 0)
         {
             Texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "Model Stage" };
             root = new GameObject("Model Stage");
-            root.transform.position = new Vector3(0f, -500f, 0f);
+            root.transform.position = new Vector3(slot * 200f, -500f, 0f);
             pivot = new GameObject("Pivot").transform;
             pivot.SetParent(root.transform, false);
 

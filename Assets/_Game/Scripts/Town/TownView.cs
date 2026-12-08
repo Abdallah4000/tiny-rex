@@ -96,6 +96,7 @@ namespace TinyRex.Town
 
             Quests.SyncGift();
             if (ui != null) ui.Init(this);
+            if (cameraController != null) cameraController.BlockInput = () => ui != null && ui.BlocksWorld;
             UpdateLabels();
             // butterflies around the open places, birds circling above
             if (ui != null && ui.Skin.particleMaterial != null)
@@ -233,6 +234,16 @@ namespace TinyRex.Town
             System.Array.Sort(hits, (a, c) => a.distance.CompareTo(c.distance));
             // Tapping inside a room opens the room window on the item you touched (or the whole room);
             // the building's own upgrades open from the floating badge over its corner (WorldBubbles).
+            // a dino wins over everything behind it: open its card
+            foreach (RaycastHit h in hits)
+            {
+                DinoAgent dino = h.collider.GetComponent<DinoAgent>();
+                if (dino == null) continue;
+                Haptics.Light();
+                AudioManager.PlaySound(tapSound);
+                ui?.ShowDino(dino.Dino);
+                return;
+            }
             RaycastHit hit = hits[0];
             RoomItemTag tag = null;
             foreach (RaycastHit h in hits)

@@ -74,7 +74,8 @@ namespace TinyRex.UI
 
             // stage: glow, rays, nest (back), egg (+ cracks), shell halves, dino, nest (front lip over the egg)
             stageRt = Ui.Node("Stage", body);
-            stageRt.At(0.5f, 1f, new Vector2(0f, -110f), new Vector2(800f, 760f));
+            stageRt.At(0.5f, 0.66f, Vector2.zero, new Vector2(800f, 760f)); // upper part of the screen
+            stageRt.localScale = Vector3.one * 1.15f;
             glow = Ui.Img(stageRt, skin.softGlow, Color.clear, "Glow");
             glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(900f, 900f));
             rays = Ui.Img(stageRt, skin.rays, Color.clear, "Rays");
@@ -116,38 +117,39 @@ namespace TinyRex.UI
 
             // texts (idle) and reveal texts, light on the dark sky
             Color lilac = new Color(0.86f, 0.82f, 1f);
-            count = Row(body, 890f, 50, Color.white, 74f, TextAnchor.MiddleCenter, true);
-            count.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
-            reason = Row(body, 966f, 32, lilac, 56f, TextAnchor.MiddleCenter);
-            revealName = Row(body, 884f, 60, Color.white, 84f, TextAnchor.MiddleCenter, true);
-            revealName.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
+            // the text and buttons sit at the bottom of the screen (thumb area), the egg above them
+            count = Ui.Label(body, "", 54, Color.white, TextAnchor.MiddleCenter, true, true);
+            count.rectTransform.At(0.5f, 0f, new Vector2(0f, 560f), new Vector2(900f, 76f));
+            reason = Ui.Label(body, "", 32, lilac, TextAnchor.MiddleCenter, false);
+            reason.rectTransform.At(0.5f, 0f, new Vector2(0f, 510f), new Vector2(900f, 50f));
+            revealName = Ui.Label(body, "", 62, Color.white, TextAnchor.MiddleCenter, true, true);
+            revealName.rectTransform.At(0.5f, 0f, new Vector2(0f, 560f), new Vector2(960f, 86f));
             RectTransform pill = Ui.Node("Rarity", body);
-            pill.At(0.5f, 1f, new Vector2(0f, -978f), new Vector2(320f, 70f));
+            pill.At(0.5f, 0f, new Vector2(0f, 470f), new Vector2(320f, 70f));
             rarityPill = Ui.Background(pill, skin.pill, skin.green);
             rarityPill.raycastTarget = false;
             rarityText = Ui.Label(pill, "", 36, Color.white, TextAnchor.MiddleCenter, true, true);
             rarityText.rectTransform.Stretch(16f, 16f, 4f, 6f);
-            info = Row(body, 1064f, 30, lilac, 60f, TextAnchor.MiddleCenter);
+            info = Ui.Label(body, "", 30, lilac, TextAnchor.MiddleCenter, false);
+            info.rectTransform.At(0.5f, 0f, new Vector2(0f, 400f), new Vector2(960f, 56f));
 
             // idle: the hatch chances per rarity
             nest = Ui.Img(stageRt, skin.softGlow, new Color(1f, 0.85f, 0.55f, 0.35f), "Nest Glow");
             nest.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -200f), new Vector2(700f, 260f));
             nest.transform.SetSiblingIndex(nestBack.transform.GetSiblingIndex());
             odds = Ui.Node("Odds", body);
-            odds.At(0.5f, 1f, new Vector2(0f, -1040f), new Vector2(960f, 56f));
+            odds.At(0.5f, 0f, new Vector2(0f, 420f), new Vector2(960f, 56f));
             string[] names = { "Common", "Rare", "Epic", "Legendary" };
             Color[] colors = { skin.green, skin.blue, skin.purple, skin.yellow };
             for (int i = 0; i < 4; i++)
                 oddsText[i] = Ui.Chip(odds, names[i], colors[i], new Vector2(-360f + i * 240f, 0f), new Vector2(226f, 52f), 22, 0.5f, 0.5f);
 
-            hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 52);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -1130f), new Vector2(700f, 160f));
-            buy = Ui.Btn(body, "Buy egg", skin.coin, skin.orange, Buy, 40);
-            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(-180f, -1316f), new Vector2(340f, 120f));
-            shop = Ui.Btn(body, "Shop", skin.bag, skin.blue, root.ShowShop, 40);
-            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(180f, -1316f), new Vector2(340f, 120f));
-            done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 48);
-            ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(0f, -1160f), new Vector2(700f, 150f));
+            hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 56);
+            buy = Ui.Btn(body, "Buy egg", skin.coin, skin.orange, Buy, 38);
+            ((RectTransform)buy.transform).At(0.5f, 0f, new Vector2(-195f, 60f), new Vector2(370f, 128f));
+            shop = Ui.Btn(body, "Shop", skin.bag, skin.blue, root.ShowShop, 38);
+            ((RectTransform)shop.transform).At(0.5f, 0f, new Vector2(195f, 60f), new Vector2(370f, 128f));
+            done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 52);
 
             // full-screen flash above everything in this window
             flash = Ui.Img(Rt, null, new Color(1f, 1f, 1f, 0f), "Flash");
@@ -197,7 +199,7 @@ namespace TinyRex.UI
             buy.gameObject.SetActive(!reveal);
             shop.gameObject.SetActive(!reveal);
             done.gameObject.SetActive(reveal);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(180f, -1160f) : new Vector2(0f, -1130f), reveal ? new Vector2(340f, 150f) : new Vector2(700f, 160f));
+            ((RectTransform)hatch.transform).At(0.5f, 0f, reveal ? new Vector2(195f, 160f) : new Vector2(0f, 220f), reveal ? new Vector2(370f, 150f) : new Vector2(760f, 170f));
             nest.gameObject.SetActive(true); // the nest stays: the new dino stands in it
             flash.color = new Color(1f, 1f, 1f, 0f);
             flashRt.SetAsLastSibling();
@@ -217,7 +219,7 @@ namespace TinyRex.UI
             {
                 // "Yay!" alone in the middle, or next to "Again" when there are more eggs
                 hatch.gameObject.SetActive(eggs > 0);
-                ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(eggs > 0 ? -180f : 0f, -1160f), new Vector2(eggs > 0 ? 340f : 700f, 150f));
+                ((RectTransform)done.transform).At(0.5f, 0f, new Vector2(eggs > 0 ? -195f : 0f, 160f), new Vector2(eggs > 0 ? 370f : 760f, 150f));
             }
             // hatch chances per rarity (from the species' hatch weights)
             float total = 0f;

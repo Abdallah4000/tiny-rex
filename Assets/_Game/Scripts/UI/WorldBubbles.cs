@@ -33,35 +33,71 @@ namespace TinyRex.UI
             foreach (BuildingView v in root.Town.BuildingViews)
             {
                 BuildingView view = v;
-                Button b = Ui.Btn(root.WorldLayer, "0", root.Skin.coin, Color.white, () =>
+                // coin bubble: just a big coin with the amount underneath (outlined text), tap to collect
+                RectTransform rt = IconButton(root.Skin.coin, Color.white, null, () =>
                 {
                     BuildingState s = root.Town.Model.Get(view.Id);
                     if (s != null) root.Town.CollectAt(s);
-                }, 26, root.Skin.ink);
-                var rt = (RectTransform)b.transform;
-                rt.sizeDelta = new Vector2(176f, 64f);
-                coins.Add(new CoinBubble { View = view, Rt = rt, Amount = b.GetComponentInChildren<Text>() });
+                }, out Text amount);
+                coins.Add(new CoinBubble { View = view, Rt = rt, Amount = amount });
 
-                // building badge over the room's back corner: icon + level (+ green arrow when an upgrade is affordable)
+                // building badge over the room's back corner: a house in the room's colour, its level underneath,
+                // and a green arrow when an upgrade is affordable; tap = the building's upgrade window
                 BuildingState state = root.Town.Model.Get(view.Id);
                 if (state == null) continue;
                 var badge = new Badge { View = view };
-                Button bb = Ui.Btn(root.WorldLayer, "Lv 1", root.Skin.needs[(int)state.Def.need], Color.white, () =>
+                badge.Rt = IconButton(root.Skin.home != null ? root.Skin.home : root.Skin.star, Color.white, root.Skin.needColors[(int)state.Def.need], () =>
                 {
                     BuildingState s = root.Town.Model.Get(view.Id);
                     if (s != null) root.ShowBuilding(s);
-                }, 26, root.Skin.ink);
-                badge.Rt = (RectTransform)bb.transform;
-                badge.Rt.sizeDelta = new Vector2(180f, 70f);
-                Image icon = badge.Rt.Find("Icon")?.GetComponent<Image>();
-                if (icon != null) icon.color = root.Skin.needColors[(int)state.Def.need];
-                badge.Level = bb.GetComponentInChildren<Text>();
+                }, out badge.Level);
                 Image up = Ui.Img(badge.Rt, root.Skin.circle, root.Skin.green, "Can Upgrade");
-                up.rectTransform.At(1f, 1f, new Vector2(14f, 14f), new Vector2(46f, 46f));
-                Ui.Img(up.rectTransform, root.Skin.up, Color.white, "Arrow").rectTransform.Stretch(9f, 9f, 9f, 9f);
+                up.rectTransform.At(1f, 1f, new Vector2(10f, 10f), new Vector2(40f, 40f));
+                Ui.Img(up.rectTransform, root.Skin.up, Color.white, "Arrow").rectTransform.Stretch(8f, 8f, 8f, 8f);
                 badge.Up = up;
                 buildingBadges.Add(badge);
             }
+        }
+
+        /// <summary>
+        /// Small town icon: an icon (on a coloured disc when disc != null) with an outlined label underneath, the
+        /// whole thing tappable. Used for coin piles and building badges.
+        /// </summary>
+        private RectTransform IconButton(Sprite icon, Color iconColor, Color? disc, System.Action onTap, out Text label)
+        {
+            RectTransform rt = Ui.Node("Town Icon", root.WorldLayer);
+            rt.sizeDelta = new Vector2(96f, 96f);
+            var hit = rt.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f); // invisible tap area
+            var button = rt.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => { Plunkiva.Core.AudioManager.PlaySound(root.Skin.click); onTap(); });
+            rt.gameObject.AddComponent<Plunkiva.Core.UIPressSquish>();
+            Transform parent = rt;
+            if (disc.HasValue)
+            {
+                Image d = Ui.Img(rt, root.Skin.circle, Color.white, "Ring");
+                d.rectTransform.Stretch(4f, 4f, 4f, 4f);
+                Ui.SoftShadow(d.rectTransform, new Color(0f, 0f, 0f, 0.25f), 8f, 5f);
+                Image inner = Ui.Img(d.rectTransform, root.Skin.circle, disc.Value, "Disc");
+                inner.rectTransform.Stretch(6f, 6f, 6f, 6f);
+                parent = inner.rectTransform;
+            }
+            Image ic = Ui.Img(parent, icon, iconColor, "Icon");
+            ic.rectTransform.Stretch(disc.HasValue ? 14f : 0f, disc.HasValue ? 14f : 0f, disc.HasValue ? 12f : 0f, disc.HasValue ? 16f : 0f);
+            label = Ui.Label(rt, "", 30, Color.white, TextAnchor.MiddleCenter, true);
+            label.rectTransform.At(0.5f, 0f, new Vector2(0f, -30f), new Vector2(200f, 44f));
+            var outline = label.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(root.Skin.ink.r, root.Skin.ink.g, root.Skin.ink.b, 0.9f);
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
+            return rt;
+        }
+
+        /// <summary>Town icons shrink as the camera zooms out, so they never cover the town.</summary>
+        private float IconScale()
+        {
+            float zoom = root.Town.CameraController != null ? root.Town.CameraController.Zoom : 14f;
+            return Mathf.Clamp(13f / Mathf.Max(1f, zoom), 0.45f, 1.05f);
         }
 
         private sealed class Badge
@@ -92,8 +128,10 @@ namespace TinyRex.UI
                 b.Rt.gameObject.SetActive(show);
                 if (!show) continue;
                 b.Rt.anchoredPosition = root.ScreenOf(corner);
+                b.Rt.localScale = Vector3.one * IconScale();
                 if (!refresh) continue;
-                Ui.SetText(b.Level.GetComponentInParent<Button>(), $"Lv {s.Level}");
+                string lv = $"Lv {s.Level}";
+                if (b.Level.text != lv) b.Level.text = lv;
                 bool can = model.LevelsLeft(s) > 0 && model.Wallet.CanAfford(Economy.CurrencyType.Coins, model.UpgradeCost(s, 1));
                 b.Up.gameObject.SetActive(can);
                 if (can) b.Up.rectTransform.localScale = Vector3.one * (1f + Mathf.Abs(Mathf.Sin(Time.time * 3f)) * 0.12f);
@@ -115,6 +153,7 @@ namespace TinyRex.UI
                 c.Rt.gameObject.SetActive(show);
                 if (!show) continue;
                 c.Rt.anchoredPosition = root.ScreenOf(c.View.BubbleWorld) + Vector2.up * (Mathf.Sin(Time.time * 3f + c.View.Center.x) * 8f);
+                c.Rt.localScale = Vector3.one * IconScale();
                 if (refresh)
                 {
                     string text = BigNumberFormat.Format(s.Pending);

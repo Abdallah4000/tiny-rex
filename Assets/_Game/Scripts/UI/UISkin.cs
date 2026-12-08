@@ -48,6 +48,9 @@ namespace TinyRex.UI
         [Tooltip("Need icons in NeedType order: Sleep, Food, Fun, Learning, Health, Hygiene.")]
         public Sprite[] needs = new Sprite[6];
 
+        [Tooltip("House icon (building badges, town list).")]
+        public Sprite home;
+
         [Header("Tutorial pointer")]
         [Tooltip("Glowing rounded outline fitted around a button (sliced).")]
         public Sprite focusFrame;

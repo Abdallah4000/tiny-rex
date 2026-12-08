@@ -23,7 +23,7 @@ namespace TinyRex.UI
         [SerializeField] private Vector2 referenceResolution = new Vector2(1080f, 1920f);
 
         [Tooltip("Makes the whole UI smaller (1.1 = 10% smaller) without changing any layout numbers.")]
-        [SerializeField] private float uiScaleDown = 1.1f;
+        [SerializeField] private float uiScaleDown = 1.04f;
         private float UiScaleDown => Mathf.Max(0.5f, uiScaleDown);
 
         public TownView Town { get; private set; }
@@ -39,6 +39,8 @@ namespace TinyRex.UI
         private HudPanel hud;
         private BuildingPanel building;
         private RoomPanel room;
+        private TownPanel townList;
+        private DinoInfoPanel dinoInfo;
         private UnlockPanel unlock;
         private HatchPanel hatch;
         private DinosPanel dinos;
@@ -102,6 +104,8 @@ namespace TinyRex.UI
             hud = Add(new HudPanel(this));
             building = Add(new BuildingPanel(this));
             room = Add(new RoomPanel(this));
+            townList = Add(new TownPanel(this));
+            dinoInfo = Add(new DinoInfoPanel(this));
             unlock = Add(new UnlockPanel(this));
             hatch = Add(new HatchPanel(this));
             dinos = Add(new DinosPanel(this));
@@ -127,6 +131,7 @@ namespace TinyRex.UI
             toast = Ui.Label(toastBox, "", 34, skin.ink, TextAnchor.MiddleLeft, true);
             toast.rectTransform.Stretch(100f, 30f, 6f, 8f);
             toastBox.gameObject.SetActive(false);
+            BuildNotice();
             burst = CreateBurst();
 
             Town.Bus.Subscribe<BuildingUpgraded>(OnUpgraded);
@@ -142,6 +147,7 @@ namespace TinyRex.UI
             Town.Bus.Unsubscribe<BuildingIncome>(OnIncome);
             tutorial?.Dispose();
             hatch?.Dispose();
+            dinoInfo?.Dispose();
         }
 
         private T Add<T>(T panel) where T : Panel
@@ -158,6 +164,7 @@ namespace TinyRex.UI
             bubbles.Tick();
             fx.Tick(dt);
             tutorial.Tick(dt);
+            TickNotice(dt);
             if (toastBox.gameObject.activeSelf)
             {
                 toastTime -= dt;
@@ -196,6 +203,14 @@ namespace TinyRex.UI
         }
 
         public void ShowOffline(OfflineResult r) => offline.Show(r);
+        public void ShowTown() { CloseAll(); townList.Open(); }
+
+        /// <summary>A dino's card: live model, needs, growth, job and what it earns.</summary>
+        public void ShowDino(DinoState d)
+        {
+            CloseAll();
+            dinoInfo.Show(d);
+        }
         public void ShowHatch() { CloseAll(); hatch.Open(); }
         public void ShowShop() { CloseAll(); shop.Open(); }
         public void ShowSettings() { CloseAll(); settings.Open(); }
@@ -212,6 +227,64 @@ namespace TinyRex.UI
 
         // ---------- feedback ----------
         public void Toast(string message, float seconds = 2.2f) => ShowToast(message, seconds, skin.green, skin.check);
+
+        // ---------- big notifications (manager hired, building opened, level up…) ----------
+        private RectTransform notice;
+        private Image noticeDisc, noticePic;
+        private Text noticeTitle, noticeLine;
+        private float noticeAge = -1f;
+        private const float NoticeSeconds = 2.8f;
+
+        private void BuildNotice()
+        {
+            notice = Ui.Card(TopLayer, Color.white, "Notice");
+            notice.At(0.5f, 1f, new Vector2(0f, -330f), new Vector2(940f, 190f));
+            Image glow = Ui.Img(notice, skin.softGlow, new Color(skin.yellow.r, skin.yellow.g, skin.yellow.b, 0.45f), "Glow");
+            glow.rectTransform.Stretch(-80f, -80f, -80f, -80f);
+            glow.transform.SetAsFirstSibling();
+            noticeDisc = Ui.Img(notice, skin.circle, skin.purple, "Disc");
+            noticeDisc.rectTransform.At(0f, 0.5f, new Vector2(22f, 0f), new Vector2(150f, 150f));
+            noticePic = Ui.Img(noticeDisc.rectTransform, null, Color.white, "Picture");
+            noticePic.rectTransform.Stretch(18f, 18f, 18f, 18f);
+            noticeTitle = Ui.Label(notice, "", 44, skin.ink, TextAnchor.MiddleLeft);
+            noticeTitle.rectTransform.At(0f, 1f, new Vector2(196f, -26f), new Vector2(710f, 64f));
+            noticeLine = Ui.Label(notice, "", 30, skin.soft, TextAnchor.UpperLeft, false);
+            noticeLine.rectTransform.At(0f, 1f, new Vector2(196f, -96f), new Vector2(710f, 80f));
+            notice.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            notice.gameObject.SetActive(false);
+        }
+
+        /// <summary>Big notification card with a picture (sprite on a coloured disc), a title and one line.</summary>
+        public void Notify(string title, string line, Sprite picture, Color color)
+        {
+            noticeTitle.text = title;
+            noticeLine.text = line;
+            noticeDisc.color = color;
+            noticePic.sprite = picture;
+            noticePic.enabled = picture != null;
+            noticeAge = 0f;
+            notice.gameObject.SetActive(true);
+            notice.SetAsLastSibling();
+            toastBox.gameObject.SetActive(false);
+            AudioManager.PlaySound(skin.unlock);
+            Haptics.Medium();
+        }
+
+        private void TickNotice(float dt)
+        {
+            if (noticeAge < 0f) return;
+            noticeAge += dt;
+            float inK = Mathf.Clamp01(noticeAge / 0.35f), x = inK - 1f, ease = 1f + 2.4f * x * x * x + 1.4f * x * x;
+            float outK = Mathf.Clamp01((noticeAge - NoticeSeconds) / 0.25f);
+            notice.anchoredPosition = new Vector2(0f, -330f + (1f - ease) * 260f + outK * outK * 400f);
+            notice.GetComponent<CanvasGroup>().alpha = Mathf.Clamp01(noticeAge * 5f) * (1f - outK);
+            noticePic.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(noticeAge * 6f) * 6f * Mathf.Clamp01(1.5f - noticeAge));
+            if (outK >= 1f)
+            {
+                notice.gameObject.SetActive(false);
+                noticeAge = -1f;
+            }
+        }
 
         private void ShowToast(string message, float seconds, Color color, Sprite glyph)
         {
@@ -280,14 +353,11 @@ namespace TinyRex.UI
             AudioManager.PlaySound(skin.upgrade);
             BuildingView v = Town.ViewOf(e.Id);
             if (v != null) Sparkle(v.Center + Vector3.up * 1.5f, e.MilestoneReached ? 45 : 18);
-            if (e.MilestoneReached) Toast("Milestone! Income doubled");
+            BuildingState b = Town.Model.Get(e.Id);
+            if (e.MilestoneReached && b != null) Notify("Milestone!", $"{b.Def.displayName} earns twice as much now.", skin.up, skin.green);
         }
 
-        private void OnTownLevel(TownLevelUp e)
-        {
-            Toast($"Town level {e.Level}!");
-            AudioManager.PlaySound(skin.unlock);
-        }
+        private void OnTownLevel(TownLevelUp e) => Notify($"Town level {e.Level}!", "Your town is growing. New places can open.", skin.star, skin.yellow);
 
         private void OnIncome(BuildingIncome e)
         {

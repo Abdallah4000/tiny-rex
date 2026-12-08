@@ -214,7 +214,9 @@ namespace TinyRex.UI
             if (model.TryBuyItem(b.Id, index))
             {
                 int level = b.ItemLevel(index);
-                root.Toast(level == 1 ? $"New {b.Def.items[index].displayName}!" : $"{b.Def.items[index].displayName}: {RoomItem.LevelName(level)}!");
+                RoomItem it = b.Def.items[index];
+                root.Notify(level == 1 ? $"New {it.displayName}!" : $"{it.displayName}: {RoomItem.LevelName(level)}!",
+                    $"{b.Def.displayName} earns +{it.incomePerLevel * 100f:0}% more.", it.Picture(level), level >= RoomItem.MaxLevel ? skin.yellow : skin.blue);
                 Plunkiva.Core.AudioManager.PlaySound(skin.upgrade);
                 Plunkiva.Core.Haptics.Medium();
                 Card bought = CardOf(index);

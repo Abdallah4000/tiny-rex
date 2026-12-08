@@ -48,6 +48,12 @@ namespace TinyRex.Dinos
             }
             RefreshScale();
             PlaceAtStart();
+            // tap area (the town opens the dino's card when it is touched)
+            var hit = gameObject.AddComponent<CapsuleCollider>();
+            hit.center = new Vector3(0f, 0.85f, 0f);
+            hit.radius = 0.65f;
+            hit.height = 1.9f;
+            hit.isTrigger = true;
         }
 
         public void RefreshScale() => transform.localScale = Vector3.one * town.Model.Dinos.StageScale(dino);

@@ -79,26 +79,51 @@ namespace TinyRex.UI
                 return p;
             }
 
-            // bottom bar
-            float y = 50f;
-            Button shop = Ui.Btn(Rt, null, skin.bag, skin.orange, root.ShowShop, 54);
-            ((RectTransform)shop.transform).At(0.5f, 0f, new Vector2(-430f, y), new Vector2(150f, 150f));
-            Button dinos = Ui.Btn(Rt, null, skin.dino, skin.blue, () => root.ShowDinos(false), 54);
-            ((RectTransform)dinos.transform).At(0.5f, 0f, new Vector2(-260f, y), new Vector2(150f, 150f));
-            BoostButton = Ui.Btn(Rt, "x2 BOOST", skin.bolt, skin.green, root.ShowBoost, 46);
-            ((RectTransform)BoostButton.transform).At(0.5f, 0f, new Vector2(0f, y), new Vector2(340f, 150f));
-            boostLabel = BoostButton.GetComponentInChildren<Text>();
-            HatchButton = Ui.Btn(Rt, null, skin.egg, skin.purple, root.ShowHatch, 54);
-            ((RectTransform)HatchButton.transform).At(0.5f, 0f, new Vector2(260f, y), new Vector2(150f, 150f));
-            JobsButton = Ui.Btn(Rt, null, skin.briefcase, skin.yellow, () => root.ShowDinos(true), 54);
-            ((RectTransform)JobsButton.transform).At(0.5f, 0f, new Vector2(430f, y), new Vector2(150f, 150f));
+            // bottom dock: a white bar with six round buttons and captions
+            RectTransform dock = Ui.Card(Rt, Color.white, "Dock");
+            dock.anchorMin = new Vector2(0f, 0f);
+            dock.anchorMax = new Vector2(1f, 0f);
+            dock.pivot = new Vector2(0.5f, 0f);
+            dock.offsetMin = new Vector2(14f, 12f);
+            dock.offsetMax = new Vector2(-14f, 214f);
+            float y = 62f, gap = 178f;
+            Button shop = DockButton(skin.bag, skin.orange, root.ShowShop, -2.5f * gap, y, "Shop");
+            Button dinos = DockButton(skin.dino, skin.blue, () => root.ShowDinos(false), -1.5f * gap, y, "Dinos");
+            Button town = DockButton(skin.home != null ? skin.home : skin.star, skin.green, root.ShowTown, -0.5f * gap, y, "Town");
+            BoostButton = DockButton(skin.bolt, skin.yellow, root.ShowBoost, 0.5f * gap, y, "x2 Boost");
+            boostLabel = BoostButton.transform.Find("Caption").GetComponent<Text>();
+            HatchButton = DockButton(skin.egg, skin.purple, root.ShowHatch, 1.5f * gap, y, "Hatch");
+            JobsButton = DockButton(skin.briefcase, skin.red, () => root.ShowDinos(true), 2.5f * gap, y, "Jobs");
+            _ = shop; _ = dinos; _ = town;
 
             eggBadge = Badge(HatchButton.transform, out eggBadgeRt);
             jobBadge = Badge(JobsButton.transform, out jobBadgeRt);
-            Caption(shop.transform, "Shop");
-            Caption(dinos.transform, "Dinos");
-            Caption(HatchButton.transform, "Hatch");
-            Caption(JobsButton.transform, "Jobs");
+
+            // how many babies and grown-ups live in town
+            RectTransform pop = Ui.Node("Population", Rt);
+            pop.At(0f, 0f, new Vector2(24f, 232f), new Vector2(360f, 64f));
+            Ui.SoftShadow(pop, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.14f), 12f, 6f);
+            Ui.Background(pop, skin.pill, new Color(1f, 1f, 1f, 0.95f)).raycastTarget = false;
+            Image babyIcon = Ui.Img(pop, skin.egg, Color.white, "Babies");
+            babyIcon.rectTransform.At(0f, 0.5f, new Vector2(12f, 0f), new Vector2(46f, 46f));
+            Image adultIcon = Ui.Img(pop, skin.dino, skin.blue, "Grown-ups");
+            adultIcon.rectTransform.At(0.5f, 0.5f, new Vector2(10f, 0f), new Vector2(46f, 46f));
+            babies = Ui.Label(pop, "0", 30, skin.ink, TextAnchor.MiddleLeft);
+            babies.rectTransform.At(0f, 0.5f, new Vector2(64f, 0f), new Vector2(120f, 50f));
+            adults = Ui.Label(pop, "0", 30, skin.ink, TextAnchor.MiddleLeft);
+            adults.rectTransform.At(0.5f, 0.5f, new Vector2(150f, 0f), new Vector2(150f, 50f));
+        }
+
+        private Text babies, adults;
+
+        private Button DockButton(Sprite icon, Color color, System.Action onClick, float x, float y, string caption)
+        {
+            Button b = Ui.Btn(Rt, null, icon, color, onClick, 50);
+            ((RectTransform)b.transform).At(0.5f, 0f, new Vector2(x, y), new Vector2(128f, 128f));
+            Text t = Ui.Label(b.transform, caption, 26, skin.ink, TextAnchor.MiddleCenter, true);
+            t.name = "Caption";
+            t.rectTransform.At(0.5f, 0f, new Vector2(0f, -40f), new Vector2(176f, 38f));
+            return b;
         }
 
         private Text Badge(Transform parent, out RectTransform rt)
@@ -125,7 +150,11 @@ namespace TinyRex.UI
             SetText(coins, BigNumberFormat.Format(model.Wallet.Get(CurrencyType.Coins)));
             SetText(rate, "+" + BigNumberFormat.Format(model.TotalIncomePerSecond(), 1) + " /s");
             SetText(gems, BigNumberFormat.Format(model.Wallet.Get(CurrencyType.Gems)));
-            SetText(boostLabel, model.BoostActive ? "x2  " + Duration(model.BoostSecondsLeft) : "x2 BOOST");
+            SetText(boostLabel, model.BoostActive ? Duration(model.BoostSecondsLeft) : "x2 Boost");
+            int kids = 0, grown = 0;
+            foreach (DinoState d in model.Dinos.All) { if (d.IsAdult) grown++; else kids++; }
+            SetText(babies, $"{kids} {(kids == 1 ? "baby" : "babies")}");
+            SetText(adults, $"{grown} grown");
 
             int eggs = (int)System.Math.Min(99, model.Wallet.Get(CurrencyType.Eggs).ToDouble());
             eggBadgeRt.gameObject.SetActive(eggs > 0);

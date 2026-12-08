@@ -70,7 +70,7 @@ namespace TinyRex.Buildings
                     if (look != null) look.gameObject.SetActive(level == t);
                 }
                 Transform slot = item.Find("Slot");
-                if (slot != null) slot.gameObject.SetActive(level == 0);
+                if (slot != null) slot.gameObject.SetActive(false); // empty spots stay clean until the item is bought
                 if (i == popIndex && level > 0)
                 {
                     pop = item.Find($"T{level}");

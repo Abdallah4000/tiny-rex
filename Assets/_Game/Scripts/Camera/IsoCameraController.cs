@@ -84,7 +84,10 @@ namespace TinyRex.CameraControl
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
-            if (!HandlePinch()) HandlePointer(dt);
+            // a window is open (or the pointer is over UI): the town doesn't pan or zoom under it
+            bool blocked = BlockInput != null && BlockInput();
+            if (!blocked && !HandlePinch()) HandlePointer(dt);
+            if (blocked) { pressed = false; dragging = false; }
 
             if (dragging) flying = false;
             if (flying)
@@ -97,7 +100,7 @@ namespace TinyRex.CameraControl
                 focus += velocity * dt;
                 velocity *= Mathf.Exp(-inertiaDamping * dt);
             }
-            float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+            float wheel = Mouse.current != null && !blocked && !InputHelper.IsPointerOverUI() ? Mouse.current.scroll.ReadValue().y : 0f;
             if (Mathf.Abs(wheel) > 0.01f) targetZoom *= 1f - Mathf.Sign(wheel) * wheelStep;
             targetZoom = Mathf.Clamp(targetZoom, minZoom, maxZoom);
             zoom = Mathf.Lerp(zoom, targetZoom, 1f - Mathf.Exp(-zoomSmoothing * dt));
@@ -115,6 +118,12 @@ namespace TinyRex.CameraControl
             velocity = Vector3.zero;
             if (newZoom.HasValue) targetZoom = newZoom.Value;
         }
+
+        /// <summary>When this returns true (a window is open) dragging, pinching and the mouse wheel don't move the town.</summary>
+        public System.Func<bool> BlockInput { get; set; }
+
+        /// <summary>Current orthographic size (bigger = zoomed out).</summary>
+        public float Zoom => zoom;
 
         /// <summary>True while the camera is flying to a focus point.</summary>
         public bool IsFlying => flying;

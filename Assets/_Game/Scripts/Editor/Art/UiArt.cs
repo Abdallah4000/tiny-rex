@@ -38,8 +38,14 @@ namespace TinyRex.EditorTools
             // Borders equal the corner radius, so RoundedCorners can keep corners perfectly round at any size.
             skin.panel = Sprite("Panel", 128, 128, 48, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 48), Color.white));
             // Pill button: no outline, gentle top-to-bottom gradient (tinted by the button colour at runtime).
+            // game-style pill button: a darker lip along the bottom (it looks pressable), a soft gradient face and a gloss
+            // stripe on top; greyscale so the button colour tints it
             skin.button = Sprite("Button", 128, 128, 62, c =>
-                c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 62), p => Color.Lerp(new Color(0.84f, 0.85f, 0.88f), Color.white, Mathf.Clamp01(p.y / 128f) * 1.15f)));
+            {
+                c.Fill(p => Sdf.RoundRect(p, V(64, 60), V(63, 59), 59), new Color(0.6f, 0.6f, 0.66f));                                // lip
+                c.Fill(p => Sdf.RoundRect(p, V(64, 69), V(63, 58), 58), p => Color.Lerp(new Color(0.86f, 0.86f, 0.9f), Color.white, Mathf.Clamp01((p.y - 12f) / 110f))); // face
+                c.Fill(p => Mathf.Max(Sdf.RoundRect(p, V(64, 104), V(50, 12), 12), -Sdf.RoundRect(p, V(64, 69), V(63, 58), 58) - 6f), new Color(1f, 1f, 1f, 0.45f)); // gloss
+            });
             skin.pill = Sprite("Pill", 128, 64, 31, c => c.Fill(p => Sdf.RoundRect(p, V(64, 32), V(63, 31), 31), Color.white));
             skin.shadow = Sprite("Shadow", 128, 128, 56, c => c.FillSoft(p => Sdf.RoundRect(p, V(64, 64), V(36, 36), 30), Color.white, 44f));
             skin.circle = Sprite("Circle", 128, 128, 0, c => c.Fill(p => Sdf.Circle(p, V(64, 64), 62), Color.white));
@@ -127,6 +133,12 @@ namespace TinyRex.EditorTools
                 c.Fill(cuff, new Color32(0x5B, 0x8D, 0xEF, 0xFF));
                 c.Fill(p => Sdf.Segment(p, V(58, 62), V(84, 62), 1.6f), new Color32(0xD6, 0xDA, 0xE6, 0xFF));          // finger crease
                 c.Fill(p => Sdf.Ellipse(p, V(48, 106), V(4, 7)), new Color(1f, 1f, 1f, 0.9f));
+            });
+            skin.home = Sprite("IconHome", 128, 128, 0, c =>
+            {
+                c.Fill(p => Mathf.Min(Sdf.Polygon(p, new[] { V(64, 118), V(122, 66), V(6, 66) }) - 4f, Sdf.RoundRect(p, V(64, 40), V(40, 34), 6)), Color.white);
+                c.Fill(p => Sdf.RoundRect(p, V(64, 26), V(12, 20), 5), Color.white, true); // door
+                c.Fill(p => Sdf.RoundRect(p, V(96, 104), V(7, 14), 2), Color.white);      // chimney
             });
             // glowing outline for buttons (sliced; corners kept round by RoundedCorners)
             skin.focusFrame = Sprite("FocusFrame", 128, 128, 48, c =>

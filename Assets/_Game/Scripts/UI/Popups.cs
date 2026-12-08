@@ -72,7 +72,7 @@ namespace TinyRex.UI
             if (b == null) return;
             if (root.Town.Model.TryUnlock(b.Id))
             {
-                root.Toast($"{b.Def.displayName} is open!");
+                root.Notify($"{b.Def.displayName} is open!", b.Def.description, b.Def.picture != null ? b.Def.picture : skin.home, skin.green);
                 Close();
             }
             else if (root.Town.Model.CanUnlock(b, out string reason) == false) root.Error(reason);
