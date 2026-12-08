@@ -50,6 +50,20 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Dino look: Plush Chibi (2026-12-08)
+- **Choice:** 3 looks were rendered (A Plush Chibi · B Vinyl Toy · C Storybook) and the owner picked **A**.
+  The previews came from a small renderer with the game's toon bands, shadow tint, rim and outline.
+- **SdfSculpt** (`Scripts/Editor/Art/SdfSculpt.cs`):
+  - Shapes (ellipsoids, round cones) melt into each other with a blend radius per part, and their colours blend
+    the same way.
+  - The mesher builds one smooth mesh from them (surface nets, vertices snapped onto the surface) with vertex
+    colours and soft normals, so the toon outline is clean.
+  - It uses the same maths as the preview, so Unity builds the approved look.
+- **DinoArt rewritten:** Rex, Trike, Long-neck, Stego (3 colours each), Golden Rex and Pip.
+  - Each prefab is Visual (body, outlined) → Eyes (blink, own pivot) + Face (smile/tooth, no outline).
+  - Pip also gets Gear (hat, scarf, backpack), fitted to the new head and body.
+  - Mesh detail is `DinoArt.Voxel` (0.036). Make it bigger if phones need fewer triangles.
+
 ## Step-by-step tutorial + fixes from play-test 1 (2026-12-08)
 - **Guided tutorial** (first 10 quests have `guided`):
   - The player does one thing at a time.
