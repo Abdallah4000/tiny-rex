@@ -57,7 +57,7 @@ namespace TinyRex.EditorTools
             cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.None;
             camGo.transform.rotation = Quaternion.Euler(30f, 45f, 0f); // matches the controller, so the Scene/Game view look right before Play
             camGo.transform.position = -camGo.transform.forward * 60f;
-            cam.orthographicSize = 15f;
+            cam.orthographicSize = 18f;
 
             var atmoGo = new GameObject("Atmosphere");
             var atmo = atmoGo.AddComponent<TownAtmosphere>();
@@ -86,32 +86,34 @@ namespace TinyRex.EditorTools
             for (int i = 0; i < 6; i++) Place("SmokePuff", Vector3.zero, 0f, smoke, false);
             smoke.gameObject.AddComponent<SmokePuffs>();
 
+            // decoration positions were designed on the original 11-unit grid; S scales them to the bigger town
+            const float S = EnvironmentArt.S;
             float edge = EnvironmentArt.IslandHalf - 1.6f;
-            var palms = new[] { new Vector3(-edge, 0, -7f), new Vector3(-edge, 0, 8f), new Vector3(edge, 0, -9f), new Vector3(edge, 0, 4f),
-                                new Vector3(-8f, 0, edge), new Vector3(7f, 0, edge), new Vector3(-3f, 0, -edge), new Vector3(10f, 0, -edge),
-                                new Vector3(5.5f, 0, 16.6f), new Vector3(-16.6f, 0, -5.5f) };
+            var palms = new[] { new Vector3(-edge, 0, -7f * S), new Vector3(-edge, 0, 8f * S), new Vector3(edge, 0, -9f * S), new Vector3(edge, 0, 4f * S),
+                                new Vector3(-8f * S, 0, edge), new Vector3(7f * S, 0, edge), new Vector3(-3f * S, 0, -edge), new Vector3(10f * S, 0, -edge),
+                                new Vector3(5.5f * S, 0, 16.6f * S), new Vector3(-16.6f * S, 0, -5.5f * S) };
             for (int i = 0; i < palms.Length; i++)
             {
                 GameObject palm = Place("Palm", palms[i], i * 47f, env, false);
                 if (palm != null) palm.AddComponent<Sway>();
             }
-            var deco = new[] { ("Bush", -edge, -14f), ("Bush", edge, 14f), ("Bush", -13f, edge), ("Bush", 15f, -edge), ("Rock", -edge, 1f), ("Rock", 2f, -edge),
-                               ("Rock", edge, -2.5f), ("Flowers", -14f, -edge), ("Flowers", edge, 11f), ("Flowers", -edge, 14.5f), ("Flowers", 13f, edge), ("Bush", 0f, edge) };
+            var deco = new[] { ("Bush", -edge, -14f * S), ("Bush", edge, 14f * S), ("Bush", -13f * S, edge), ("Bush", 15f * S, -edge), ("Rock", -edge, 1f * S), ("Rock", 2f * S, -edge),
+                               ("Rock", edge, -2.5f * S), ("Flowers", -14f * S, -edge), ("Flowers", edge, 11f * S), ("Flowers", -edge, 14.5f * S), ("Flowers", 13f * S, edge), ("Bush", 0f, edge) };
             for (int i = 0; i < deco.Length; i++) Place(deco[i].Item1, new Vector3(deco[i].Item2, 0, deco[i].Item3), i * 63f, env);
 
             // round trees and hedges on the island rim, lamp posts at the road crossings, benches beside the roads
-            var trees = new[] { new Vector3(-edge, 0, -1.5f), new Vector3(edge, 0, 7.5f), new Vector3(1.5f, 0, -edge), new Vector3(-10.5f, 0, edge),
-                                new Vector3(-edge, 0, 11.5f), new Vector3(2.5f, 0, edge), new Vector3(edge, 0, -13.5f), new Vector3(-9.5f, 0, -edge) };
+            var trees = new[] { new Vector3(-edge, 0, -1.5f * S), new Vector3(edge, 0, 7.5f * S), new Vector3(1.5f * S, 0, -edge), new Vector3(-10.5f * S, 0, edge),
+                                new Vector3(-edge, 0, 11.5f * S), new Vector3(2.5f * S, 0, edge), new Vector3(edge, 0, -13.5f * S), new Vector3(-9.5f * S, 0, -edge) };
             for (int i = 0; i < trees.Length; i++) Place("Tree", trees[i], i * 71f, env);
-            Place("Hedge", new Vector3(-edge + 0.2f, 0, 3.5f), 90f, env);
-            Place("Hedge", new Vector3(edge - 0.2f, 0, -5.5f), 90f, env);
-            Place("Hedge", new Vector3(-4.5f, 0, edge - 0.2f), 0f, env);
-            Place("Hedge", new Vector3(6f, 0, -edge + 0.2f), 0f, env);
+            Place("Hedge", new Vector3(-edge + 0.2f, 0, 3.5f * S), 90f, env);
+            Place("Hedge", new Vector3(edge - 0.2f, 0, -5.5f * S), 90f, env);
+            Place("Hedge", new Vector3(-4.5f * S, 0, edge - 0.2f), 0f, env);
+            Place("Hedge", new Vector3(6f * S, 0, -edge + 0.2f), 0f, env);
             foreach (float a in EnvironmentArt.RoadLines)
                 foreach (float b in EnvironmentArt.RoadLines)
-                    Place("LampPost", new Vector3(a + 1.25f, 0, b + 1.25f), 0f, env); // road corner at each crossing
-            Place("Bench", new Vector3(-edge + 0.9f, 0, -4.2f), 90f, env);
-            Place("Bench", new Vector3(-4.0f, 0, -edge + 0.9f), 0f, env);
+                    Place("LampPost", new Vector3(a + 1.5f, 0, b + 1.5f), 0f, env); // road corner at each crossing
+            Place("Bench", new Vector3(-edge + 0.9f, 0, -4.2f * S), 90f, env);
+            Place("Bench", new Vector3(-4.0f * S, 0, -edge + 0.9f), 0f, env);
 
             // clouds drifting gently above the far hills
             var clouds = new[] { new Vector3(20f, 22f, 70f), new Vector3(70f, 26f, 15f), new Vector3(-15f, 24f, 60f), new Vector3(45f, 30f, 45f) };

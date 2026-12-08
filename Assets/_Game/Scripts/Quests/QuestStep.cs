@@ -15,6 +15,7 @@ namespace TinyRex.Quests
         WorkerDinos = 6,    // Target dinos have a job
         TownLevel = 7,      // town level ≥ Target
         OwnDinos = 8,       // Target dinos live in town
+        RoomItems = 9,      // Building has Target room items bought
     }
 
     /// <summary>One step of Pip's quest chain: what Pip says, what to do, where, and the reward.</summary>

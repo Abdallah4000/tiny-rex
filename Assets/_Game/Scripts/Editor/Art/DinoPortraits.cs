@@ -21,11 +21,15 @@ namespace TinyRex.EditorTools
         /// <summary>Building picture: the same iso view as the town camera (from the front-left, above).</summary>
         public static Sprite Building(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Buildings", Quaternion.Euler(32f, 45f, 0f), 1.45f); // the plot's diagonal must fit
 
-        private static Sprite Snapshot(GameObject prefab, string folder, Quaternion view, float zoom)
+        /// <summary>Picture of any object (prefab or scene object) saved as {folder}/{name}.png.</summary>
+        public static Sprite OfObject(GameObject source, string folder, string name, Quaternion view, float zoom) =>
+            Snapshot(source, folder, view, zoom, name);
+
+        private static Sprite Snapshot(GameObject prefab, string folder, Quaternion view, float zoom, string name = null)
         {
             if (prefab == null) return null;
             ArtKit.EnsureFolder(folder);
-            string path = $"{folder}/{prefab.name}.png";
+            string path = $"{folder}/{name ?? prefab.name}.png";
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             bool generated = existing == null || AssetDatabase.GetLabels(existing).Contains(ArtKit.GeneratedLabel);
             if (generated && Render(prefab, path, view, zoom))
@@ -53,7 +57,8 @@ namespace TinyRex.EditorTools
             try
             {
                 root.transform.position = new Vector3(0f, -500f, 0f);
-                var model = (GameObject)Object.Instantiate(prefab, root.transform);
+                var model = (GameObject)UnityEngine.Object.Instantiate(prefab, root.transform);
+                model.SetActive(true);
                 model.transform.localPosition = Vector3.zero;
                 model.transform.localRotation = Quaternion.identity;
                 foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;

@@ -80,7 +80,7 @@ namespace TinyRex.EditorTools
                 DinoArt.Build(palette);
 
                 Step("Art: buildings", 0.65f);
-                BuildingArt.Build(palette, props);
+                BuildingArt.Build(palette, props); // rooms, item looks and their pictures (this takes a little while)
                 EditorUtility.SetDirty(ArtKit.Overrides); // new rows for any new props / species
                 AssetDatabase.SaveAssets();
 

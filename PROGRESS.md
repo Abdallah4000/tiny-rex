@@ -50,6 +50,41 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Milestone 2: bigger rooms you decorate (2026-12-08)
+- **Bigger town:**
+  - Plots are 11 × 11 (were 8 × 8) and the plot spacing is 14.5 with roads 3.5 wide. The island, decorations,
+    lamp posts and camera bounds and zoom are scaled to match.
+  - `GameDataBuilder` writes the new TownLayout values.
+- **Room items** (`RoomItem` in `BuildingDefinition.items`, written from `Editor/RoomLayouts.cs`, layout version 3;
+  set a building's Layout Version to 999 to keep your own):
+  - Each item has 4 levels: 0 empty slot, 1 basic, 2 cosy, 3 deluxe. Each level adds income (`TownModel.ItemsFactor`).
+  - An item can open a dino station: more beds give more sleeping spots. Stations of items not bought yet are closed.
+  - Walls and floor are items too.
+  - Item levels are saved in `BuildingSave.items`. Old saves fill in the defaults.
+  - Rules: `TownModel.TryBuyItem`, `RoomItemChanged` event, tested.
+- **Looks** (`BuildingArt`): every item has T1/T2/T3 and a dashed "+" slot.
+  - Beds: basic, then quilt + heart headboard, then canopy + fairy lights + star plush.
+  - Incubators: heat lamp, then gold and sparkles. Tables: tablecloth + vase, then cake + candle.
+  - Everything else: cosy = coloured rug patch + bow; deluxe = gold base + bulb garland + sparkles.
+    Wall items get coloured, then gold, backings.
+  - Walls: plain, then wainscot + stripes, then star wallpaper + gold trim + wall lamps.
+  - Floors: plain checker, then bright checker + border, then parquet. Outdoor: grass, then flower border, then
+    stone path + lanterns.
+  - Every look is rendered to `Art/UI/Items` for the room window.
+- **Room window** (`RoomPanel`):
+  - Opens from the purple **Room** button in the building window, which shows how many items you can afford,
+    or by tapping an item or slot in the town.
+  - Each card has the picture, level stars, what the item does and Buy / Upgrade. The camera flies to the item,
+    and a new look pops in with sparkles.
+- **Quests:** "Buy a second bed" (guided, free) after the manager; "Fill the Café: 6 things" later.
+- **Locked plots:** the billboard is smaller and stands in the back corner. Each plot shows one of 3 junk layouts
+  (crates, planks, cones, rubble, tarp heap / wheelbarrow / fallen sign, broken fence, barrier).
+- **Windows:**
+  - Jobs: portraits, rarity and stage chips, growth bar, workplace picture.
+  - Job picker: who is getting the job, then building cards with picture, need, worker slots and the +coins/s
+    gain.
+  - Hatch: glowing nest, slow rays and the rarity chances.
+
 ## UI & town polish, milestone 1 (2026-12-08)
 - **Names on the buildings:**
   - The floating lock tags are gone.

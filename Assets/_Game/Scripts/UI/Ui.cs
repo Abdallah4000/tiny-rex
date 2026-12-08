@@ -193,6 +193,61 @@ namespace TinyRex.UI
             return t;
         }
 
+        /// <summary>
+        /// Scrolling list inside a parent (stretched): returns the content rect. columns = 1 → rows (each child sets
+        /// its height with a LayoutElement); columns &gt; 1 → a grid of cells of the given size.
+        /// </summary>
+        public static RectTransform ScrollList(RectTransform parent, out ScrollRect scroll, int columns = 1, Vector2 cell = default, float spacing = 18f)
+        {
+            RectTransform viewport = Node("Viewport", parent).Stretch();
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var vpImg = viewport.gameObject.AddComponent<Image>();
+            vpImg.color = new Color(1f, 1f, 1f, 0.001f); // catches drags for scrolling
+            RectTransform content = Node("Content", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.sizeDelta = Vector2.zero;
+            if (columns <= 1)
+            {
+                var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+                layout.spacing = spacing;
+                layout.padding = new RectOffset(6, 6, 6, 24);
+                layout.childForceExpandHeight = false;
+                layout.childControlHeight = true;
+                layout.childControlWidth = true;
+            }
+            else
+            {
+                var grid = content.gameObject.AddComponent<GridLayoutGroup>();
+                grid.cellSize = cell;
+                grid.spacing = new Vector2(spacing, spacing);
+                grid.padding = new RectOffset(6, 6, 6, 24);
+                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+                grid.constraintCount = columns;
+                grid.childAlignment = TextAnchor.UpperCenter;
+            }
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.scrollSensitivity = 30f;
+            return content;
+        }
+
+        /// <summary>Small coloured pill with white text (rarity, level, tags). Returns the label.</summary>
+        public static Text Chip(Transform parent, string text, Color color, Vector2 pos, Vector2 size, int fontSize = 24, float ax = 0f, float ay = 1f)
+        {
+            RectTransform rt = Node("Chip", parent);
+            rt.At(ax, ay, pos, size);
+            Background(rt, Skin.pill, color).raycastTarget = false;
+            Text t = Label(rt, text, fontSize, Color.white, TextAnchor.MiddleCenter, true);
+            t.rectTransform.Stretch(10f, 10f, 2f, 4f);
+            return t;
+        }
+
         /// <summary>Horizontal progress bar with rounded ends. Returns the fill image; set it with <see cref="SetFill"/>.</summary>
         public static Image Bar(Transform parent, Color back, Color fill)
         {

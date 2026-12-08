@@ -88,6 +88,13 @@ namespace TinyRex.Buildings
         [Header("Inside")]
         public List<StationSpot> stations = new List<StationSpot>();
 
+        [Header("Room items")]
+        [Tooltip("Things in the room the player buys and upgrades (their stations come first in Stations).")]
+        public List<RoomItem> items = new List<RoomItem>();
+
+        [Tooltip("Version of the room layout written by Update Project (set 999 to keep your own items and stations).")]
+        public int layoutVersion;
+
         [Header("UI")]
         [Tooltip("Picture of the building for its windows (rendered from the 3D building by Update Project).")]
         public Sprite picture;

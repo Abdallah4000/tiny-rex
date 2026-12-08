@@ -33,7 +33,9 @@ namespace TinyRex.UI
         private readonly Text count, reason, revealName, rarityText, info;
         private readonly Button hatch, buy, shop, done;
         private readonly RawImage live;
-        private readonly Image podium;
+        private readonly Image podium, nest;
+        private readonly RectTransform odds;
+        private readonly Text[] oddsText = new Text[4];
         private readonly ModelStage stage3d;
         private readonly List<Piece> confetti = new List<Piece>();
         private Stage stage;
@@ -45,7 +47,7 @@ namespace TinyRex.UI
 
         public HatchPanel(UIRoot root) : base(root, "Hatch", true)
         {
-            RectTransform body = MakeCard("Hatch an egg", 1220f, false, out _);
+            RectTransform body = MakeCard("Hatch an egg", 1320f, false, out _);
 
             // stage: glow, rays, egg (+ cracks), shell halves, dino
             stageRt = Ui.Node("Stage", body);
@@ -96,12 +98,24 @@ namespace TinyRex.UI
             rarityText.rectTransform.Stretch(16f, 16f, 4f, 6f);
             info = Row(body, 652f, 32, skin.soft, 60f, TextAnchor.MiddleCenter);
 
+            // idle: a glowing nest under the egg, and the hatch chances per rarity
+            nest = Ui.Img(stageRt, skin.shadow, new Color(skin.purple.r, skin.purple.g, skin.purple.b, 0.35f), "Nest");
+            nest.type = Image.Type.Simple;
+            nest.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -175f), new Vector2(380f, 110f));
+            nest.transform.SetSiblingIndex(egg.transform.GetSiblingIndex());
+            odds = Ui.Node("Odds", body);
+            odds.At(0.5f, 1f, new Vector2(0f, -618f), new Vector2(960f, 56f));
+            string[] names = { "Common", "Rare", "Epic", "Legendary" };
+            Color[] colors = { skin.green, skin.blue, skin.purple, skin.yellow };
+            for (int i = 0; i < 4; i++)
+                oddsText[i] = Ui.Chip(odds, names[i], colors[i], new Vector2(-360f + i * 240f, 0f), new Vector2(226f, 52f), 22, 0.5f, 0.5f);
+
             hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 50);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -660f), new Vector2(640f, 150f));
+            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -700f), new Vector2(640f, 150f));
             buy = Ui.Btn(body, "Buy egg", skin.coin, skin.orange, Buy, 40);
-            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(0f, -834f), new Vector2(640f, 120f));
+            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(0f, -872f), new Vector2(640f, 116f));
             shop = Ui.Btn(body, "More eggs in the Shop", skin.bag, skin.blue, root.ShowShop, 34);
-            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(0f, -970f), new Vector2(640f, 104f));
+            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(0f, -1006f), new Vector2(640f, 100f));
             done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 46);
             ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(0f, -834f), new Vector2(640f, 130f));
 
@@ -140,6 +154,8 @@ namespace TinyRex.UI
             dino.gameObject.SetActive(reveal);
             podium.gameObject.SetActive(reveal);
             info.gameObject.SetActive(reveal);
+            nest.gameObject.SetActive(!reveal);
+            odds.gameObject.SetActive(!reveal);
             if (!reveal) stage3d.Clear();
             rays.color = Color.clear;
             if (idle) glow.color = Color.clear;
@@ -151,7 +167,7 @@ namespace TinyRex.UI
             buy.gameObject.SetActive(!reveal);
             shop.gameObject.SetActive(!reveal);
             done.gameObject.SetActive(reveal);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(170f, -760f) : new Vector2(0f, -660f), reveal ? new Vector2(320f, 130f) : new Vector2(640f, 150f));
+            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(170f, -760f) : new Vector2(0f, -700f), reveal ? new Vector2(320f, 130f) : new Vector2(640f, 150f));
             flash.color = new Color(1f, 1f, 1f, 0f);
             flashRt.SetAsLastSibling();
             foreach (Piece p in confetti) p.Img.gameObject.SetActive(false);
@@ -172,6 +188,17 @@ namespace TinyRex.UI
                 hatch.gameObject.SetActive(eggs > 0);
                 ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(eggs > 0 ? -170f : 0f, -760f), new Vector2(eggs > 0 ? 320f : 640f, 130f));
             }
+            // hatch chances per rarity (from the species' hatch weights)
+            float total = 0f;
+            var perRarity = new float[4];
+            foreach (DinoSpecies s in model.Dinos.Config.species)
+            {
+                if (s == null) continue;
+                total += s.hatchWeight;
+                perRarity[Mathf.Clamp((int)s.rarity, 0, 3)] += s.hatchWeight;
+            }
+            string[] names = { "Common", "Rare", "Epic", "Legendary" };
+            for (int i = 0; i < 4; i++) SetText(oddsText[i], $"{names[i]} {(total > 0 ? perRarity[i] / total * 100f : 0f):0.#}%");
             BigNumber price = model.Dinos.EggCoinPrice;
             Ui.SetText(buy, "Buy egg  " + BigNumberFormat.Format(price));
             buy.interactable = model.Wallet.CanAfford(CurrencyType.Coins, price);
@@ -186,6 +213,13 @@ namespace TinyRex.UI
                 case Stage.Idle:
                     eggRt.anchoredPosition = new Vector2(0f, -10f + Mathf.Sin(idleT * 2.2f) * 8f);
                     eggRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(idleT * 1.4f) * 3f);
+                    // soft purple glow breathing behind the egg, slowly turning rays
+                    glow.color = new Color(skin.purple.r, skin.purple.g, skin.purple.b, 0.28f + Mathf.Sin(idleT * 2f) * 0.08f);
+                    glow.rectTransform.localScale = Vector3.one * 0.75f;
+                    rays.color = new Color(1f, 1f, 1f, 0.35f);
+                    rays.rectTransform.localScale = Vector3.one * 0.8f;
+                    rays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -idleT * 10f);
+                    nest.rectTransform.localScale = new Vector3(1f + Mathf.Sin(idleT * 2.2f) * 0.03f, 1f, 1f);
                     break;
 
                 case Stage.Wobble:

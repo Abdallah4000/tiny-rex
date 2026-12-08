@@ -55,6 +55,7 @@ namespace TinyRex.Quests
                 case QuestGoal.OwnDinos: return town.Dinos.Count;
                 case QuestGoal.AdultDinos: return Count(d => d.IsAdult);
                 case QuestGoal.WorkerDinos: return Count(d => d.HasJob);
+                case QuestGoal.RoomItems: return b != null ? b.OwnedItems : 0;
                 default: return 0;
             }
         }
@@ -78,6 +79,7 @@ namespace TinyRex.Quests
             GiftKind kind = q.goal == QuestGoal.BuildingLevel ? GiftKind.Upgrade
                 : q.goal == QuestGoal.UnlockBuilding ? GiftKind.Unlock
                 : q.goal == QuestGoal.HireManager ? GiftKind.Manager
+                : q.goal == QuestGoal.RoomItems ? GiftKind.Item
                 : GiftKind.None;
             town.Gift = new TownGift { Kind = kind, BuildingId = q.buildingId, UntilLevel = q.target };
         }

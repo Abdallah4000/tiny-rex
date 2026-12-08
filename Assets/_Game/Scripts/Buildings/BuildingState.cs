@@ -23,5 +23,38 @@ namespace TinyRex.Buildings
         public bool StaffFull => StaffCount >= Def.staffSlots;
         public bool ManagerAvailable => Unlocked && !HasManager && Level >= Def.managerLevel;
         public BigNumber Pending => Save.pending;
+
+        /// <summary>Level of room item i (0 = not bought). The save list grows with the design data.</summary>
+        public int ItemLevel(int i)
+        {
+            if (i < 0 || i >= Def.items.Count) return 0;
+            EnsureItems();
+            return Save.items[i];
+        }
+
+        public int OwnedItems
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < Def.items.Count; i++) if (ItemLevel(i) > 0) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Adds missing entries (new saves, or items added in an update): owned-from-start items get level 1.</summary>
+        public void EnsureItems()
+        {
+            Save.items ??= new System.Collections.Generic.List<int>();
+            while (Save.items.Count < Def.items.Count) Save.items.Add(Def.items[Save.items.Count].startsOwned ? 1 : 0);
+        }
+
+        /// <summary>False while the station belongs to an item that isn't bought yet.</summary>
+        public bool StationOpen(int station)
+        {
+            for (int i = 0; i < Def.items.Count; i++)
+                if (Def.items[i].station == station) return ItemLevel(i) > 0;
+            return true;
+        }
     }
 }

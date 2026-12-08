@@ -77,10 +77,18 @@ namespace TinyRex.EditorTools
             else foreach (BuildingDefinition d in defs) if (catalog.Find(d.id) == null) catalog.buildings.Add(d);
             EditorUtility.SetDirty(catalog);
 
-            // pictures of the 3D buildings for the UI (refreshed every run)
+            // bigger town: 11 × 11 plots, 3.5-wide roads
+            var layout = AssetDatabase.LoadAssetAtPath<TownLayout>(LayoutPath);
+            layout.plotHalf = BuildingArt.Half;
+            layout.plotSpacing = TownSpacing;
+            layout.roadLines = new[] { -TownSpacing * 0.5f, TownSpacing * 0.5f };
+            EditorUtility.SetDirty(layout);
+
+            // pictures of the 3D buildings and their items for the UI, and the room items (refreshed every run)
             foreach (BuildingDefinition d in catalog.buildings)
             {
                 if (d == null) continue;
+                ApplyRoom(d);
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Buildings/{d.id}.prefab");
                 d.picture = prefab != null ? DinoPortraits.Building(prefab) : null;
                 EditorUtility.SetDirty(d);
@@ -88,6 +96,49 @@ namespace TinyRex.EditorTools
 
             BuildSpecies();
             BuildQuests();
+        }
+
+        /// <summary>Distance between plot centres (11-wide plots + 3.5-wide roads).</summary>
+        public const float TownSpacing = 14.5f;
+
+        /// <summary>
+        /// Writes the room's items and stations from RoomLayouts (once per layout version; set the building's
+        /// Layout Version to 999 to keep your own), and refreshes the item pictures every run.
+        /// </summary>
+        private static void ApplyRoom(BuildingDefinition d)
+        {
+            if (!RoomLayouts.Items.TryGetValue(d.id, out RoomLayouts.Spec[] specs)) return;
+            if (d.layoutVersion < RoomLayouts.Version)
+            {
+                d.layoutVersion = RoomLayouts.Version;
+                d.items = new List<RoomItem>();
+                d.stations = new List<StationSpot>();
+                double unit = d.baseUpgradeCost * 40.0;
+                foreach (RoomLayouts.Spec s in specs)
+                {
+                    var item = new RoomItem
+                    {
+                        id = s.Id, displayName = s.Name, art = s.Art, position = s.Pos, yaw = s.Yaw, startsOwned = s.Owned,
+                        buyCost = System.Math.Round(unit * s.CostMul), upgradeCost = System.Math.Round(unit * s.CostMul * 2.5),
+                        deluxeCost = System.Math.Round(unit * s.CostMul * 8), incomePerLevel = s.Income, perk = s.Perk,
+                        station = -1,
+                    };
+                    if (s.HasStation)
+                    {
+                        item.station = d.stations.Count;
+                        d.stations.Add(RoomLayouts.StationOf(s));
+                    }
+                    d.items.Add(item);
+                }
+                if (RoomLayouts.Staff.TryGetValue(d.id, out StationSpot[] staff)) d.stations.AddRange(staff);
+            }
+            for (int i = 0; i < d.items.Count; i++)
+            {
+                RoomItem it = d.items[i];
+                it.pictures = new Sprite[RoomItem.MaxLevel];
+                for (int t = 1; t <= RoomItem.MaxLevel; t++)
+                    it.pictures[t - 1] = AssetDatabase.LoadAssetAtPath<Sprite>($"{BuildingArt.ItemPictureFolder}/{d.id}_{it.id}_{t}.png");
+            }
         }
 
         public const string QuestChainPath = "Assets/_Game/Data/Quests/QuestChain.asset";
@@ -100,7 +151,7 @@ namespace TinyRex.EditorTools
         };
 
         /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
-        private const int QuestChainVersion = 2;
+        private const int QuestChainVersion = 3;
 
         /// <summary>
         /// Pip's quest chain. Created once, and rebuilt once when this builder has a newer version (to keep your
@@ -142,6 +193,9 @@ namespace TinyRex.EditorTools
                 Q("Hire the Nursery manager", QuestGoal.HireManager, "nursery", 1,
                     new[] { "Managers collect the coins for you, even while you're away.", "Your first manager is free. Open the Nursery and press Hire!" },
                     "Now the Nursery earns while you sleep.", eggs: 1, guided: true, free: true),
+                Q("Buy a second bed", QuestGoal.RoomItems, "nursery", 7,
+                    new[] { "Every room can be decorated! More beds mean more sleepy dinos and more coins.", "Open the Nursery, tap Room, and buy a bed. This one's on me!" },
+                    "So cosy! Each thing you buy or upgrade makes the room earn more.", coins: 150, guided: true, free: true),
                 Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
                     new[] { "I found you another egg!", "Tap the egg button and hatch it." },
                     "Two dinos! It's getting lively.", coins: 200, guided: true),
@@ -166,6 +220,9 @@ namespace TinyRex.EditorTools
                 Q("Upgrade the Café to level 10", QuestGoal.BuildingLevel, "cafe", 10,
                     new[] { "The Café needs level 10 for a manager.", "Tap the Café and upgrade it." },
                     "The Café is ready for a manager!", coins: 1500),
+                Q("Fill the Café: 6 things", QuestGoal.RoomItems, "cafe", 6,
+                    new[] { "The Café looks a bit empty.", "Open the Café, tap Room, and buy tables or decorations." },
+                    "What a lovely Café!", gems: 10),
                 Q("Hire the Café manager", QuestGoal.HireManager, "cafe", 1,
                     new[] { "Let's make the Café run by itself too.", "Open the Café and hire the manager." },
                     "Two managers! You're a real town boss.", eggs: 2),

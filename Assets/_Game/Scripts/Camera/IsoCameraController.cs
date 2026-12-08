@@ -27,9 +27,9 @@ namespace TinyRex.CameraControl
         [SerializeField] private Vector3 startFocus = Vector3.zero;
 
         [Header("Zoom (orthographic size)")]
-        [SerializeField] private float startZoom = 15f;
+        [SerializeField] private float startZoom = 18f;
         [SerializeField] private float minZoom = 6f;
-        [SerializeField] private float maxZoom = 26f;
+        [SerializeField] private float maxZoom = 32f;
 
         [Tooltip("Zoom change per mouse-wheel notch, as a fraction of the current zoom.")]
         [Range(0.01f, 0.5f)] [SerializeField] private float wheelStep = 0.12f;
@@ -39,8 +39,8 @@ namespace TinyRex.CameraControl
 
         [Header("Pan")]
         [Tooltip("Focus point limits on the ground (X/Z, world units).")]
-        [SerializeField] private Vector2 boundsMin = new Vector2(-16f, -16f);
-        [SerializeField] private Vector2 boundsMax = new Vector2(16f, 16f);
+        [SerializeField] private Vector2 boundsMin = new Vector2(-21f, -21f);
+        [SerializeField] private Vector2 boundsMax = new Vector2(21f, 21f);
 
         [Tooltip("How fast the glide after a flick slows down (higher = shorter glide).")]
         [Min(0.1f)] [SerializeField] private float inertiaDamping = 5f;
@@ -50,10 +50,10 @@ namespace TinyRex.CameraControl
 
         [Header("Wall fade")]
         [Tooltip("Zoom at which walls start fading.")]
-        [SerializeField] private float wallFadeStartZoom = 9f;
+        [SerializeField] private float wallFadeStartZoom = 11f;
 
         [Tooltip("Zoom at which walls reach their faded look.")]
-        [SerializeField] private float wallFadeFullZoom = 6.5f;
+        [SerializeField] private float wallFadeFullZoom = 8f;
 
         private static readonly int WallFadeId = Shader.PropertyToID("_TinyRexWallFade");
 

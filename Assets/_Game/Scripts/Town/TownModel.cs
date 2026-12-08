@@ -8,7 +8,7 @@ using TinyRex.Economy;
 namespace TinyRex.Town
 {
     /// <summary>What a tutorial quest pays for (so the player can't spend the first coins on the wrong thing).</summary>
-    public enum GiftKind { None, Upgrade, Unlock, Manager }
+    public enum GiftKind { None, Upgrade, Unlock, Manager, Item }
 
     /// <summary>A free action for the current guided quest: upgrades up to a level, an unlock, or a manager.</summary>
     public struct TownGift
@@ -119,7 +119,7 @@ namespace TinyRex.Town
         public BigNumber IncomePerCycle(BuildingState b, bool withBoost = true)
         {
             if (!b.Unlocked || b.Level <= 0) return BigNumber.Zero;
-            double mult = StaffFactor(b) * economy.MilestoneMultiplier(b.Level) * (withBoost ? GlobalMultiplier : 1.0);
+            double mult = StaffFactor(b) * ItemsFactor(b) * economy.MilestoneMultiplier(b.Level) * (withBoost ? GlobalMultiplier : 1.0);
             return BigNumber.FromDouble(b.Def.baseIncome) * b.Level * mult;
         }
 
@@ -234,6 +234,48 @@ namespace TinyRex.Town
             foreach (LevelMilestone m in economy.Milestones)
                 if (m.Level > old && m.Level <= b.Level) milestone = true;
             bus?.Publish(new BuildingUpgraded(id, count, milestone));
+            Changed(id);
+            return true;
+        }
+
+        // ---------- room items ----------
+        /// <summary>Income multiplier from the room's items: 1 + Σ level × incomePerLevel.</summary>
+        public double ItemsFactor(BuildingState b)
+        {
+            double sum = 0;
+            for (int i = 0; i < b.Def.items.Count; i++) sum += b.ItemLevel(i) * b.Def.items[i].incomePerLevel;
+            return 1 + sum;
+        }
+
+        /// <summary>Price of the next level of item i (0 while a tutorial quest pays for it; -1 at max level).</summary>
+        public BigNumber ItemCost(BuildingState b, int i)
+        {
+            int level = b.ItemLevel(i);
+            if (level >= RoomItem.MaxLevel) return BigNumber.FromDouble(-1);
+            if (level == 0 && Gift.Covers(b, GiftKind.Item)) return BigNumber.Zero;
+            return BigNumber.FromDouble(b.Def.items[i].CostFor(level));
+        }
+
+        public bool CanBuyItem(BuildingState b, int i, out string reason)
+        {
+            reason = null;
+            if (b == null || !b.Unlocked) reason = "Open the building first";
+            else if (i < 0 || i >= b.Def.items.Count) reason = "Unknown item";
+            else if (b.ItemLevel(i) >= RoomItem.MaxLevel) reason = "Already deluxe";
+            else if (!Wallet.CanAfford(CurrencyType.Coins, ItemCost(b, i))) reason = "Not enough coins";
+            return reason == null;
+        }
+
+        /// <summary>Buys (level 0 → 1) or upgrades (→ 2 → 3) item i of a building.</summary>
+        public bool TryBuyItem(string id, int i)
+        {
+            BuildingState b = Get(id);
+            if (!CanBuyItem(b, i, out _)) return false;
+            BigNumber cost = ItemCost(b, i);
+            if (!cost.IsZero && !Wallet.TrySpend(CurrencyType.Coins, cost)) return false;
+            b.EnsureItems();
+            b.Save.items[i]++;
+            bus?.Publish(new RoomItemChanged(id, i, b.Save.items[i]));
             Changed(id);
             return true;
         }

@@ -9,6 +9,19 @@ namespace TinyRex.Town
         public BuildingChanged(string id) => Id = id;
     }
 
+    /// <summary>A room item was bought or upgraded (Level is the new level).</summary>
+    public readonly struct RoomItemChanged
+    {
+        public readonly string BuildingId;
+        public readonly int Index, Level;
+        public RoomItemChanged(string buildingId, int index, int level)
+        {
+            BuildingId = buildingId;
+            Index = index;
+            Level = level;
+        }
+    }
+
     /// <summary>A building finished a cycle or a visit. AutoCollected = paid straight into the wallet (manager).</summary>
     public readonly struct BuildingIncome
     {

@@ -42,8 +42,75 @@ namespace TinyRex.Buildings
         {
             bool open = state != null && state.Unlocked;
             if (builtRoot != null) builtRoot.SetActive(open);
-            if (lockedRoot != null) lockedRoot.SetActive(!open);
+            if (lockedRoot != null)
+            {
+                lockedRoot.SetActive(!open);
+                PickJunk();
+            }
             fitFrames = 2; // the newly shown label gets its mesh now
+            if (open) ApplyItems(state);
+        }
+
+        // ---------- room items ----------
+        private Transform pop;
+        private float popT = -1f;
+
+        /// <summary>Shows each item's look for its level (or the dashed slot when not bought). popIndex bounces that one in.</summary>
+        public void ApplyItems(BuildingState state, int popIndex = -1)
+        {
+            if (builtRoot == null || state == null) return;
+            for (int i = 0; i < state.Def.items.Count; i++)
+            {
+                Transform item = builtRoot.transform.Find($"Item_{i}");
+                if (item == null) continue;
+                int level = state.ItemLevel(i);
+                for (int t = 1; t <= RoomItem.MaxLevel; t++)
+                {
+                    Transform look = item.Find($"T{t}");
+                    if (look != null) look.gameObject.SetActive(level == t);
+                }
+                Transform slot = item.Find("Slot");
+                if (slot != null) slot.gameObject.SetActive(level == 0);
+                if (i == popIndex && level > 0)
+                {
+                    pop = item.Find($"T{level}");
+                    popT = 0f;
+                }
+            }
+        }
+
+        /// <summary>World position of item i (a little above its base), for the camera and pointers.</summary>
+        public Vector3 ItemWorld(int i)
+        {
+            Transform item = builtRoot != null ? builtRoot.transform.Find($"Item_{i}") : null;
+            return item != null ? item.position + Vector3.up * 0.8f : Center;
+        }
+
+        private void PickJunk()
+        {
+            int hash = 0;
+            foreach (char ch in buildingId ?? "") hash = hash * 31 + ch;
+            int pick = Mathf.Abs(hash) % 3;
+            for (int v = 0; v < 3; v++)
+            {
+                Transform junk = lockedRoot.transform.Find($"Junk{v}");
+                if (junk != null) junk.gameObject.SetActive(v == pick);
+            }
+        }
+
+        private void Update()
+        {
+            if (pop == null || popT < 0f) return;
+            popT += Time.deltaTime;
+            float t = Mathf.Clamp01(popT / 0.5f);
+            const float c1 = 2.2f, c3 = c1 + 1f;
+            float x = t - 1f, s = 1f + c3 * x * x * x + c1 * x * x; // ease out back
+            pop.localScale = Vector3.one * Mathf.Max(0.05f, s);
+            if (t >= 1f)
+            {
+                pop.localScale = Vector3.one;
+                popT = -1f;
+            }
         }
 
         /// <summary>Sets the 3D name texts (creates them the first time). Cheap to call often: only changes are applied.</summary>

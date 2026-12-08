@@ -16,7 +16,9 @@ namespace TinyRex.UI
         private static readonly int[] Amounts = { 1, 10, -1 }; // -1 = MAX
         private readonly Text title, info, income, pending, milestone, staffTitle, managerText;
         private readonly Image cycle, needIcon, picture;
-        private readonly Button collect, upgrade, amount, hire;
+        private readonly Button collect, upgrade, amount, hire, roomButton;
+
+        public Button RoomButton => roomButton;
         private readonly List<Button> slots = new List<Button>();
         private BuildingState b;
         private int amountIndex;
@@ -27,7 +29,9 @@ namespace TinyRex.UI
 
         public BuildingPanel(UIRoot root) : base(root, "Building", true)
         {
-            RectTransform body = MakeCard("", 1060f, true, out title);
+            RectTransform body = MakeCard("", 1190f, true, out title);
+            roomButton = Ui.Btn(body, "Room", skin.star, skin.purple, () => { if (b != null) root.ShowRoom(b); }, 36);
+            ((RectTransform)roomButton.transform).At(0.5f, 0f, new Vector2(0f, 4f), new Vector2(960f, 112f));
             // picture badge of the building, sitting on the card's top-left corner
             Image badge = Ui.Img(card, skin.circle, Color.white, "Picture Badge");
             badge.rectTransform.At(0f, 1f, new Vector2(26f, 70f), new Vector2(190f, 190f));
@@ -80,6 +84,16 @@ namespace TinyRex.UI
             if (b == null) return;
             var model = root.Town.Model;
             SetText(title, $"{b.Def.displayName}   Lv {b.Level}");
+            int affordable = 0;
+            for (int i = 0; i < b.Def.items.Count; i++)
+            {
+                BigNumber c = model.ItemCost(b, i);
+                if (c.ToDouble() >= 0 && model.Wallet.CanAfford(CurrencyType.Coins, c)) affordable++;
+            }
+            roomButton.gameObject.SetActive(b.Def.items.Count > 0);
+            Ui.SetText(roomButton, affordable > 0
+                ? $"Room  ·  {b.OwnedItems}/{b.Def.items.Count} things  ·  {affordable} to buy!"
+                : $"Room  ·  {b.OwnedItems}/{b.Def.items.Count} things  ·  +{(model.ItemsFactor(b) - 1) * 100:0}% income");
             picture.sprite = b.Def.picture != null ? b.Def.picture : skin.needs[(int)b.Def.need];
             picture.color = b.Def.picture != null ? Color.white : skin.needColors[(int)b.Def.need];
             SetText(info, $"{b.Def.description}  Refills: {DinoText.NeedNames[(int)b.Def.need]}");

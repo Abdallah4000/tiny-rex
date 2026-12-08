@@ -219,6 +219,33 @@ namespace TinyRex.Tests
         }
 
         [Test]
+        public void RoomItems_Buy_Upgrade_AddIncome_AndOpenStations()
+        {
+            BuildingState n = town.Get("nursery");
+            n.Def.items = new List<RoomItem>
+            {
+                new RoomItem { id = "bed1", startsOwned = true, buyCost = 10, upgradeCost = 20, deluxeCost = 40, incomePerLevel = 0.1f, station = 0 },
+                new RoomItem { id = "bed2", buyCost = 10, upgradeCost = 20, deluxeCost = 40, incomePerLevel = 0.1f, station = 1 },
+            };
+            BigNumber before = town.IncomePerCycle(n);
+            Assert.AreEqual(1, n.ItemLevel(0), "Owned from the start.");
+            Assert.AreEqual(0, n.ItemLevel(1));
+            Assert.IsTrue(n.StationOpen(0));
+            Assert.IsFalse(n.StationOpen(1), "The second bed isn't bought yet.");
+            Assert.IsFalse(town.TryBuyItem("nursery", 1), "No coins.");
+
+            wallet.Add(CurrencyType.Coins, 70);
+            Assert.IsTrue(town.TryBuyItem("nursery", 1));
+            Assert.IsTrue(n.StationOpen(1));
+            Assert.IsTrue(town.TryBuyItem("nursery", 1)); // cosy
+            Assert.IsTrue(town.TryBuyItem("nursery", 1)); // deluxe
+            Assert.AreEqual(3, n.ItemLevel(1));
+            Assert.IsFalse(town.TryBuyItem("nursery", 1), "Already deluxe.");
+            Assert.IsTrue(wallet.Get(CurrencyType.Coins).IsZero);
+            Assert.AreEqual(before.ToDouble() * 1.4 / 1.1, town.IncomePerCycle(n).ToDouble(), 1e-6, "+10% per level (1 + 3 levels).");
+        }
+
+        [Test]
         public void EggPrice_RisesWithEachPurchase()
         {
             BigNumber first = town.Dinos.EggCoinPrice;

@@ -7,20 +7,22 @@ namespace TinyRex.EditorTools
     /// <summary>Island, roads, palms, bushes, rocks, flowers, mountains and the volcano (prefabs in Prefabs/Props).</summary>
     public static class EnvironmentArt
     {
-        public const float IslandHalf = 19f;
-        public const float RoadHalfWidth = 1.5f;
-        public static readonly float[] RoadLines = { -5.5f, 5.5f };
+        /// <summary>Town spacing relative to the original 11-unit grid (plots grew from 8 to 11).</summary>
+        public const float S = GameDataBuilder.TownSpacing / 11f;
+        public const float IslandHalf = 19f * S;
+        public const float RoadHalfWidth = 1.75f;
+        public static readonly float[] RoadLines = { -GameDataBuilder.TownSpacing * 0.5f, GameDataBuilder.TownSpacing * 0.5f };
 
         private static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
-        /// <summary>True on grass that is neither a plot (8 × 8 at multiples of 11) nor a road.</summary>
+        /// <summary>True on grass that is neither a plot (11 × 11 at multiples of the spacing) nor a road.</summary>
         public static bool IsFreeGround(float x, float z)
         {
             foreach (float line in RoadLines)
                 if (Mathf.Abs(x - line) < RoadHalfWidth + 0.4f || Mathf.Abs(z - line) < RoadHalfWidth + 0.4f) return false;
             for (int i = -1; i <= 1; i++)
                 for (int j = -1; j <= 1; j++)
-                    if (Mathf.Abs(x - i * 11f) < 4.4f && Mathf.Abs(z - j * 11f) < 4.4f) return false;
+                    if (Mathf.Abs(x - i * GameDataBuilder.TownSpacing) < BuildingArt.Half + 0.4f && Mathf.Abs(z - j * GameDataBuilder.TownSpacing) < BuildingArt.Half + 0.4f) return false;
             return true;
         }
 
@@ -45,14 +47,14 @@ namespace TinyRex.EditorTools
             foreach (float line in RoadLines)
                 for (float t = -s * 0.5f + 1.5f; t < s * 0.5f - 1.5f; t += R(1.4f, 2.4f))
                 {
-                    if (System.Math.Abs(System.Math.Abs(t) - 5.5f) < 1.8f) continue; // keep crossings clear
+                    if (System.Math.Abs(System.Math.Abs(t) - RoadLines[1]) < 2.1f) continue; // keep crossings clear
                     float side = rng.Next(2) == 0 ? -1f : 1f, off = line + side * (RoadHalfWidth + 0.15f);
                     Vector3 r3 = V(R(0.12f, 0.2f), 0.06f, R(0.1f, 0.18f));
                     island.Sphere(V(off, 0.03f, t), r3, ArtKit.Shade(p.rock, R(-0.05f, 0.1f)), null, 8, 5);
                     island.Sphere(V(t, 0.03f, off), r3, ArtKit.Shade(p.rock, R(-0.05f, 0.1f)), null, 8, 5);
                 }
             // grass tufts on free ground (not on plots or roads)
-            for (int i = 0; i < 140; i++)
+            for (int i = 0; i < 230; i++)
             {
                 float x = R(-s * 0.5f + 0.8f, s * 0.5f - 0.8f), z = R(-s * 0.5f + 0.8f, s * 0.5f - 0.8f);
                 if (!IsFreeGround(x, z)) continue;

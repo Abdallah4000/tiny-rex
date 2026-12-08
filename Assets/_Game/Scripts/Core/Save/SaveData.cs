@@ -61,6 +61,8 @@ namespace TinyRex.Core
         public BigNumber pending;
         /// <summary>Progress of the current income cycle, 0–1.</summary>
         public float cycle;
+        /// <summary>Level of each room item (0 = not bought, 1–3 = its look), in the building's item order.</summary>
+        public List<int> items = new List<int>();
     }
 
     /// <summary>Saved state of one dino.</summary>

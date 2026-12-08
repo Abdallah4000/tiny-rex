@@ -24,7 +24,7 @@ namespace TinyRex.UI
     /// </summary>
     public sealed class Tutorial
     {
-        private const float FocusZoom = 12f;
+        private const float FocusZoom = 14f;
         /// <summary>Seconds after a guided goal is reached before the reward shows (lets the upgrade sparkle play).</summary>
         private const float GuidedDelay = 1.1f;
         /// <summary>Longer delay after hatching, so the egg can crack and the new dino is revealed first.</summary>
@@ -198,6 +198,8 @@ namespace TinyRex.UI
                     return b != null ? $"The {b.Def.displayName} manager collects its coins, even while you're away." : "";
                 case QuestGoal.TownLevel:
                     return $"Town level {Model.TownLevel}! New places can open now.";
+                case QuestGoal.RoomItems:
+                    return b != null ? $"{b.Def.displayName}: {b.OwnedItems} things, room bonus +{(Model.ItemsFactor(b) - 1) * 100:0}% income." : "";
                 case QuestGoal.AdultDinos:
                     return "Grown-ups can work in buildings for extra income.";
                 case QuestGoal.WorkerDinos:
@@ -246,6 +248,10 @@ namespace TinyRex.UI
                     if (b == null) break;
                     if (b.Level < b.Def.managerLevel) lines.Add($"A manager needs the {name} at level {b.Def.managerLevel}. It's level {b.Level}: upgrade it first.");
                     else lines.Add($"Tap the {name} and press the purple Hire button at the bottom.{(Model.IsFreeManager(b) ? " It's free!" : "")}");
+                    break;
+                case QuestGoal.RoomItems:
+                    lines.Add($"Tap the {name} and press the purple Room button (or tap an empty dashed square in the room).");
+                    lines.Add($"Buy new things or upgrade them to cosy and deluxe. The room has {now} of {target} things.");
                     break;
                 case QuestGoal.TownLevel:
                     lines.Add($"The town is level {Model.TownLevel}; we need level {target}.");
@@ -342,6 +348,14 @@ namespace TinyRex.UI
                         pointer.PointAtUi(target, dt);
                         return;
                     }
+                    break;
+                case QuestGoal.RoomItems:
+                    if (b != null && root.RoomPanel.IsOpen && root.RoomPanel.Current == b && root.RoomPanel.FirstBuyButton != null)
+                    {
+                        pointer.PointAtUi(root.RoomPanel.FirstBuyButton, dt);
+                        return;
+                    }
+                    if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.RoomButton.transform, dt); return; }
                     break;
                 case QuestGoal.UnlockBuilding:
                     if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.UpgradeButton.transform, dt); return; }

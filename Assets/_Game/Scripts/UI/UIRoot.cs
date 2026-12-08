@@ -34,6 +34,7 @@ namespace TinyRex.UI
         private readonly List<Panel> panels = new List<Panel>();
         private HudPanel hud;
         private BuildingPanel building;
+        private RoomPanel room;
         private UnlockPanel unlock;
         private HatchPanel hatch;
         private DinosPanel dinos;
@@ -52,6 +53,7 @@ namespace TinyRex.UI
 
         public HudPanel Hud => hud;
         public BuildingPanel BuildingPanel => building;
+        public RoomPanel RoomPanel => room;
         public bool HatchPanelOpen => hatch != null && hatch.IsOpen;
         public RectTransform HatchActionButton => hatch.HatchButton;
         public bool UnlockPanelOpen => unlock != null && unlock.IsOpen;
@@ -92,6 +94,7 @@ namespace TinyRex.UI
             bubbles = new WorldBubbles(this);
             hud = Add(new HudPanel(this));
             building = Add(new BuildingPanel(this));
+            room = Add(new RoomPanel(this));
             unlock = Add(new UnlockPanel(this));
             hatch = Add(new HatchPanel(this));
             dinos = Add(new DinosPanel(this));
@@ -163,6 +166,13 @@ namespace TinyRex.UI
         {
             CloseAll();
             building.Show(b);
+        }
+
+        /// <summary>Room window (buy and upgrade items); focusItem selects one and shows it.</summary>
+        public void ShowRoom(BuildingState b, int focusItem = -1)
+        {
+            CloseAll();
+            room.Show(b, focusItem);
         }
 
         public void ShowUnlock(BuildingState b)

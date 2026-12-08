@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TinyRex.Buildings;
 using TinyRex.Dinos;
+using TinyRex.Economy;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -74,15 +75,12 @@ namespace TinyRex.UI
             if (picking != null)
             {
                 SetText(title, $"Job for {picking.DisplayName}");
+                PickerHeader(picking);
                 int shown = 0;
                 foreach (BuildingState b in model.Buildings)
                 {
                     if (!b.Unlocked || b.Def.staffSlots == 0) continue;
-                    BuildingState target = b;
-                    bool full = b.StaffFull && picking.Job != b.Id;
-                    Button btn = Ui.Btn(content, $"{b.Def.displayName}   {b.StaffCount}/{b.Def.staffSlots}", null, full ? skin.grey : skin.blue, () => Assign(picking, target), 40);
-                    btn.interactable = !full;
-                    btn.gameObject.AddComponent<LayoutElement>().preferredHeight = 140f;
+                    JobCard(picking, b);
                     shown++;
                 }
                 SetText(empty, shown == 0 ? "No building has a free job." : "");
@@ -103,39 +101,110 @@ namespace TinyRex.UI
 
         private static int Score(DinoState d) => (d.IsAdult ? 100 : 0) + (d.IsAdult && !d.HasJob ? 50 : 0) + d.Save.stage * 10;
 
+        private static readonly string[] StageNames = { "Baby", "Kid", "Teen", "Adult" };
+
+        private Color RarityColor(Rarity r) => r == Rarity.Rare ? skin.blue : r == Rarity.Epic ? skin.purple : r == Rarity.Legendary ? skin.yellow : skin.green;
+
+        /// <summary>Portrait of the real 3D dino on a soft disc in its species colour.</summary>
+        private void Portrait(RectTransform parent, DinoState d, Vector2 pos, float size)
+        {
+            Color tint = d.Species != null ? d.Species.uiColor : skin.grey;
+            Image disc = Ui.Img(parent, skin.circle, new Color(tint.r, tint.g, tint.b, 0.28f), "Disc");
+            disc.rectTransform.At(0f, 0.5f, pos, new Vector2(size, size));
+            Sprite portrait = d.Species != null ? d.Species.Portrait(d.Save.variant) : null;
+            Image icon = Ui.Img(parent, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Portrait");
+            icon.rectTransform.At(0f, 0.5f, pos + new Vector2(-12f, 6f), new Vector2(size + 24f, size + 24f));
+        }
+
         private RowView MakeRow(DinoState d)
         {
             RectTransform card = Ui.Card(content, Color.white, "Row");
-            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 170f;
-            // portrait of the real 3D dino on a soft disc in its species colour
-            Color tint = d.Species != null ? d.Species.uiColor : skin.grey;
-            Image disc = Ui.Img(card, skin.circle, new Color(tint.r, tint.g, tint.b, 0.25f), "Disc");
-            disc.rectTransform.At(0f, 0.5f, new Vector2(22f, 0f), new Vector2(136f, 136f));
-            Sprite portrait = d.Species != null ? d.Species.Portrait(d.Save.variant) : null;
-            Image icon = Ui.Img(card, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Icon");
-            icon.rectTransform.At(0f, 0.5f, new Vector2(10f, 4f), new Vector2(160f, 160f));
+            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 206f;
+            Portrait(card, d, new Vector2(22f, 0f), 160f);
             Text name = Ui.Label(card, d.DisplayName, 40, skin.ink, TextAnchor.MiddleLeft);
-            name.rectTransform.At(0f, 1f, new Vector2(170f, -18f), new Vector2(500f, 60f));
+            name.rectTransform.At(0f, 1f, new Vector2(204f, -16f), new Vector2(330f, 56f));
+            Rarity rarity = d.Species != null ? d.Species.rarity : Rarity.Common;
+            Ui.Chip(card, DinoText.RarityNames[(int)rarity], RarityColor(rarity), new Vector2(204f, -76f), new Vector2(150f, 42f), 22);
+            Ui.Chip(card, StageNames[Mathf.Clamp(d.Save.stage, 0, 3)], d.IsAdult ? skin.orange : skin.blue, new Vector2(364f, -76f), new Vector2(120f, 42f), 22);
             var row = new RowView { Dino = d };
-            row.Status = Ui.Label(card, "", 30, skin.soft, TextAnchor.MiddleLeft, false);
-            row.Status.rectTransform.At(0f, 1f, new Vector2(170f, -76f), new Vector2(520f, 46f));
+            row.Status = Ui.Label(card, "", 27, skin.soft, TextAnchor.MiddleLeft, false);
+            row.Status.rectTransform.At(0f, 0f, new Vector2(204f, 16f), new Vector2(440f, 60f));
             row.Growth = Ui.Bar(card, new Color(0f, 0f, 0f, 0.08f), skin.green);
-            ((RectTransform)row.Growth.transform.parent).At(0f, 0f, new Vector2(170f, 18f), new Vector2(360f, 22f));
+            ((RectTransform)row.Growth.transform.parent).At(0f, 0f, new Vector2(204f, 70f), new Vector2(300f, 20f));
             row.Need = Ui.Img(card, null, Color.white, "Need");
-            row.Need.rectTransform.At(0f, 0.5f, new Vector2(560f, 0f), new Vector2(80f, 80f));
+            row.Need.rectTransform.At(1f, 1f, new Vector2(-22f, -18f), new Vector2(64f, 64f));
+
+            // where they work: a little picture of the building
+            BuildingState job = d.HasJob ? root.Town.Model.Get(d.Job) : null;
+            if (job != null && job.Def.picture != null)
+            {
+                Image pic = Ui.Img(card, job.Def.picture, Color.white, "Workplace");
+                pic.rectTransform.At(0f, 0f, new Vector2(500f, 6f), new Vector2(110f, 80f));
+            }
 
             if (d.IsAdult)
             {
                 string label = assignTo != null ? "Hire here" : d.HasJob ? "Change" : "Give job";
-                Button b = Ui.Btn(card, label, skin.briefcase, assignTo != null || !d.HasJob ? skin.green : skin.blue, () => JobClicked(d), 30);
-                ((RectTransform)b.transform).At(1f, 0.5f, new Vector2(-16f, 0f), new Vector2(260f, 110f));
+                Button b = Ui.Btn(card, label, skin.briefcase, assignTo != null || !d.HasJob ? skin.green : skin.blue, () => JobClicked(d), 28);
+                ((RectTransform)b.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(250f, 96f));
                 if (d.HasJob && assignTo == null)
                 {
-                    Button off = Ui.Btn(card, null, skin.close, skin.red, () => { root.Town.Model.Unassign(d); Rebuild(); }, 26);
-                    ((RectTransform)off.transform).At(1f, 0.5f, new Vector2(-290f, 0f), new Vector2(80f, 80f));
+                    Button off = Ui.Btn(card, null, skin.close, skin.red, () => { root.Town.Model.Unassign(d); Rebuild(); }, 24);
+                    ((RectTransform)off.transform).At(1f, 0f, new Vector2(-280f, 26f), new Vector2(80f, 80f));
                 }
             }
             return row;
+        }
+
+        /// <summary>Top of the job picker: who is getting a job and what a worker adds.</summary>
+        private void PickerHeader(DinoState d)
+        {
+            RectTransform card = Ui.Card(content, new Color(skin.yellow.r, skin.yellow.g, skin.yellow.b, 0.2f), "Who");
+            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 190f;
+            Portrait(card, d, new Vector2(22f, 0f), 150f);
+            Text name = Ui.Label(card, d.DisplayName, 42, skin.ink, TextAnchor.MiddleLeft);
+            name.rectTransform.At(0f, 1f, new Vector2(196f, -24f), new Vector2(560f, 56f));
+            double pct = (d.Species != null ? d.Species.staffMultiplier : 1f) * root.Town.Economy.StaffBonusPerWorker * 100.0;
+            Text info = Ui.Label(card, $"Works hard: +{pct:0}% income at any building. Pick a place below!", 28, skin.ink, TextAnchor.UpperLeft, false);
+            info.rectTransform.At(0f, 1f, new Vector2(196f, -86f), new Vector2(740f, 80f));
+        }
+
+        /// <summary>One building to work at: picture, need, worker slots, how much more it would earn.</summary>
+        private void JobCard(DinoState d, BuildingState b)
+        {
+            var model = root.Town.Model;
+            bool here = d.Job == b.Id, full = b.StaffFull && !here;
+            RectTransform card = Ui.Card(content, Color.white, b.Def.displayName);
+            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 220f;
+            RectTransform tile = Ui.Node("Tile", card);
+            tile.At(0f, 0.5f, new Vector2(18f, 0f), new Vector2(230f, 186f));
+            Ui.Background(tile, skin.panel, new Color(skin.blue.r, skin.blue.g, skin.blue.b, 0.08f)).raycastTarget = false;
+            Image pic = Ui.Img(tile, b.Def.picture != null ? b.Def.picture : skin.needs[(int)b.Def.need], b.Def.picture != null ? Color.white : skin.needColors[(int)b.Def.need], "Picture");
+            pic.rectTransform.Stretch(6f, 6f, 6f, 6f);
+
+            Text name = Ui.Label(card, b.Def.displayName, 38, skin.ink, TextAnchor.MiddleLeft);
+            name.rectTransform.At(0f, 1f, new Vector2(268f, -18f), new Vector2(380f, 52f));
+            Image need = Ui.Img(card, skin.needs[(int)b.Def.need], skin.needColors[(int)b.Def.need], "Need");
+            need.rectTransform.At(0f, 1f, new Vector2(268f, -78f), new Vector2(44f, 44f));
+            Text needText = Ui.Label(card, DinoText.NeedNames[(int)b.Def.need], 26, skin.soft, TextAnchor.MiddleLeft, false);
+            needText.rectTransform.At(0f, 1f, new Vector2(320f, -78f), new Vector2(200f, 44f));
+
+            // worker slots: filled dino icons for workers, faint ones for free places
+            for (int i = 0; i < b.Def.staffSlots; i++)
+            {
+                bool filled = i < b.StaffCount;
+                Image slot = Ui.Img(card, skin.circle, filled ? skin.blue : new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.08f), "Slot");
+                slot.rectTransform.At(0f, 0f, new Vector2(268f + i * 70f, 20f), new Vector2(60f, 60f));
+                Image icon = Ui.Img(slot.rectTransform, skin.dino, filled ? Color.white : new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.3f), "Dino");
+                icon.rectTransform.Stretch(10f, 10f, 10f, 10f);
+            }
+
+            double gain = model.IncomePerSecond(b).ToDouble() * ((d.Species != null ? d.Species.staffMultiplier : 1f) * root.Town.Economy.StaffBonusPerWorker) / System.Math.Max(0.0001, model.StaffFactor(b));
+            Text plus = Ui.Label(card, here ? "Works here now" : full ? "No free place" : $"+{BigNumberFormat.Format(BigNumber.FromDouble(gain), 1)}/s", 30, here ? skin.blue : full ? skin.soft : skin.green, TextAnchor.MiddleRight, true);
+            plus.rectTransform.At(1f, 1f, new Vector2(-22f, -22f), new Vector2(280f, 48f));
+            Button go = Ui.Btn(card, here ? "Here" : full ? "Full" : "Work here", skin.briefcase, full || here ? skin.grey : skin.green, () => Assign(d, b), 28);
+            ((RectTransform)go.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(250f, 96f));
+            go.interactable = !full && !here;
         }
 
         protected override void Refresh()
@@ -144,18 +213,17 @@ namespace TinyRex.UI
             foreach (RowView r in rows)
             {
                 DinoState d = r.Dino;
-                string stage = DinoText.StageNames[Mathf.Clamp(d.Save.stage, 0, 3)];
                 if (d.IsAdult)
                 {
-                    string job = d.HasJob && model.Get(d.Job) != null ? "works at " + model.Get(d.Job).Def.displayName : "no job yet";
+                    string job = d.HasJob && model.Get(d.Job) != null ? "Works at " + model.Get(d.Job).Def.displayName : "No job yet";
                     string bonus = d.Species != null ? $" · +{d.Species.staffMultiplier * root.Town.Economy.StaffBonusPerWorker * 100:0}% as staff" : "";
-                    SetText(r.Status, $"{stage} · {job}{bonus}");
+                    SetText(r.Status, $"{job}{bonus}");
                     r.Growth.transform.parent.gameObject.SetActive(false);
                 }
                 else
                 {
                     float care = model.Dinos.CareLevel(d);
-                    SetText(r.Status, care >= model.Dinos.Config.growNeedThreshold ? $"{stage} · growing" : $"{stage} · needs care to grow");
+                    SetText(r.Status, care >= model.Dinos.Config.growNeedThreshold ? $"Growing up: {d.Save.growth * 100f:0}%" : "Needs care to grow");
                     r.Growth.transform.parent.gameObject.SetActive(true);
                     Ui.SetFill(r.Growth, d.Save.growth);
                 }

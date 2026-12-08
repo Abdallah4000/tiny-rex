@@ -92,6 +92,7 @@ namespace TinyRex.Town
             Bus.Subscribe<BuildingUnlocked>(OnUnlocked);
             Bus.Subscribe<BuildingChanged>(OnBuildingChanged);
             Bus.Subscribe<BuildingIncome>(OnIncome);
+            Bus.Subscribe<RoomItemChanged>(OnItemChanged);
 
             Quests.SyncGift();
             if (ui != null) ui.Init(this);
@@ -111,6 +112,7 @@ namespace TinyRex.Town
             Bus.Unsubscribe<BuildingUnlocked>(OnUnlocked);
             Bus.Unsubscribe<BuildingChanged>(OnBuildingChanged);
             Bus.Unsubscribe<BuildingIncome>(OnIncome);
+            Bus.Unsubscribe<RoomItemChanged>(OnItemChanged);
             Font.textureRebuilt -= OnFontRebuilt;
         }
 
@@ -191,7 +193,17 @@ namespace TinyRex.Town
             if (!InputHelper.PointerUp || cam == null) return;
             if (cameraController != null && cameraController.WasDragged) return;
             if (InputHelper.IsPointerOverUI() || (ui != null && ui.BlocksWorld)) return;
-            if (!Physics.Raycast(cam.ScreenPointToRay(InputHelper.PointerPosition), out RaycastHit hit, 500f)) return;
+            RaycastHit[] hits = Physics.RaycastAll(cam.ScreenPointToRay(InputHelper.PointerPosition), 500f);
+            if (hits.Length == 0) return;
+            System.Array.Sort(hits, (a, c) => a.distance.CompareTo(c.distance));
+            // a room item (or its empty slot) wins over the building around it
+            RaycastHit hit = hits[0];
+            RoomItemTag tag = null;
+            foreach (RaycastHit h in hits)
+            {
+                tag = h.collider.GetComponent<RoomItemTag>();
+                if (tag != null) { hit = h; break; }
+            }
             BuildingView view = hit.collider.GetComponentInParent<BuildingView>();
             if (view == null) return;
             BuildingState b = Model.Get(view.Id);
@@ -204,7 +216,8 @@ namespace TinyRex.Town
                 return;
             }
             CollectAt(b);
-            ui?.ShowBuilding(b);
+            if (tag != null) ui?.ShowRoom(b, tag.Index);
+            else ui?.ShowBuilding(b);
         }
 
         /// <summary>Collects a building's coin pile with the coin-fly effect. Returns the amount.</summary>
@@ -271,7 +284,7 @@ namespace TinyRex.Town
         {
             bool[] busy = Busy(b);
             int n = 0;
-            for (int i = 0; i < busy.Length; i++) if (!busy[i] && b.Def.stations[i].staff == staff) n++;
+            for (int i = 0; i < busy.Length; i++) if (!busy[i] && b.Def.stations[i].staff == staff && b.StationOpen(i)) n++;
             return n;
         }
 
@@ -284,7 +297,7 @@ namespace TinyRex.Town
             int pick = Random.Range(0, free);
             for (int i = 0; i < busy.Length; i++)
             {
-                if (busy[i] || b.Def.stations[i].staff != staff) continue;
+                if (busy[i] || b.Def.stations[i].staff != staff || !b.StationOpen(i)) continue; // item not bought yet
                 if (pick-- > 0) continue;
                 busy[i] = true;
                 return i;
@@ -380,6 +393,16 @@ namespace TinyRex.Town
         {
             BuildingState b = Model.Get(e.Id);
             if (b != null && b.HasManager && !managers.ContainsKey(b.Id)) AddManager(b, true);
+        }
+
+        private void OnItemChanged(RoomItemChanged e)
+        {
+            BuildingView v = ViewOf(e.BuildingId);
+            BuildingState b = Model.Get(e.BuildingId);
+            if (v == null || b == null) return;
+            v.ApplyItems(b, e.Index);
+            ui?.Sparkle(v.ItemWorld(e.Index), e.Level == RoomItem.MaxLevel ? 45 : 25);
+            saveService.Save();
         }
 
         private void OnIncome(BuildingIncome e)
