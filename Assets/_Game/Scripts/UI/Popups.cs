@@ -46,7 +46,8 @@ namespace TinyRex.UI
             build.gameObject.SetActive(true);
             bool levelOk = model.TownLevel >= b.Def.unlockTownLevel;
             SetText(need, levelOk ? $"Refills: {DinoText.NeedNames[(int)b.Def.need]}" : $"Needs town level {b.Def.unlockTownLevel} (now {model.TownLevel})");
-            Ui.SetText(build, b.Def.unlockCost > 0 ? "Build  " + BigNumberFormat.Format(b.Def.unlockCost) : "Build (free)");
+            BigNumber cost = model.UnlockCost(b);
+            Ui.SetText(build, cost.IsZero ? "Build  FREE" : "Build  " + BigNumberFormat.Format(cost));
             build.interactable = model.CanUnlock(b, out _);
         }
 

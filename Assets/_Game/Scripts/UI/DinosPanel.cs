@@ -151,7 +151,8 @@ namespace TinyRex.UI
                 {
                     float care = model.Dinos.CareLevel(d);
                     SetText(r.Status, care >= model.Dinos.Config.growNeedThreshold ? $"{stage} · growing" : $"{stage} · needs care to grow");
-                    r.Growth.fillAmount = d.Save.growth;
+                    r.Growth.transform.parent.gameObject.SetActive(true);
+                    Ui.SetFill(r.Growth, d.Save.growth);
                 }
                 int lowest = 0;
                 for (int i = 1; i < DinoText.NeedCount; i++)

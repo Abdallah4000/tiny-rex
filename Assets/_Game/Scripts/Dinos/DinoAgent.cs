@@ -61,6 +61,21 @@ namespace TinyRex.Dinos
             timer = 0f;
         }
 
+        /// <summary>Just hatched: appear in front of the building (where everyone can see it), then walk inside.</summary>
+        public void HatchedAt(BuildingState nursery)
+        {
+            if (nursery == null) return;
+            ReleaseStation();
+            if (idle != null) idle.Sleeping = false;
+            at = null;
+            transform.position = town.Layout.OutsideDoor(nursery.Def);
+            Vector3 inward = town.Layout.InsideDoor(nursery.Def) - transform.position;
+            inward.y = 0f;
+            if (inward.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(-inward); // face the street first
+            mode = Mode.Idle;
+            timer = 2.2f; // stand outside a moment so the player sees the new friend
+        }
+
         private void PlaceAtStart()
         {
             BuildingState b = dino.HasJob ? town.Model.Get(dino.Job) : town.FindNursery();
@@ -139,6 +154,17 @@ namespace TinyRex.Dinos
                 {
                     Thinking = need;
                     GoTo(b, idx, false);
+                    return;
+                }
+            }
+            if (at == null)
+            {
+                // Out on the street with nothing urgent (e.g. just hatched): go home to the Nursery.
+                BuildingState home = town.FindNursery();
+                int idx = home != null && home.Unlocked ? town.ReserveStation(home, false) : -1;
+                if (idx >= 0)
+                {
+                    GoTo(home, idx, false);
                     return;
                 }
             }

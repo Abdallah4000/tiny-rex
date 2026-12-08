@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using TinyRex.Buildings;
 using TinyRex.Core;
+using TinyRex.Dinos;
 using TinyRex.Economy;
 using TinyRex.Quests;
 using TinyRex.Town;
@@ -8,34 +10,46 @@ using UnityEngine;
 namespace TinyRex.UI
 {
     /// <summary>
-    /// The guided game with Pip (replaces the old hint card):
+    /// The guided game with Pip:
     /// 1. A new game opens with Pip's welcome.
     /// 2. Each quest starts with Pip's lines; the camera flies to the place and Pip walks there.
-    /// 3. The quest tracker shows the goal and progress; "Go" brings the player back to the right place anytime.
-    /// 4. A ring + arrow (town) or ring + hand (button) shows exactly what to tap next; off-screen targets get an
-    ///    arrow on the screen edge.
-    /// 5. When the goal is reached Pip cheers, the Claim button glows; claiming pays the reward and starts the next quest.
+    /// 3. The quest card shows the goal and progress. Tapping it (or "Go") makes Pip explain exactly what to do,
+    ///    with live numbers (e.g. "12 more building levels, the cheapest upgrade is the Nursery").
+    /// 4. A ring + arrow (town) or ring + hand (button) shows what to tap next; off-screen targets get an edge arrow.
+    /// 5. Guided steps (the tutorial): Pip pays for the building step, and when the goal is reached the open window
+    ///    closes, the reward window shows what was achieved and won, and Collect starts the next step. So the
+    ///    player does one thing at a time and can't spend the first coins on the wrong thing.
+    ///    Later quests: Pip cheers and the Claim button glows; Claim opens the same reward window.
     /// Everything is saved (quest index, which intros were shown), so it continues where the player left off.
     /// </summary>
     public sealed class Tutorial
     {
         private const float FocusZoom = 12f;
+        /// <summary>Seconds after a guided goal is reached before the reward shows (lets the upgrade sparkle play).</summary>
+        private const float GuidedDelay = 1.1f;
+        /// <summary>Longer delay after hatching, so the egg can crack and the new dino is revealed first.</summary>
+        private const float HatchDelay = 2.8f;
+
         private readonly UIRoot root;
         private readonly GuideDialog dialog;
+        private readonly QuestRewardPanel reward;
         private readonly QuestHud hud;
         private readonly Highlighter pointer;
-        private bool cheeredForCurrent, finishedSaid;
+        private bool cheeredForCurrent, rewardShown, finishedSaid;
+        private float completeTimer;
 
         private TownView Town => root.Town;
+        private TownModel Model => root.Town.Model;
         private SaveData Data => root.Town.SaveData;
         private QuestTracker Quests => root.Town.Quests;
         private string GuideName => Quests.Chain != null ? Quests.Chain.guideName : "Pip";
 
-        public Tutorial(UIRoot root, GuideDialog dialog)
+        public Tutorial(UIRoot root, GuideDialog dialog, QuestRewardPanel reward)
         {
             this.root = root;
             this.dialog = dialog;
-            hud = new QuestHud(root, Go, Claim);
+            this.reward = reward;
+            hud = new QuestHud(root, Help, Help, OpenReward);
             pointer = new Highlighter(root);
         }
 
@@ -47,6 +61,11 @@ namespace TinyRex.UI
             if (dialog.Busy)
             {
                 pointer.Hide();
+                return;
+            }
+            if (reward.IsOpen)
+            {
+                pointer.PointAtUi(reward.CollectButton, dt);
                 return;
             }
             bool canTalk = !root.BlocksWorld; // never interrupt another window (e.g. welcome back)
@@ -77,7 +96,8 @@ namespace TinyRex.UI
             {
                 if (!canTalk) return;
                 Data.questIntroSeen = Quests.Index;
-                cheeredForCurrent = false;
+                cheeredForCurrent = rewardShown = false;
+                completeTimer = 0f;
                 Town.SaveNow();
                 FlyTo(q);
                 Say(q.intro);
@@ -85,7 +105,19 @@ namespace TinyRex.UI
             }
 
             bool complete = Quests.IsComplete;
-            hud.Show(q, Quests.Progress(q), QuestTracker.Target(q), complete, dt);
+            hud.Show(q, Quests.Progress(q), QuestTracker.Target(q), complete, q.free && !complete, dt);
+
+            if (complete && q.guided)
+            {
+                // Guided: wait a moment (sparkle / hatch reveal), close whatever is open, show the reward.
+                pointer.Hide();
+                if (rewardShown) return;
+                completeTimer += dt;
+                if (completeTimer < (q.goal == QuestGoal.HatchDinos || q.goal == QuestGoal.OwnDinos ? HatchDelay : GuidedDelay)) return;
+                OpenReward();
+                return;
+            }
+
             if (complete && !cheeredForCurrent && canTalk)
             {
                 cheeredForCurrent = true;
@@ -105,34 +137,171 @@ namespace TinyRex.UI
 
         private void FlyTo(QuestStep q)
         {
-            BuildingState b = Quests.FocusBuilding(q) ?? Town.FindNursery();
+            BuildingState b = TargetBuilding(q) ?? Town.FindNursery();
             if (b == null) return;
             BuildingView v = Town.ViewOf(b.Id);
             if (v != null && Town.CameraController != null) Town.CameraController.FocusOn(v.Center, FocusZoom);
             Town.Guide?.GoTo(b);
         }
 
-        private void Go()
+        /// <summary>Quest card tapped or Go pressed: fly to the place and let Pip explain how to do it.</summary>
+        private void Help()
         {
             QuestStep q = Quests.Current;
             if (q == null) return;
+            if (Quests.IsComplete)
+            {
+                OpenReward();
+                return;
+            }
             root.CloseAll();
             FlyTo(q);
-            string hint = q.intro != null && q.intro.Length > 0 ? q.intro[q.intro.Length - 1] : q.title;
-            Say(new[] { hint });
+            Say(q.help != null && q.help.Length > 0 ? q.help : AutoHelp(q).ToArray());
         }
 
-        private void Claim()
+        private void OpenReward()
         {
             QuestStep q = Quests.Current;
-            if (q == null || !Quests.Claim()) return;
+            if (q == null || !Quests.IsComplete || reward.IsOpen) return;
+            rewardShown = true;
+            root.CloseAll();
+            Town.Guide?.Celebrate();
+            root.Sparkle(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero, 30);
+            reward.Show(q, WhatHappened(q), () => Claim(q));
+        }
+
+        private void Claim(QuestStep q)
+        {
+            if (!Quests.Claim()) return;
             if (q.rewardCoins > 0) root.CoinBurst(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero, q.rewardCoins);
-            string gift = q.rewardEggs > 0 ? $"+{q.rewardEggs} egg{(q.rewardEggs > 1 ? "s" : "")}" : q.rewardGems > 0 ? $"+{q.rewardGems} gems" : $"+{BigNumberFormat.Format(q.rewardCoins)} coins";
-            root.Toast("Quest complete! " + gift);
             root.Celebrate(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero);
             Town.SaveNow();
         }
 
+        // ---------- words ----------
+        /// <summary>The line under "Quest complete!": what the player's action changed in the town.</summary>
+        private string WhatHappened(QuestStep q)
+        {
+            BuildingState b = Quests.FocusBuilding(q);
+            switch (q.goal)
+            {
+                case QuestGoal.HatchDinos:
+                case QuestGoal.OwnDinos:
+                    DinoState d = Town.LastHatched;
+                    return d != null ? $"Meet {d.DisplayName}! {Model.Dinos.Count} dinos live in town now." : $"{Model.Dinos.Count} dinos live in town now.";
+                case QuestGoal.CollectTimes:
+                    return "Buildings keep earning while you play. Collect often!";
+                case QuestGoal.BuildingLevel:
+                case QuestGoal.UnlockBuilding:
+                    return b != null ? $"{b.Def.displayName}: level {b.Level}, earns {BigNumberFormat.Format(Model.IncomePerSecond(b), 1)} coins a second." : "";
+                case QuestGoal.HireManager:
+                    return b != null ? $"The {b.Def.displayName} manager collects its coins, even while you're away." : "";
+                case QuestGoal.TownLevel:
+                    return $"Town level {Model.TownLevel}! New places can open now.";
+                case QuestGoal.AdultDinos:
+                    return "Grown-ups can work in buildings for extra income.";
+                case QuestGoal.WorkerDinos:
+                    return "Each worker makes their building earn more.";
+                default:
+                    return "";
+            }
+        }
+
+        /// <summary>Step-by-step help with live numbers, for any goal.</summary>
+        private List<string> AutoHelp(QuestStep q)
+        {
+            var lines = new List<string>();
+            BuildingState b = Quests.FocusBuilding(q);
+            string name = b != null ? b.Def.displayName : "building";
+            int target = QuestTracker.Target(q), now = Quests.Progress(q);
+            switch (q.goal)
+            {
+                case QuestGoal.HatchDinos:
+                case QuestGoal.OwnDinos:
+                    if (Model.Wallet.Get(CurrencyType.Eggs) >= 1) lines.Add("You have an egg! Tap the purple egg button at the bottom, then press Hatch.");
+                    else lines.Add($"You need an egg first. Tap the egg button: you can buy one for {BigNumberFormat.Format(Model.Dinos.EggCoinPrice)} coins, or get a free one in the Shop.");
+                    if (q.goal == QuestGoal.OwnDinos) lines.Add($"Dinos in town: {now} of {target}.");
+                    break;
+                case QuestGoal.CollectTimes:
+                    lines.Add("When a coin bubble floats over a building, tap the building (or the bubble) to collect it.");
+                    break;
+                case QuestGoal.BuildingLevel:
+                    if (b != null && !b.Unlocked) { lines.Add($"First open the {name}: tap its plot and press Build."); break; }
+                    lines.Add($"Tap the {name}, then press the green Upgrade button. It's level {now} now; we need level {target}.");
+                    lines.Add(b != null && Model.FreeLevelsLeft(b) > 0
+                        ? "These upgrades are free, I'm paying!"
+                        : "Tip: the blue x1 button switches to x10 or MAX to buy many levels at once.");
+                    break;
+                case QuestGoal.UnlockBuilding:
+                    if (b == null) break;
+                    if (Model.TownLevel < b.Def.unlockTownLevel)
+                    {
+                        lines.Add($"The {name} needs town level {b.Def.unlockTownLevel}. The town is level {Model.TownLevel}.");
+                        lines.Add(TownLevelHow(b.Def.unlockTownLevel));
+                    }
+                    else if (Model.IsFreeUnlock(b) || b.Def.unlockCost <= 0) lines.Add($"Tap the {name} plot and press Build. It's free!");
+                    else lines.Add($"Tap the {name} plot and press Build. It costs {BigNumberFormat.Format(b.Def.unlockCost)} coins; collect and upgrade to earn them faster.");
+                    break;
+                case QuestGoal.HireManager:
+                    if (b == null) break;
+                    if (b.Level < b.Def.managerLevel) lines.Add($"A manager needs the {name} at level {b.Def.managerLevel}. It's level {b.Level}: upgrade it first.");
+                    else lines.Add($"Tap the {name} and press the purple Hire button at the bottom.{(Model.IsFreeManager(b) ? " It's free!" : "")}");
+                    break;
+                case QuestGoal.TownLevel:
+                    lines.Add($"The town is level {Model.TownLevel}; we need level {target}.");
+                    lines.Add(TownLevelHow(target));
+                    break;
+                case QuestGoal.AdultDinos:
+                    lines.Add("Babies grow up when their sleep, food and fun are high. They walk to the Nursery, Café and Playground by themselves.");
+                    lines.Add("Open the Dinos list to see who's growing and what they need. It takes a few minutes.");
+                    break;
+                case QuestGoal.WorkerDinos:
+                    int adults = 0;
+                    foreach (DinoState d in Model.Dinos.All) if (d.IsAdult) adults++;
+                    lines.Add(adults > 0 ? "Tap the yellow Jobs button, pick a grown-up, then choose a building." : "Only grown-ups can work. Let a baby grow up first, then tap Jobs.");
+                    break;
+            }
+            if (lines.Count == 0) lines.Add(q.title);
+            return lines;
+        }
+
+        private string TownLevelHow(int targetLevel)
+        {
+            int per = Town.Economy.LevelsPerTownLevel;
+            int need = Mathf.Max(0, (targetLevel - 1) * per - Model.TotalLevels);
+            BuildingState cheap = CheapestUpgrade();
+            string where = cheap != null ? $" The cheapest upgrade right now is the {cheap.Def.displayName}." : "";
+            return $"Every {per} building levels (all buildings added up) give +1 town level. {need} more level{(need == 1 ? "" : "s")} to go!{where}";
+        }
+
+        private BuildingState CheapestUpgrade()
+        {
+            BuildingState best = null;
+            BigNumber bestCost = BigNumber.Zero;
+            foreach (BuildingState b in Model.Buildings)
+            {
+                if (!b.Unlocked || Model.LevelsLeft(b) <= 0) continue;
+                BigNumber c = Model.UpgradeCost(b, 1);
+                if (best == null || c < bestCost)
+                {
+                    best = b;
+                    bestCost = c;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The building to show for a quest: its own, or for town-level quests the cheapest upgrade.</summary>
+        private BuildingState TargetBuilding(QuestStep q)
+        {
+            BuildingState b = Quests.FocusBuilding(q);
+            if (q.goal == QuestGoal.TownLevel) return CheapestUpgrade();
+            if (q.goal == QuestGoal.UnlockBuilding && b != null && Model.TownLevel < b.Def.unlockTownLevel) return CheapestUpgrade();
+            if (q.goal == QuestGoal.HireManager && b != null && b.Level < b.Def.managerLevel) return b;
+            return b;
+        }
+
+        // ---------- pointing ----------
         /// <summary>Where the ring/hand goes for the current quest.</summary>
         private void Point(QuestStep q, bool complete, float dt)
         {
@@ -142,8 +311,9 @@ namespace TinyRex.UI
                 else pointer.PointAtUi(hud.ClaimRect, dt);
                 return;
             }
-            BuildingState b = Quests.FocusBuilding(q);
+            BuildingState b = TargetBuilding(q);
             HudPanel hudPanel = root.Hud;
+            bool panelOnB = b != null && root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b;
             switch (q.goal)
             {
                 case QuestGoal.HatchDinos:
@@ -156,13 +326,25 @@ namespace TinyRex.UI
                     if (!root.BlocksWorld) pointer.PointAtUi((RectTransform)hudPanel.JobsButton.transform, dt);
                     else pointer.Hide();
                     return;
+                case QuestGoal.CollectTimes:
+                    if (b != null && b.Pending.IsZero && !root.BlocksWorld) { pointer.Hide(); return; } // wait for coins
+                    break;
                 case QuestGoal.BuildingLevel:
-                    if (b != null && root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b) { pointer.PointAtUi((RectTransform)root.BuildingPanel.UpgradeButton.transform, dt); return; }
+                case QuestGoal.TownLevel:
+                    if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.UpgradeButton.transform, dt); return; }
                     break;
                 case QuestGoal.HireManager:
-                    if (b != null && root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b) { pointer.PointAtUi((RectTransform)root.BuildingPanel.HireButton.transform, dt); return; }
+                    if (panelOnB)
+                    {
+                        RectTransform target = root.BuildingPanel.HireButton.gameObject.activeInHierarchy
+                            ? (RectTransform)root.BuildingPanel.HireButton.transform
+                            : (RectTransform)root.BuildingPanel.UpgradeButton.transform;
+                        pointer.PointAtUi(target, dt);
+                        return;
+                    }
                     break;
                 case QuestGoal.UnlockBuilding:
+                    if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.UpgradeButton.transform, dt); return; }
                     if (root.UnlockPanelOpen) { pointer.PointAtUi(root.UnlockBuildButton, dt); return; }
                     break;
             }

@@ -38,6 +38,16 @@ namespace TinyRex.Quests
         [Tooltip("Amount to reach (dinos, level, times…). Ignored for Unlock / Manager.")]
         [Min(1)] public int target = 1;
 
+        [Header("Tutorial")]
+        [Tooltip("Guided step: when the goal is reached the window closes, the reward pops up by itself and the next quest starts.")]
+        public bool guided;
+
+        [Tooltip("Pip pays for this step: upgrades of the building up to the target level, the unlock, or the manager are free.")]
+        public bool free;
+
+        [Tooltip("Extra help shown when the player taps the quest card (empty = automatic help from the goal).")]
+        [TextArea(1, 3)] public string[] help = new string[0];
+
         [Header("Reward")]
         public double rewardCoins;
         [Min(0)] public int rewardGems;

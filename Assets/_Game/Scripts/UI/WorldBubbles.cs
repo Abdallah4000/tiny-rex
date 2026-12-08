@@ -24,6 +24,7 @@ namespace TinyRex.UI
         private readonly List<CoinBubble> coins = new List<CoinBubble>();
         private readonly Dictionary<BuildingView, Text> lockLabels = new Dictionary<BuildingView, Text>();
         private readonly List<Image> thoughts = new List<Image>();
+        private readonly List<Image> badges = new List<Image>();
         private float labelRefresh;
 
         public WorldBubbles(UIRoot root)
@@ -123,6 +124,25 @@ namespace TinyRex.UI
                 img.color = color;
             }
             for (int i = used; i < thoughts.Count; i++) thoughts[i].gameObject.SetActive(false);
+
+            // briefcase badge over each manager
+            int m = 0;
+            foreach (ManagerAgent man in root.Town.Managers)
+            {
+                if (man == null || !Visible(cam, man.HeadWorld)) continue;
+                if (m == badges.Count)
+                {
+                    Image badge = Ui.Img(root.WorldLayer, root.Skin.circle, root.Skin.purple, "Manager");
+                    badge.rectTransform.sizeDelta = new Vector2(70f, 70f);
+                    Image icon = Ui.Img(badge.rectTransform, root.Skin.briefcase, Color.white, "Icon");
+                    icon.rectTransform.Stretch(12f, 12f, 12f, 12f);
+                    badges.Add(badge);
+                }
+                Image bdg = badges[m++];
+                bdg.gameObject.SetActive(true);
+                bdg.rectTransform.anchoredPosition = root.ScreenOf(man.HeadWorld) + Vector2.up * (24f + Mathf.Sin(Time.time * 2.5f + m) * 5f);
+            }
+            for (int i = m; i < badges.Count; i++) badges[i].gameObject.SetActive(false);
         }
 
         private static bool Visible(Camera cam, Vector3 world)

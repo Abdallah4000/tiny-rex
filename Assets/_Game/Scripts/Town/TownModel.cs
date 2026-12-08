@@ -7,6 +7,20 @@ using TinyRex.Economy;
 
 namespace TinyRex.Town
 {
+    /// <summary>What a tutorial quest pays for (so the player can't spend the first coins on the wrong thing).</summary>
+    public enum GiftKind { None, Upgrade, Unlock, Manager }
+
+    /// <summary>A free action for the current guided quest: upgrades up to a level, an unlock, or a manager.</summary>
+    public struct TownGift
+    {
+        public GiftKind Kind;
+        public string BuildingId;
+        public int UntilLevel;
+
+        public static TownGift None => default;
+        public bool Covers(BuildingState b, GiftKind kind) => Kind == kind && b != null && b.Id == BuildingId;
+    }
+
     /// <summary>
     /// The town's game rules (plain C#, no Unity objects): building cycles and income, collecting, upgrades,
     /// unlocks, managers, staff, boost and offline earnings. Dino life lives in <see cref="Dinos"/>.
@@ -168,14 +182,35 @@ namespace TinyRex.Town
             return amount;
         }
 
+        // ---------- tutorial gift ----------
+        /// <summary>Free action of the current guided quest (set by the quest tracker every frame).</summary>
+        public TownGift Gift { get; set; }
+
+        /// <summary>Levels this building can still go up for free (0 = none).</summary>
+        public int FreeLevelsLeft(BuildingState b) => Gift.Covers(b, GiftKind.Upgrade) ? Math.Max(0, Gift.UntilLevel - b.Level) : 0;
+        public bool IsFreeUpgrade(BuildingState b, int count) => count <= FreeLevelsLeft(b);
+        public bool IsFreeUnlock(BuildingState b) => Gift.Covers(b, GiftKind.Unlock);
+        public bool IsFreeManager(BuildingState b) => Gift.Covers(b, GiftKind.Manager);
+
         // ---------- upgrades ----------
         public int LevelsLeft(BuildingState b) => Math.Max(0, economy.MaxBuildingLevel - b.Level);
 
-        public BigNumber UpgradeCost(BuildingState b, int count) =>
-            EconomyMath.BulkCost(b.Def.baseUpgradeCost, economy.CostGrowth, Math.Max(0, b.Level - 1), Math.Max(1, count));
+        public BigNumber UpgradeCost(BuildingState b, int count) => IsFreeUpgrade(b, Math.Max(1, count))
+            ? BigNumber.Zero
+            : EconomyMath.BulkCost(b.Def.baseUpgradeCost, economy.CostGrowth, Math.Max(0, b.Level - 1), Math.Max(1, count));
 
-        public int MaxAffordable(BuildingState b) =>
-            EconomyMath.MaxAffordable(b.Def.baseUpgradeCost, economy.CostGrowth, Math.Max(0, b.Level - 1), Wallet.Get(CurrencyType.Coins), LevelsLeft(b));
+        public int MaxAffordable(BuildingState b)
+        {
+            int free = Math.Min(FreeLevelsLeft(b), LevelsLeft(b));
+            if (free > 0) return free;
+            return EconomyMath.MaxAffordable(b.Def.baseUpgradeCost, economy.CostGrowth, Math.Max(0, b.Level - 1), Wallet.Get(CurrencyType.Coins), LevelsLeft(b));
+        }
+
+        /// <summary>Coins to buy this building's manager (0 while a quest pays for it).</summary>
+        public BigNumber ManagerCost(BuildingState b) => IsFreeManager(b) ? BigNumber.Zero : BigNumber.FromDouble(b.Def.managerCost);
+
+        /// <summary>Coins to open this building (0 while a quest pays for it).</summary>
+        public BigNumber UnlockCost(BuildingState b) => IsFreeUnlock(b) ? BigNumber.Zero : BigNumber.FromDouble(b.Def.unlockCost);
 
         /// <summary>Next milestone level above the current one, or 0 if none.</summary>
         public int NextMilestone(BuildingState b)
@@ -190,7 +225,9 @@ namespace TinyRex.Town
             BuildingState b = Get(id);
             if (b == null || !b.Unlocked) return false;
             count = Math.Min(count, LevelsLeft(b));
-            if (count <= 0 || !Wallet.TrySpend(CurrencyType.Coins, UpgradeCost(b, count))) return false;
+            if (count <= 0) return false;
+            BigNumber cost = UpgradeCost(b, count);
+            if (!cost.IsZero && !Wallet.TrySpend(CurrencyType.Coins, cost)) return false;
             int old = b.Level;
             b.Save.level += count;
             bool milestone = false;
@@ -208,7 +245,7 @@ namespace TinyRex.Town
             if (b.Unlocked) { reason = "Already open"; return false; }
             if (b.Def.comingSoon) { reason = "Coming soon"; return false; }
             if (TownLevel < b.Def.unlockTownLevel) { reason = $"Needs town level {b.Def.unlockTownLevel}"; return false; }
-            if (!Wallet.CanAfford(CurrencyType.Coins, b.Def.unlockCost)) { reason = "Not enough coins"; return false; }
+            if (!Wallet.CanAfford(CurrencyType.Coins, UnlockCost(b))) { reason = "Not enough coins"; return false; }
             return true;
         }
 
@@ -216,7 +253,8 @@ namespace TinyRex.Town
         {
             BuildingState b = Get(id);
             if (b == null || !CanUnlock(b, out _)) return false;
-            if (!Wallet.TrySpend(CurrencyType.Coins, b.Def.unlockCost)) return false;
+            BigNumber cost = UnlockCost(b);
+            if (!cost.IsZero && !Wallet.TrySpend(CurrencyType.Coins, cost)) return false;
             b.Save.unlocked = true;
             b.Save.level = Math.Max(1, b.Save.level);
             bus?.Publish(new BuildingUnlocked(id));
@@ -227,7 +265,9 @@ namespace TinyRex.Town
         public bool TryHireManager(string id)
         {
             BuildingState b = Get(id);
-            if (b == null || !b.ManagerAvailable || !Wallet.TrySpend(CurrencyType.Coins, b.Def.managerCost)) return false;
+            if (b == null || !b.ManagerAvailable) return false;
+            BigNumber cost = ManagerCost(b);
+            if (!cost.IsZero && !Wallet.TrySpend(CurrencyType.Coins, cost)) return false;
             b.Save.hasManager = true;
             Collect(id);
             Changed(id);

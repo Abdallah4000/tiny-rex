@@ -78,7 +78,7 @@ namespace TinyRex.UI
             needIcon.sprite = skin.needs[(int)b.Def.need];
             needIcon.color = skin.needColors[(int)b.Def.need];
             SetText(income, $"+{BigNumberFormat.Format(model.IncomePerCycle(b))} every {b.Def.cycleSeconds:0.#}s   ({BigNumberFormat.Format(model.IncomePerSecond(b), 1)}/s)");
-            cycle.fillAmount = b.Save.cycle;
+            Ui.SetFill(cycle, b.Save.cycle);
 
             if (b.HasManager)
             {
@@ -95,6 +95,8 @@ namespace TinyRex.UI
 
             int left = model.LevelsLeft(b);
             int count = Amounts[amountIndex] < 0 ? Mathf.Max(1, model.MaxAffordable(b)) : Mathf.Min(Amounts[amountIndex], Mathf.Max(1, left));
+            int freeLeft = model.FreeLevelsLeft(b);
+            if (freeLeft > 0) count = Mathf.Min(count, freeLeft);
             Ui.SetText(amount, Amounts[amountIndex] < 0 ? "MAX" : "x" + Amounts[amountIndex]);
             if (left <= 0)
             {
@@ -104,8 +106,8 @@ namespace TinyRex.UI
             else
             {
                 BigNumber cost = model.UpgradeCost(b, count);
-                Ui.SetText(upgrade, $"Upgrade +{count}   {BigNumberFormat.Format(cost)}");
-                upgrade.interactable = model.Wallet.CanAfford(CurrencyType.Coins, cost);
+                Ui.SetText(upgrade, cost.IsZero ? $"Upgrade +{count}   FREE" : $"Upgrade +{count}   {BigNumberFormat.Format(cost)}");
+                upgrade.interactable = cost.IsZero || model.Wallet.CanAfford(CurrencyType.Coins, cost);
             }
             int next = model.NextMilestone(b);
             SetText(milestone, next > 0 ? $"Level {next}: income ×2" : "All milestones reached");
@@ -136,8 +138,9 @@ namespace TinyRex.UI
             {
                 SetText(managerText, "Hire a manager to collect automatically (also offline).");
                 hire.gameObject.SetActive(true);
-                Ui.SetText(hire, "Hire " + BigNumberFormat.Format(b.Def.managerCost));
-                hire.interactable = model.Wallet.CanAfford(CurrencyType.Coins, b.Def.managerCost);
+                BigNumber cost = model.ManagerCost(b);
+                Ui.SetText(hire, cost.IsZero ? "Hire  FREE" : "Hire " + BigNumberFormat.Format(cost));
+                hire.interactable = cost.IsZero || model.Wallet.CanAfford(CurrencyType.Coins, cost);
             }
         }
 
@@ -158,6 +161,8 @@ namespace TinyRex.UI
             var model = root.Town.Model;
             int count = Amounts[amountIndex] < 0 ? model.MaxAffordable(b) : Amounts[amountIndex];
             count = Mathf.Min(Mathf.Max(1, count), model.LevelsLeft(b));
+            int free = model.FreeLevelsLeft(b);
+            if (free > 0) count = Mathf.Min(count, free); // x10 during a free quest stops at the quest's level
             if (!model.TryUpgrade(b.Id, count)) root.Error("Not enough coins");
             Refresh();
         }

@@ -89,7 +89,7 @@ namespace TinyRex.UI
         {
             var model = root.Town.Model;
             SetText(level, model.TownLevel.ToString());
-            levelFill.fillAmount = model.TownLevelProgress;
+            Ui.SetFill(levelFill, model.TownLevelProgress);
             SetText(coins, BigNumberFormat.Format(model.Wallet.Get(CurrencyType.Coins)));
             SetText(rate, "+" + BigNumberFormat.Format(model.TotalIncomePerSecond(), 1) + " /s");
             SetText(gems, BigNumberFormat.Format(model.Wallet.Get(CurrencyType.Gems)));

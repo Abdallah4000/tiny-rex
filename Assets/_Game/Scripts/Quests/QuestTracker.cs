@@ -66,6 +66,22 @@ namespace TinyRex.Quests
             return n;
         }
 
+        /// <summary>Gives the town the current quest's free action (or clears it). Call every frame.</summary>
+        public void SyncGift()
+        {
+            QuestStep q = Current;
+            if (q == null || !q.free || IsComplete || string.IsNullOrEmpty(q.buildingId))
+            {
+                town.Gift = TownGift.None;
+                return;
+            }
+            GiftKind kind = q.goal == QuestGoal.BuildingLevel ? GiftKind.Upgrade
+                : q.goal == QuestGoal.UnlockBuilding ? GiftKind.Unlock
+                : q.goal == QuestGoal.HireManager ? GiftKind.Manager
+                : GiftKind.None;
+            town.Gift = new TownGift { Kind = kind, BuildingId = q.buildingId, UntilLevel = q.target };
+        }
+
         /// <summary>The building the current quest is about (or null).</summary>
         public BuildingState FocusBuilding(QuestStep q) => q == null || string.IsNullOrEmpty(q.buildingId) ? null : town.Get(q.buildingId);
 

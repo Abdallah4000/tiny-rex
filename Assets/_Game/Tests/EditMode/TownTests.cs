@@ -190,6 +190,35 @@ namespace TinyRex.Tests
         }
 
         [Test]
+        public void FreeQuestSteps_CostNothing_OnlyForTheirBuilding_AndOnlyUpToTheTarget()
+        {
+            var chain = ScriptableObject.CreateInstance<TinyRex.Quests.QuestChain>();
+            chain.steps.Add(new TinyRex.Quests.QuestStep { goal = TinyRex.Quests.QuestGoal.BuildingLevel, buildingId = "nursery", target = 3, free = true });
+            chain.steps.Add(new TinyRex.Quests.QuestStep { goal = TinyRex.Quests.QuestGoal.HireManager, buildingId = "nursery", free = true });
+            chain.steps.Add(new TinyRex.Quests.QuestStep { goal = TinyRex.Quests.QuestGoal.UnlockBuilding, buildingId = "cafe", free = true });
+            var quests = new TinyRex.Quests.QuestTracker(chain, town, () => data, null);
+
+            quests.SyncGift();
+            Assert.IsTrue(town.UpgradeCost(town.Get("nursery"), 1).IsZero);
+            Assert.AreEqual(2, town.MaxAffordable(town.Get("nursery")), "Free levels stop at the quest's target.");
+            Assert.IsFalse(town.TryUpgrade("cafe", 1), "Other buildings are not free.");
+            Assert.IsTrue(town.TryUpgrade("nursery", 2));
+            Assert.AreEqual(3, town.Get("nursery").Level);
+            Assert.IsTrue(wallet.Get(CurrencyType.Coins).IsZero, "Nothing was spent (and nothing given).");
+            quests.SyncGift();
+            Assert.IsFalse(town.UpgradeCost(town.Get("nursery"), 1).IsZero, "Goal reached: upgrades cost coins again.");
+
+            Assert.IsTrue(quests.Claim());
+            quests.SyncGift();
+            Assert.IsTrue(town.TryHireManager("nursery"));
+            Assert.IsTrue(quests.Claim());
+            quests.SyncGift();
+            Assert.IsTrue(town.TryUnlock("cafe"));
+            Assert.IsTrue(town.Get("cafe").Unlocked);
+            Assert.IsTrue(wallet.Get(CurrencyType.Coins).IsZero);
+        }
+
+        [Test]
         public void EggPrice_RisesWithEachPurchase()
         {
             BigNumber first = town.Dinos.EggCoinPrice;

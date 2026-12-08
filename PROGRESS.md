@@ -50,6 +50,38 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Step-by-step tutorial + fixes from play-test 1 (2026-12-08)
+- **Guided tutorial** (first 10 quests have `guided`):
+  - The player does one thing at a time.
+  - When the goal is reached, the open window closes by itself (e.g. the upgrade panel at level 10).
+  - A **Quest complete!** window then shows Pip, what the action changed ("Nursery: level 3, earns 7.5 coins a
+    second", "Meet Rexy!") and the reward.
+  - **Collect** starts the next step. Later quests use the same window from the glowing Claim button.
+- **Pip pays for the first steps** (`free` on a quest):
+  - Covered: Nursery upgrades to levels 3 and 10, the Nursery manager, the Trike Café, Café upgrades to level 5,
+    and the Playground.
+  - Buttons show **FREE**, and x10/MAX stop at the quest's level.
+  - Rule: `TownModel.Gift`, set every frame by `QuestTracker.SyncGift`, tested.
+  - So the first coins can't be spent on the wrong thing, and the 2K café no longer blocks a new player.
+- **Help on every quest:** tap the quest card (or Go). Pip flies there and explains with live numbers, e.g. town
+  level: "Every 10 building levels give +1 town level. 4 more levels to go! The cheapest upgrade right now is the
+  Nursery." The ring then points at that building and its Upgrade button.
+- **Quest chain v2:**
+  - Steps are reordered and new fields (`guided`, `free`, `help`) added.
+  - The asset is rebuilt once by Update Project. Set its Version to 999 to keep your own edits.
+- **Dinos:**
+  - A new hatch appears in front of the Nursery, with sparkles and the camera flying to it, then walks inside.
+  - A once-a-second check spawns any dino in the save that has no walker, and logs a warning.
+  - If a species has no model, another model is used so a dino is never invisible.
+- **Managers are visible:**
+  - A grown-up dino stands by the door of each managed building, with a purple briefcase badge.
+  - It pops in when hired and hops each time it collects.
+- **UI fixes:**
+  - Progress bars keep rounded ends: they were "filled" stretched sprites, so the level bar looked like an ellipse.
+  - Long text shrinks to fit instead of spilling out.
+  - The quest card has a new layout: QUEST plus a reward chip on top, a 2-line goal, then progress and the button.
+    It stays hidden until the first quest starts.
+
 ## Pip the guide + quests (2026-12-08)
 - **Pip** (`Prefabs/Dinos/Dino_Guide`): a teal rex with an explorer hat, scarf and backpack.
   - Walks the roads to the building of the current quest and waits at its door.

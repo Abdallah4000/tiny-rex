@@ -68,7 +68,7 @@ namespace TinyRex.UI
             t.fontStyle = bold && !Skin.HasBoldFont ? FontStyle.Bold : FontStyle.Normal;
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Truncate; // lets best-fit shrink long text instead of spilling out
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = Mathf.Max(10, size / 2);
             t.resizeTextMaxSize = size;
@@ -179,16 +179,34 @@ namespace TinyRex.UI
             return t;
         }
 
-        /// <summary>Horizontal progress bar. Returns the fill image (set fillAmount 0–1).</summary>
+        /// <summary>Horizontal progress bar with rounded ends. Returns the fill image; set it with <see cref="SetFill"/>.</summary>
         public static Image Bar(Transform parent, Color back, Color fill)
         {
             Image bg = Img(parent, Skin.pill, back, "Bar");
+            bg.type = Image.Type.Sliced;
             Image f = Img(bg.rectTransform, Skin.pill, fill, "Fill");
-            f.rectTransform.Stretch(4f, 4f, 4f, 4f);
-            f.type = Image.Type.Filled;
-            f.fillMethod = Image.FillMethod.Horizontal;
-            f.fillAmount = 0f;
+            f.type = Image.Type.Sliced;
+            SetFill(f, 0f);
             return f;
+        }
+
+        /// <summary>
+        /// Sets a bar's fill (0–1). The fill keeps its rounded ends (a sliced pill that gets wider) instead of a
+        /// stretched sprite; it never gets narrower than a circle, and it's hidden at 0.
+        /// </summary>
+        public static void SetFill(Image fill, float amount)
+        {
+            if (fill == null) return;
+            amount = Mathf.Clamp01(amount);
+            RectTransform rt = fill.rectTransform;
+            var parent = (RectTransform)rt.parent;
+            float h = parent.rect.height, w = Mathf.Max(1f, parent.rect.width);
+            float min = w > 0f ? Mathf.Clamp01(h / w) : 0f;
+            fill.enabled = amount > 0.001f;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(Mathf.Max(amount, min), 1f);
+            rt.offsetMin = new Vector2(4f, 4f); // 4 px inset inside the track
+            rt.offsetMax = new Vector2(-4f, -4f);
         }
     }
 }

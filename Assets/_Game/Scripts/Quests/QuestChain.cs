@@ -7,6 +7,9 @@ namespace TinyRex.Quests
     [CreateAssetMenu(fileName = "QuestChain", menuName = "Tiny Rex/Quest Chain")]
     public sealed class QuestChain : ScriptableObject
     {
+        [Tooltip("Data version written by Update Project. A newer builder replaces the steps once (bump to keep yours: set it high).")]
+        public int version;
+
         [Tooltip("Name of the guide dino.")]
         public string guideName = "Pip";
 

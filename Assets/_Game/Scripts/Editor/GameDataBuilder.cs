@@ -84,18 +84,25 @@ namespace TinyRex.EditorTools
         public const string QuestChainPath = "Assets/_Game/Data/Quests/QuestChain.asset";
 
         private static QuestStep Q(string title, QuestGoal goal, string building, int target, string[] intro, string done,
-            double coins = 0, int gems = 0, int eggs = 0) => new QuestStep
+            double coins = 0, int gems = 0, int eggs = 0, bool guided = false, bool free = false, string[] help = null) => new QuestStep
         {
             title = title, goal = goal, buildingId = building, target = target, intro = intro, done = done,
-            rewardCoins = coins, rewardGems = gems, rewardEggs = eggs,
+            rewardCoins = coins, rewardGems = gems, rewardEggs = eggs, guided = guided, free = free, help = help ?? new string[0],
         };
 
-        /// <summary>Pip's quest chain (created once; edit the asset to change words, order or rewards).</summary>
+        /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
+        private const int QuestChainVersion = 2;
+
+        /// <summary>
+        /// Pip's quest chain. Created once, and rebuilt once when this builder has a newer version (to keep your
+        /// own edits, set the asset's Version to 999).
+        /// </summary>
         private static void BuildQuests()
         {
             ArtKit.EnsureFolder("Assets/_Game/Data/Quests");
             var chain = LoadOrCreate<QuestChain>(QuestChainPath, out bool created);
-            if (!created) return;
+            if (!created && chain.version >= QuestChainVersion) return;
+            chain.version = QuestChainVersion;
             chain.guideName = "Pip";
             chain.welcome = new[]
             {
@@ -107,46 +114,51 @@ namespace TinyRex.EditorTools
                 "You built an amazing Dino Town! I'm so proud of you.",
                 "New places are coming soon. Until then, keep growing your town!",
             };
+            // The first ten steps are the guided tutorial: one thing at a time, Pip pays for the building steps,
+            // and the reward pops up by itself before the next step starts.
             chain.steps = new List<QuestStep>
             {
                 Q("Hatch your first egg", QuestGoal.HatchDinos, "nursery", 1,
-                    new[] { "Every great town starts with a tiny egg, and we have one waiting in the Nursery!", "Tap the egg button below to hatch it." },
-                    "A new friend! Welcome to Dino Town, little one!", coins: 50),
+                    new[] { "Every great town starts with a tiny egg, and we have one waiting in the Nursery!", "Tap the purple egg button below, then press Hatch!" },
+                    "A new friend! Welcome to Dino Town, little one!", coins: 50, guided: true),
                 Q("Collect coins at the Nursery", QuestGoal.CollectTimes, "nursery", 1,
-                    new[] { "The Nursery earns coins all by itself. They pile up above it.", "Tap the Nursery to collect them!" },
-                    "Ka-ching! Coins pay for everything in town.", gems: 5),
+                    new[] { "The Nursery earns coins all by itself. They pile up in a bubble above it.", "Tap the Nursery to collect them!" },
+                    "Ka-ching! Coins pay for everything in town.", coins: 100, guided: true),
                 Q("Upgrade the Nursery to level 3", QuestGoal.BuildingLevel, "nursery", 3,
-                    new[] { "Upgrades make a building earn more.", "Tap the Nursery, then press Upgrade." },
-                    "Look at those coins roll in!", coins: 100),
+                    new[] { "Upgrades make a building earn more coins.", "This one is on me! Tap the Nursery, then press Upgrade." },
+                    "Look at those coins roll in!", coins: 100, guided: true, free: true),
                 Q("Upgrade the Nursery to level 10", QuestGoal.BuildingLevel, "nursery", 10,
-                    new[] { "Let's keep going! At level 10 you can hire a manager.", "Tap the Nursery and keep upgrading." },
-                    "Level 10! You're a natural.", eggs: 1),
-                Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
-                    new[] { "I found you another egg! Hatch it in the egg menu.", "You can buy more eggs there with coins, too." },
-                    "Two dinos! It's getting lively.", coins: 200),
+                    new[] { "At level 10 a building can get a manager.", "These upgrades are on me too. Keep pressing Upgrade!" },
+                    "Level 10! You're a natural.", gems: 5, guided: true, free: true),
                 Q("Hire the Nursery manager", QuestGoal.HireManager, "nursery", 1,
-                    new[] { "Managers collect coins for you, even while you're away.", "Open the Nursery and hire one!" },
-                    "Now the Nursery earns while you sleep.", gems: 10),
+                    new[] { "Managers collect the coins for you, even while you're away.", "Your first manager is free. Open the Nursery and press Hire!" },
+                    "Now the Nursery earns while you sleep.", eggs: 1, guided: true, free: true),
+                Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
+                    new[] { "I found you another egg!", "Tap the egg button and hatch it." },
+                    "Two dinos! It's getting lively.", coins: 200, guided: true),
                 Q("Open the Trike Café", QuestGoal.UnlockBuilding, "cafe", 1,
-                    new[] { "Our babies are getting hungry!", "Tap the empty plot next to the Nursery to build the Trike Café." },
-                    "Yum! Dinos will walk there when they're hungry.", eggs: 1),
+                    new[] { "Our babies are getting hungry!", "I'll pay for the Trike Café. Tap its plot and press Build." },
+                    "Yum! Dinos will walk there when they're hungry.", coins: 300, guided: true, free: true),
                 Q("Upgrade the Café to level 5", QuestGoal.BuildingLevel, "cafe", 5,
-                    new[] { "More tables, more snacks, more coins!", "Tap the Café and upgrade it." },
-                    "Great food, happy dinos.", coins: 500),
-                Q("Reach town level 3", QuestGoal.TownLevel, "playground", 3,
-                    new[] { "Every 10 building levels raise the town level.", "At town level 3 we can build a Playground right here!" },
-                    "Town level 3! Time to play.", gems: 15),
+                    new[] { "More tables, more snacks, more coins!", "Tap the Café and upgrade it. My treat again!" },
+                    "Great food, happy dinos.", coins: 600, guided: true, free: true),
+                Q("Reach town level 3", QuestGoal.TownLevel, "", 3,
+                    new[] { "The town level goes up by 1 for every 10 building levels, all buildings added together.", "Upgrade your buildings with your own coins now. I'll show you the cheapest one!" },
+                    "Town level 3! Time to play.", gems: 10, guided: true),
                 Q("Open the Playground", QuestGoal.UnlockBuilding, "playground", 1,
-                    new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "Tap the plot in the middle of town to build the Playground." },
-                    "Wheee! Listen to them laugh.", eggs: 1),
+                    new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "The Playground is free. Tap the plot in the middle of town and press Build." },
+                    "Wheee! Listen to them laugh.", eggs: 1, guided: true, free: true),
                 Q("Raise a grown-up dino", QuestGoal.AdultDinos, "nursery", 1,
                     new[] { "Babies grow up when they can sleep, eat and play.", "Keep the buildings open and they'll look after themselves. It takes a few minutes." },
                     "Our first grown-up! So proud!", coins: 1000),
                 Q("Give a dino a job", QuestGoal.WorkerDinos, "", 1,
                     new[] { "Grown-ups love to work. Each worker makes a building earn more.", "Tap Jobs and pick a building for them." },
                     "Hard at work! Income is up.", gems: 20),
+                Q("Upgrade the Café to level 10", QuestGoal.BuildingLevel, "cafe", 10,
+                    new[] { "The Café needs level 10 for a manager.", "Tap the Café and upgrade it." },
+                    "The Café is ready for a manager!", coins: 1500),
                 Q("Hire the Café manager", QuestGoal.HireManager, "cafe", 1,
-                    new[] { "Let's make the Café run by itself too.", "Upgrade it to level 10, then hire the manager." },
+                    new[] { "Let's make the Café run by itself too.", "Open the Café and hire the manager." },
                     "Two managers! You're a real town boss.", eggs: 2),
                 Q("Open Dino School", QuestGoal.UnlockBuilding, "school", 1,
                     new[] { "Smart dinos are happy dinos.", "Let's build the School next to the Nursery." },

@@ -39,8 +39,14 @@ namespace TinyRex.Town
 
         private readonly Dictionary<string, bool[]> stationBusy = new Dictionary<string, bool[]>();
         private readonly Dictionary<string, DinoAgent> agents = new Dictionary<string, DinoAgent>();
+        private readonly Dictionary<string, ManagerAgent> managers = new Dictionary<string, ManagerAgent>();
         private SaveService saveService;
         private Camera cam;
+        private float reconcileTimer;
+
+        /// <summary>The dino hatched most recently in this session (for "Meet Rexy!"), or null.</summary>
+        public DinoState LastHatched { get; private set; }
+        public IReadOnlyCollection<ManagerAgent> Managers => managers.Values;
 
         public TownModel Model { get; private set; }
         public TownLayout Layout => layout;
@@ -78,11 +84,16 @@ namespace TinyRex.Town
             BuildingState home = Quests.FocusBuilding(Quests.Current) ?? FindNursery();
             Guide.Init(this, guidePrefab, home != null ? layout.OutsideDoor(home.Def) + Vector3.right * 1.2f : Vector3.zero);
 
+            foreach (BuildingState b in Model.Buildings) if (b.HasManager) AddManager(b, false);
+
             Bus.Subscribe<DinoHatched>(OnHatched);
             Bus.Subscribe<DinoGrewUp>(OnGrew);
             Bus.Subscribe<StaffChanged>(OnStaff);
             Bus.Subscribe<BuildingUnlocked>(OnUnlocked);
+            Bus.Subscribe<BuildingChanged>(OnBuildingChanged);
+            Bus.Subscribe<BuildingIncome>(OnIncome);
 
+            Quests.SyncGift();
             if (ui != null) ui.Init(this);
 
             double away = GameRoot.OfflineSeconds;
@@ -97,13 +108,34 @@ namespace TinyRex.Town
             Bus.Unsubscribe<DinoGrewUp>(OnGrew);
             Bus.Unsubscribe<StaffChanged>(OnStaff);
             Bus.Unsubscribe<BuildingUnlocked>(OnUnlocked);
+            Bus.Unsubscribe<BuildingChanged>(OnBuildingChanged);
+            Bus.Unsubscribe<BuildingIncome>(OnIncome);
         }
 
         private void Update()
         {
             if (Model == null) return;
+            Quests?.SyncGift();
             Model.Tick(Time.deltaTime);
             HandleTap();
+            if ((reconcileTimer -= Time.deltaTime) <= 0f)
+            {
+                reconcileTimer = 1f;
+                Reconcile();
+            }
+        }
+
+        /// <summary>Safety net: every dino in the save walks in town, and every hired manager stands at its door.</summary>
+        private void Reconcile()
+        {
+            foreach (DinoState d in Model.Dinos.All)
+            {
+                if (agents.TryGetValue(d.Id, out DinoAgent a) && a != null) continue;
+                agents.Remove(d.Id);
+                Debug.LogWarning($"TownView: dino {d.Id} ({d.Save.species}) had no walker; spawning it now.", this);
+                Spawn(d);
+            }
+            foreach (BuildingState b in Model.Buildings) if (b.HasManager) AddManager(b, false);
         }
 
         private void HandleTap()
@@ -224,24 +256,87 @@ namespace TinyRex.Town
         }
 
         // ---------- dinos ----------
-        private void Spawn(DinoState d)
+        private DinoAgent Spawn(DinoState d)
         {
-            if (agents.ContainsKey(d.Id) || agents.Count >= dinoConfig.maxAgents) return;
+            if (agents.ContainsKey(d.Id) || agents.Count >= dinoConfig.maxAgents) return null;
             GameObject prefab = d.Species != null && d.Species.variants.Count > 0
                 ? d.Species.variants[Mathf.Clamp(d.Save.variant, 0, d.Species.variants.Count - 1)]
                 : null;
+            if (prefab == null)
+            {
+                // Fall back to any dino model so it is never invisible.
+                foreach (DinoSpecies s in dinoConfig.species)
+                    if (s != null && s.variants.Count > 0 && s.variants[0] != null) { prefab = s.variants[0]; break; }
+                Debug.LogWarning($"TownView: species '{d.Save.species}' has no model prefab. Run Tiny Rex → Update Project.", this);
+            }
             var go = new GameObject($"Dino {d.Id}");
             go.transform.SetParent(dinoRoot != null ? dinoRoot : transform, false);
             var agent = go.AddComponent<DinoAgent>();
-            agent.Init(this, d, prefab);
             agents[d.Id] = agent;
+            agent.Init(this, d, prefab);
+            return agent;
         }
+
+        public DinoAgent AgentOf(string dinoId) => dinoId != null && agents.TryGetValue(dinoId, out DinoAgent a) ? a : null;
 
         private void OnHatched(DinoHatched e)
         {
             DinoState d = Model.Dinos.Find(e.DinoId);
-            if (d != null) Spawn(d);
+            if (d != null)
+            {
+                LastHatched = d;
+                DinoAgent a = Spawn(d) ?? AgentOf(d.Id);
+                BuildingState nursery = FindNursery();
+                if (a != null && nursery != null)
+                {
+                    a.HatchedAt(nursery);
+                    ui?.Sparkle(a.transform.position + Vector3.up, 40);
+                    if (cameraController != null) cameraController.FocusOn(a.transform.position);
+                }
+            }
             saveService.Save();
+        }
+
+        // ---------- managers ----------
+        private void AddManager(BuildingState b, bool celebrate)
+        {
+            if (b == null || managers.ContainsKey(b.Id) || layout == null) return;
+            Vector3 outside = layout.OutsideDoor(b.Def), inside = layout.InsideDoor(b.Def);
+            Vector3 dir = outside - inside;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.back;
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+            Vector3 pos = outside - side * 1.4f + dir * 0.2f; // Pip stands on the other side of the door
+
+            var go = new GameObject($"Manager {b.Id}");
+            go.transform.SetParent(dinoRoot != null ? dinoRoot : transform, false);
+            var m = go.AddComponent<ManagerAgent>();
+            m.Init(b.Id, ManagerPrefab(b), pos, Quaternion.LookRotation(dir));
+            managers[b.Id] = m;
+            if (celebrate) ui?.Sparkle(pos + Vector3.up, 35);
+        }
+
+        /// <summary>A grown-up dino model for the manager (a different species per building).</summary>
+        private GameObject ManagerPrefab(BuildingState b)
+        {
+            var models = new List<GameObject>();
+            foreach (DinoSpecies s in dinoConfig.species)
+                if (s != null && s.rarity != Rarity.Legendary && s.variants.Count > 0 && s.variants[s.variants.Count - 1] != null)
+                    models.Add(s.variants[s.variants.Count - 1]);
+            if (models.Count == 0) return null;
+            int index = Mathf.Max(0, buildings.FindIndex(v => v.Id == b.Id));
+            return models[index % models.Count];
+        }
+
+        private void OnBuildingChanged(BuildingChanged e)
+        {
+            BuildingState b = Model.Get(e.Id);
+            if (b != null && b.HasManager && !managers.ContainsKey(b.Id)) AddManager(b, true);
+        }
+
+        private void OnIncome(BuildingIncome e)
+        {
+            if (e.AutoCollected && managers.TryGetValue(e.Id, out ManagerAgent m) && m != null) m.Hop();
         }
 
         private void OnGrew(DinoGrewUp e)
