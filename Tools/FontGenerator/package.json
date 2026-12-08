@@ -1,0 +1,12 @@
+{
+  "name": "tinyrex-fontgenerator",
+  "version": "1.0.0",
+  "description": "Generates Tiny Rex Rounded (the game's own font).",
+  "main": "rexfont.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "opentype.js": "1.3.4"
+  }
+}

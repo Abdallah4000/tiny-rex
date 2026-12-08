@@ -9,8 +9,11 @@ namespace TinyRex.UI
     [CreateAssetMenu(fileName = "UISkin", menuName = "Tiny Rex/UI Skin")]
     public sealed class UISkin : ScriptableObject
     {
-        [Header("Font (empty = Unity's built-in font)")]
+        [Header("Fonts (empty = Unity's built-in font)")]
+        [Tooltip("Body text (Tiny Rex Rounded Regular).")]
         public Font font;
+        [Tooltip("Titles, buttons and numbers (Tiny Rex Rounded Bold).")]
+        public Font fontBold;
 
         [Header("Shapes (9-sliced)")]
         public Sprite panel;
@@ -18,6 +21,8 @@ namespace TinyRex.UI
         public Sprite pill;
         public Sprite circle;
         public Sprite softGlow;
+        [Tooltip("Soft blurred rounded shape used as the drop shadow under cards and buttons.")]
+        public Sprite shadow;
 
         [Header("Icons")]
         public Sprite coin;
@@ -90,5 +95,11 @@ namespace TinyRex.UI
                 return cachedFont;
             }
         }
+
+        /// <summary>Bold font, or the regular one if no bold is set.</summary>
+        public Font FontBold => fontBold != null ? fontBold : Font;
+
+        /// <summary>True when a real bold font is set (then Unity's fake bold isn't needed).</summary>
+        public bool HasBoldFont => fontBold != null;
     }
 }

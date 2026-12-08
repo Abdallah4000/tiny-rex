@@ -44,7 +44,7 @@ namespace TinyRex.UI
             Button plus = Ui.Btn(gemPill, null, skin.plus, skin.green, root.ShowShop, 26);
             ((RectTransform)plus.transform).At(1f, 0.5f, new Vector2(18f, 0f), new Vector2(72f, 72f));
 
-            Button gear = Ui.Btn(Rt, null, skin.gear, skin.soft, root.ShowSettings, 40);
+            Button gear = Ui.Btn(Rt, null, skin.gear, skin.grey, root.ShowSettings, 40);
             ((RectTransform)gear.transform).At(1f, 1f, new Vector2(-30f, -50f), new Vector2(110f, 110f));
 
             // bottom bar
@@ -81,7 +81,7 @@ namespace TinyRex.UI
 
         private void Caption(Transform parent, string text)
         {
-            Text t = Ui.Label(parent, text, 28, Color.white, TextAnchor.MiddleCenter, true, true);
+            Text t = Ui.Label(parent, text, 28, skin.ink, TextAnchor.MiddleCenter, true);
             t.rectTransform.At(0.5f, 0f, new Vector2(0f, -36f), new Vector2(180f, 40f));
         }
 

@@ -73,7 +73,7 @@ namespace TinyRex.UI
             card.gameObject.AddComponent<UIPopIn>();
             titleLabel = Ui.Label(card, title, 58, skin.ink);
             titleLabel.rectTransform.At(0.5f, 1f, new Vector2(0f, -30f), new Vector2(820f, 90f));
-            Button close = Ui.Btn(card, null, skin.close, skin.red, Close, 34);
+            Button close = Ui.Btn(card, null, skin.close, skin.grey, Close, 30);
             ((RectTransform)close.transform).At(1f, 1f, new Vector2(-22f, -22f), new Vector2(100f, 100f));
             RectTransform body = Ui.Node("Body", card).Stretch(40f, 40f, 140f, 40f);
             return body;

@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace TinyRex.UI
 {
     /// <summary>
-    /// Tiny factory for the code-built UI: nodes, images, labels, chunky buttons, cards, pills. All sizes are in the
-    /// 1080 × 1920 reference resolution of the Canvas Scaler.
+    /// Tiny factory for the code-built UI in the "Soft Premium" style: white frosted cards with soft shadows, pill
+    /// buttons with a gentle gradient and a coloured glow underneath, no outlines, Tiny Rex Rounded font.
+    /// All sizes are in the 1080 × 1920 reference resolution of the Canvas Scaler.
     /// </summary>
     public static class Ui
     {
@@ -54,48 +55,70 @@ namespace TinyRex.UI
             return img;
         }
 
+        /// <summary>Text label. Bold = Tiny Rex Rounded Bold (titles, buttons, numbers); otherwise Regular.</summary>
         public static Text Label(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter, bool bold = true, bool shadow = false)
         {
             RectTransform rt = Node("Label", parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Skin.Font;
+            t.font = bold ? Skin.FontBold : Skin.Font;
             t.text = text;
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
-            t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            t.fontStyle = bold && !Skin.HasBoldFont ? FontStyle.Bold : FontStyle.Normal;
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = Mathf.Max(10, size / 2);
             t.resizeTextMaxSize = size;
+            t.lineSpacing = 1.05f;
             if (shadow)
             {
                 var s = rt.gameObject.AddComponent<Shadow>();
-                s.effectColor = new Color(0f, 0f, 0f, 0.35f);
-                s.effectDistance = new Vector2(0f, -3f);
+                s.effectColor = new Color(0f, 0f, 0f, 0.16f);
+                s.effectDistance = new Vector2(0f, -2f);
             }
             return t;
         }
 
-        /// <summary>Chunky button: dark-edged rounded body, lighter top half, optional icon + label, squish on press.</summary>
-        public static Button Btn(Transform parent, string label, Sprite icon, Color color, Action onClick, int fontSize = 40)
+        /// <summary>Soft blurred shadow behind a rect (first child, so it draws under the background child).</summary>
+        public static Image SoftShadow(RectTransform target, Color color, float spread, float drop)
+        {
+            Image s = Img(target, Skin.shadow != null ? Skin.shadow : Skin.panel, color, "Shadow");
+            s.rectTransform.Stretch(-spread, -spread, -spread + drop, -spread - drop);
+            s.transform.SetAsFirstSibling();
+            return s;
+        }
+
+        /// <summary>
+        /// Background as a stretched child (uGUI draws children over parents, so shadow → background → content must
+        /// all be children in that order). It receives the clicks for a Button on the parent.
+        /// </summary>
+        public static Image Background(RectTransform target, Sprite sprite, Color color)
+        {
+            Image bg = Img(target, sprite, color, "Bg");
+            bg.type = Image.Type.Sliced;
+            bg.raycastTarget = true;
+            bg.rectTransform.Stretch();
+            return bg;
+        }
+
+        /// <summary>
+        /// Pill button: gentle top-to-bottom gradient in its colour, a soft coloured glow underneath, optional icon +
+        /// label, squish on press. labelColor defaults to white.
+        /// </summary>
+        public static Button Btn(Transform parent, string label, Sprite icon, Color color, Action onClick, int fontSize = 40, Color? labelColor = null)
         {
             RectTransform rt = Node("Button", parent);
-            var bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = Skin.button;
-            bg.type = Image.Type.Sliced;
-            bg.color = color;
-            Image shine = Img(rt, Skin.pill, new Color(1f, 1f, 1f, 0.22f), "Shine");
-            shine.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-            shine.rectTransform.anchorMax = Vector2.one;
-            shine.rectTransform.offsetMin = new Vector2(14f, 0f);
-            shine.rectTransform.offsetMax = new Vector2(-14f, -8f);
+            SoftShadow(rt, new Color(color.r * 0.8f, color.g * 0.8f, color.b * 0.8f, 0.35f), 14f, 10f);
+            Image bg = Background(rt, Skin.button, color);
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
             ColorBlock cb = b.colors;
-            cb.disabledColor = new Color(0.72f, 0.72f, 0.72f, 0.85f);
+            cb.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            cb.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+            cb.disabledColor = new Color(0.78f, 0.79f, 0.84f, 0.9f);
             b.colors = cb;
             if (onClick != null) b.onClick.AddListener(new UnityAction(() =>
             {
@@ -111,13 +134,13 @@ namespace TinyRex.UI
                 Image ic = Img(rt, icon, Color.white, "Icon");
                 ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(hasLabel ? 0f : 0.5f, 0.5f);
                 ic.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                ic.rectTransform.sizeDelta = new Vector2(fontSize * 1.5f, fontSize * 1.5f);
-                ic.rectTransform.anchoredPosition = new Vector2(hasLabel ? fontSize * 1.25f : 0f, 2f);
+                ic.rectTransform.sizeDelta = new Vector2(fontSize * 1.4f, fontSize * 1.4f);
+                ic.rectTransform.anchoredPosition = new Vector2(hasLabel ? fontSize * 1.3f : 0f, 0f);
             }
             if (hasLabel)
             {
-                Text t = Label(rt, label, fontSize, Color.white, TextAnchor.MiddleCenter, true, true);
-                t.rectTransform.Stretch(hasIcon ? fontSize * 2.2f : 16f, 16f, 6f, 10f);
+                Text t = Label(rt, label, fontSize, labelColor ?? Color.white, TextAnchor.MiddleCenter, true, labelColor == null);
+                t.rectTransform.Stretch(hasIcon ? fontSize * 2.3f : 20f, 20f, 4f, 6f);
             }
             return b;
         }
@@ -129,32 +152,29 @@ namespace TinyRex.UI
             if (t != null && t.text != text) t.text = text;
         }
 
-        /// <summary>Rounded card with a soft drop shadow.</summary>
+        /// <summary>White frosted card with a soft shadow.</summary>
         public static RectTransform Card(Transform parent, Color color, string name = "Card")
         {
             RectTransform rt = Node(name, parent);
-            Image shadow = Img(rt, Skin.panel, new Color(0f, 0f, 0f, 0.18f), "Shadow");
-            shadow.rectTransform.Stretch(-4f, -4f, 6f, -14f);
-            var bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = Skin.panel;
-            bg.type = Image.Type.Sliced;
-            bg.color = color;
+            Color ink = Skin.ink;
+            SoftShadow(rt, new Color(ink.r, ink.g, ink.b, 0.16f), 26f, 14f);
+            Background(rt, Skin.panel, new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.97f)));
             return rt;
         }
 
-        /// <summary>Icon + value pill (coins, gems…). Returns the value label.</summary>
+        /// <summary>Icon + value pill (coins, gems…): white with dark text on light pills. Returns the value label.</summary>
         public static Text Pill(Transform parent, Sprite icon, Color pillColor, out RectTransform rt)
         {
             rt = Node("Pill", parent);
-            var bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = Skin.pill;
-            bg.type = Image.Type.Sliced;
-            bg.color = pillColor;
+            Color ink = Skin.ink;
+            SoftShadow(rt, new Color(ink.r, ink.g, ink.b, 0.14f), 18f, 8f);
+            Background(rt, Skin.pill, pillColor);
             Image ic = Img(rt, icon, Color.white, "Icon");
             ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = ic.rectTransform.pivot = new Vector2(0f, 0.5f);
-            ic.rectTransform.anchoredPosition = new Vector2(-10f, 0f);
-            ic.rectTransform.sizeDelta = new Vector2(96f, 96f);
-            Text t = Label(rt, "0", 46, Color.white, TextAnchor.MiddleLeft, true, true);
+            ic.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
+            ic.rectTransform.sizeDelta = new Vector2(92f, 92f);
+            bool light = pillColor.r * 0.3f + pillColor.g * 0.59f + pillColor.b * 0.11f > 0.6f;
+            Text t = Label(rt, "0", 46, light ? Skin.ink : Color.white, TextAnchor.MiddleLeft, true, !light);
             t.rectTransform.Stretch(96f, 20f, 4f, 4f);
             return t;
         }

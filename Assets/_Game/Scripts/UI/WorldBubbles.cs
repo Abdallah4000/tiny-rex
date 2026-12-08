@@ -32,17 +32,23 @@ namespace TinyRex.UI
             foreach (BuildingView v in root.Town.BuildingViews)
             {
                 BuildingView view = v;
-                Button b = Ui.Btn(root.WorldLayer, "0", root.Skin.coin, root.Skin.yellow, () =>
+                Button b = Ui.Btn(root.WorldLayer, "0", root.Skin.coin, Color.white, () =>
                 {
                     BuildingState s = root.Town.Model.Get(view.Id);
                     if (s != null) root.Town.CollectAt(s);
-                }, 34);
+                }, 34, root.Skin.ink);
                 var rt = (RectTransform)b.transform;
                 rt.sizeDelta = new Vector2(250f, 90f);
                 coins.Add(new CoinBubble { View = view, Rt = rt, Amount = b.GetComponentInChildren<Text>() });
 
-                Text label = Ui.Label(root.WorldLayer, "", 34, Color.white, TextAnchor.MiddleCenter, true, true);
-                label.rectTransform.sizeDelta = new Vector2(360f, 120f);
+                RectTransform tag = Ui.Node("Lock Tag", root.WorldLayer);
+                tag.sizeDelta = new Vector2(330f, 116f);
+                Ui.SoftShadow(tag, new Color(0f, 0f, 0f, 0.15f), 14f, 8f);
+                Ui.Background(tag, root.Skin.panel, new Color(1f, 1f, 1f, 0.94f)).raycastTarget = false;
+                Image lockIcon = Ui.Img(tag, root.Skin.lockIcon, Color.white, "Lock");
+                lockIcon.rectTransform.At(0f, 0.5f, new Vector2(14f, 0f), new Vector2(64f, 64f));
+                Text label = Ui.Label(tag, "", 30, root.Skin.ink, TextAnchor.MiddleLeft, true);
+                label.rectTransform.Stretch(90f, 16f, 8f, 8f);
                 lockLabels[view] = label;
             }
         }
@@ -73,9 +79,10 @@ namespace TinyRex.UI
             {
                 BuildingState s = model.Get(kv.Key.Id);
                 bool show = s != null && !s.Unlocked && Visible(cam, kv.Key.Center);
-                kv.Value.gameObject.SetActive(show);
+                var tagRt = (RectTransform)kv.Value.transform.parent;
+                tagRt.gameObject.SetActive(show);
                 if (!show) continue;
-                kv.Value.rectTransform.anchoredPosition = root.ScreenOf(kv.Key.Center + Vector3.up * 2.6f);
+                tagRt.anchoredPosition = root.ScreenOf(kv.Key.Center + Vector3.up * 2.6f);
                 if (!refresh) continue;
                 string price = s.Def.comingSoon ? "Coming soon"
                     : model.TownLevel < s.Def.unlockTownLevel ? $"Town level {s.Def.unlockTownLevel}"

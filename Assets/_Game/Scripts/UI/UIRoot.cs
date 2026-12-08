@@ -45,6 +45,8 @@ namespace TinyRex.UI
         private WorldBubbles bubbles;
         private Tutorial tutorial;
         private Text toast;
+        private RectTransform toastBox;
+        private CanvasGroup toastGroup;
         private float toastTime;
         private ParticleSystem burst;
 
@@ -100,9 +102,15 @@ namespace TinyRex.UI
             fx = new FxLayer(this);
             tutorial = new Tutorial(this, guideDialog);
 
-            toast = Ui.Label(TopLayer, "", 44, Color.white, TextAnchor.MiddleCenter, true, true);
-            toast.rectTransform.At(0.5f, 1f, new Vector2(0f, -330f), new Vector2(980f, 90f));
-            toast.gameObject.SetActive(false);
+            toastBox = Ui.Node("Toast", TopLayer);
+            toastBox.At(0.5f, 1f, new Vector2(0f, -480f), new Vector2(860f, 104f));
+            Ui.SoftShadow(toastBox, new Color(0f, 0f, 0f, 0.2f), 16f, 8f);
+            Ui.Background(toastBox, skin.pill, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.92f)).raycastTarget = false;
+            toastGroup = toastBox.gameObject.AddComponent<CanvasGroup>();
+            toastGroup.blocksRaycasts = false;
+            toast = Ui.Label(toastBox, "", 40, Color.white, TextAnchor.MiddleCenter, true);
+            toast.rectTransform.Stretch(30f, 30f, 6f, 8f);
+            toastBox.gameObject.SetActive(false);
             burst = CreateBurst();
 
             Town.Bus.Subscribe<BuildingUpgraded>(OnUpgraded);
@@ -133,13 +141,11 @@ namespace TinyRex.UI
             bubbles.Tick();
             fx.Tick(dt);
             tutorial.Tick(dt);
-            if (toast.gameObject.activeSelf)
+            if (toastBox.gameObject.activeSelf)
             {
                 toastTime -= dt;
-                Color c = toast.color;
-                c.a = Mathf.Clamp01(toastTime * 2f);
-                toast.color = c;
-                if (toastTime <= 0f) toast.gameObject.SetActive(false);
+                toastGroup.alpha = Mathf.Clamp01(toastTime * 3f);
+                if (toastTime <= 0f) toastBox.gameObject.SetActive(false);
             }
         }
 
@@ -181,10 +187,10 @@ namespace TinyRex.UI
         public void Toast(string message, float seconds = 2.2f)
         {
             toast.text = message;
-            toast.color = Color.white;
             toastTime = seconds;
-            toast.gameObject.SetActive(true);
-            toast.transform.SetAsLastSibling();
+            toastGroup.alpha = 1f;
+            toastBox.gameObject.SetActive(true);
+            toastBox.SetAsLastSibling();
         }
 
         public void Error(string message)

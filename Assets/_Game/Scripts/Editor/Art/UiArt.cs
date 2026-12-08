@@ -25,7 +25,7 @@ namespace TinyRex.EditorTools
         {
             ArtKit.EnsureFolder(Folder);
             ArtKit.EnsureFolder("Assets/_Game/Data/UI");
-            Color ink = new Color32(0x3B, 0x34, 0x48, 0xFF), gold = new Color32(0xFF, 0xC9, 0x3D, 0xFF), goldDark = new Color32(0xE0, 0x92, 0x1E, 0xFF);
+            Color ink = new Color32(0x2F, 0x35, 0x50, 0xFF), gold = new Color32(0xFF, 0xC9, 0x3D, 0xFF), goldDark = new Color32(0xE0, 0x92, 0x1E, 0xFF);
 
             var skin = AssetDatabase.LoadAssetAtPath<UISkin>(SkinPath);
             if (skin == null)
@@ -34,13 +34,13 @@ namespace TinyRex.EditorTools
                 AssetDatabase.CreateAsset(skin, SkinPath);
             }
 
-            skin.panel = Sprite("Panel", 128, 128, 48, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(62, 62), 40), Color.white));
-            skin.button = Sprite("Button", 128, 128, 50, c =>
-            {
-                c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(62, 62), 44), new Color(0.55f, 0.55f, 0.58f));   // dark edge + lip
-                c.Fill(p => Sdf.RoundRect(p, V(64, 70), V(55, 53), 38), Color.white);                     // face, lifted
-            });
+            ApplySoftPremium(skin);
+            skin.panel = Sprite("Panel", 128, 128, 52, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 48), Color.white));
+            // Pill button: no outline, gentle top-to-bottom gradient (tinted by the button colour at runtime).
+            skin.button = Sprite("Button", 128, 128, 60, c =>
+                c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 62), p => Color.Lerp(new Color(0.84f, 0.85f, 0.88f), Color.white, Mathf.Clamp01(p.y / 128f) * 1.15f)));
             skin.pill = Sprite("Pill", 128, 64, 31, c => c.Fill(p => Sdf.RoundRect(p, V(64, 32), V(63, 31), 31), Color.white));
+            skin.shadow = Sprite("Shadow", 128, 128, 56, c => c.FillSoft(p => Sdf.RoundRect(p, V(64, 64), V(36, 36), 30), Color.white, 44f));
             skin.circle = Sprite("Circle", 128, 128, 0, c => c.Fill(p => Sdf.Circle(p, V(64, 64), 62), Color.white));
             skin.softGlow = Sprite("SoftGlow", 128, 128, 0, c => c.FillSoft(p => Sdf.Circle(p, V(64, 64), 30), Color.white, 30f));
 
@@ -172,6 +172,43 @@ namespace TinyRex.EditorTools
             skin.particleMaterial = ArtKit.Glow;
             EditorUtility.SetDirty(skin);
             return skin;
+        }
+
+        /// <summary>
+        /// The chosen UI style "Soft Premium" (owner's pick, option B): calm pastel colours, white frosted cards,
+        /// ink-blue text, and the game's own font Tiny Rex Rounded (Tools/FontGenerator/rexfont.js).
+        /// Colours are set every run; tweak them here (or in the asset, then remove this call).
+        /// </summary>
+        private static void ApplySoftPremium(UISkin s)
+        {
+            Color C(string hex) => ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.magenta;
+            s.green = C("#3CCB8F");
+            s.orange = C("#FF9F6B");
+            s.blue = C("#5B8DEF");
+            s.purple = C("#9B7BF2");
+            s.yellow = C("#FFC24D");
+            s.red = C("#FF6B6B");
+            s.grey = C("#B4BACB");
+            s.ink = C("#2F3550");
+            s.soft = C("#8A90A8");
+            s.card = C("#FFFFFF");
+            s.hudPill = new Color(1f, 1f, 1f, 0.94f);
+            s.dim = new Color(0.18f, 0.21f, 0.31f, 0.38f);
+            s.needColors = new[] { C("#8E9CF5"), C("#FF9F6B"), C("#FF8FAB"), C("#5B8DEF"), C("#FF6B6B"), C("#4FC3E0") };
+
+            const string fonts = "Assets/_Game/Art/Fonts/";
+            s.font = ImportFont(fonts + "TinyRexRounded-Regular.ttf");
+            s.fontBold = ImportFont(fonts + "TinyRexRounded-Bold.ttf");
+        }
+
+        private static Font ImportFont(string path)
+        {
+            if (AssetImporter.GetAtPath(path) is TrueTypeFontImporter importer && importer.fontTextureCase != FontTextureCase.Dynamic)
+            {
+                importer.fontTextureCase = FontTextureCase.Dynamic;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Font>(path);
         }
 
         /// <summary>Draws a sprite PNG (unless you replaced it with your own art) and imports it as a UI sprite.</summary>
