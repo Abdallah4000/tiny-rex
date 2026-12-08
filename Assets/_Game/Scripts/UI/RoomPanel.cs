@@ -151,11 +151,7 @@ namespace TinyRex.UI
                     c.Buy.interactable = false;
                     continue;
                 }
-                BigNumber cost = model.ItemCost(b, c.Index);
-                string verb = level == 0 ? "Buy" : "Upgrade";
-                Ui.SetText(c.Buy, cost.IsZero ? $"{verb}  FREE" : $"{verb}  {BigNumberFormat.Format(cost)}");
-                ((Image)c.Buy.targetGraphic).color = level == 0 ? skin.green : skin.blue;
-                c.Buy.interactable = cost.IsZero || model.Wallet.CanAfford(CurrencyType.Coins, cost);
+                Ui.SetPrice(c.Buy, level == 0 ? "Buy" : "Upgrade", model.ItemCost(b, c.Index), model.Wallet.Get(CurrencyType.Coins), level == 0 ? skin.green : skin.blue);
             }
         }
 

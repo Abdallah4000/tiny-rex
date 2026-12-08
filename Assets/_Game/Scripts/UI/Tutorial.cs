@@ -65,7 +65,7 @@ namespace TinyRex.UI
             }
             if (reward.IsOpen)
             {
-                pointer.PointAtUi(reward.CollectButton, dt);
+                pointer.Hide(); // the banner collects itself; nothing to point at
                 return;
             }
             bool canTalk = !root.BlocksWorld; // never interrupt another window (e.g. welcome back)
@@ -109,7 +109,7 @@ namespace TinyRex.UI
 
             if (complete && q.guided)
             {
-                // Guided: wait a moment (sparkle / hatch reveal), close whatever is open, show the reward.
+                // Guided: wait a moment (sparkle / hatch reveal), then the reward banner slides in on top.
                 pointer.Hide();
                 if (rewardShown) return;
                 completeTimer += dt;
@@ -163,8 +163,7 @@ namespace TinyRex.UI
         {
             QuestStep q = Quests.Current;
             if (q == null || !Quests.IsComplete || reward.IsOpen) return;
-            rewardShown = true;
-            root.CloseAll();
+            rewardShown = true; // (no CloseAll: the banner never interrupts what the player is doing)
             Town.Guide?.Celebrate();
             root.Sparkle(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero, 30);
             reward.Show(q, WhatHappened(q), () => Claim(q));

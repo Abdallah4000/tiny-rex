@@ -14,11 +14,14 @@ namespace TinyRex.Town
     public struct TownGift
     {
         public GiftKind Kind;
+        /// <summary>The building it is for; empty = any building (town-level quests).</summary>
         public string BuildingId;
         public int UntilLevel;
+        /// <summary>For any-building upgrade gifts: free until all building levels add up to this.</summary>
+        public int TotalLevelsGoal;
 
         public static TownGift None => default;
-        public bool Covers(BuildingState b, GiftKind kind) => Kind == kind && b != null && b.Id == BuildingId;
+        public bool Covers(BuildingState b, GiftKind kind) => Kind == kind && b != null && (string.IsNullOrEmpty(BuildingId) || b.Id == BuildingId);
     }
 
     /// <summary>
@@ -187,7 +190,12 @@ namespace TinyRex.Town
         public TownGift Gift { get; set; }
 
         /// <summary>Levels this building can still go up for free (0 = none).</summary>
-        public int FreeLevelsLeft(BuildingState b) => Gift.Covers(b, GiftKind.Upgrade) ? Math.Max(0, Gift.UntilLevel - b.Level) : 0;
+        public int FreeLevelsLeft(BuildingState b)
+        {
+            if (!Gift.Covers(b, GiftKind.Upgrade)) return 0;
+            if (Gift.TotalLevelsGoal > 0) return Math.Max(0, Gift.TotalLevelsGoal - TotalLevels);
+            return Math.Max(0, Gift.UntilLevel - b.Level);
+        }
         public bool IsFreeUpgrade(BuildingState b, int count) => count <= FreeLevelsLeft(b);
         public bool IsFreeUnlock(BuildingState b) => Gift.Covers(b, GiftKind.Unlock);
         public bool IsFreeManager(BuildingState b) => Gift.Covers(b, GiftKind.Manager);

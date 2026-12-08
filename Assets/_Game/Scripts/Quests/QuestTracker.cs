@@ -71,7 +71,21 @@ namespace TinyRex.Quests
         public void SyncGift()
         {
             QuestStep q = Current;
-            if (q == null || !q.free || IsComplete || string.IsNullOrEmpty(q.buildingId))
+            if (q == null || !q.free || IsComplete)
+            {
+                town.Gift = TownGift.None;
+                return;
+            }
+            // free hatching: Pip hands over an egg when you have none
+            if ((q.goal == QuestGoal.HatchDinos || q.goal == QuestGoal.OwnDinos) && town.Wallet.Get(CurrencyType.Eggs) < 1)
+                town.Wallet.Add(CurrencyType.Eggs, 1);
+            // free town levels: any building's upgrades, until the levels add up to the target town level
+            if (q.goal == QuestGoal.TownLevel)
+            {
+                town.Gift = new TownGift { Kind = GiftKind.Upgrade, BuildingId = "", TotalLevelsGoal = (q.target - 1) * town.Economy.LevelsPerTownLevel };
+                return;
+            }
+            if (string.IsNullOrEmpty(q.buildingId))
             {
                 town.Gift = TownGift.None;
                 return;

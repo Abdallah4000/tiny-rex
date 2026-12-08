@@ -564,11 +564,33 @@ namespace TinyRex.EditorTools
             NamedPoint(board, "PictureAnchor", V(0, 2.62f, -0.12f));
             NameAnchor(board, V(0, 1.6f, -0.12f), Quaternion.identity);
             NamedPoint(board, "PriceAnchor", V(-0.32f, 1.13f, -0.12f));
+            // fog: soft cloud banks over places the player can't reach yet (BuildingView clears them)
+            ArtKit.MeshObject("Fog", ArtKit.SaveMesh(FogMesh().ToMesh("PlotFog"), "PlotFog"), ArtKit.Smoke, root.transform).SetActive(false);
+
             var col = root.AddComponent<BoxCollider>();
             col.center = V(0, 0.5f, 0);
             col.size = V(Half * 2f, 1f, Half * 2f);
             MarkStatic(root);
             return ArtKit.SavePrefab(root, path);
+        }
+
+        private static MeshKit FogMesh()
+        {
+            var rng = new System.Random(5);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            var k = new MeshKit();
+            Color white = new Color(0.97f, 0.97f, 1f), lilac = new Color(0.9f, 0.9f, 0.98f);
+            for (int i = 0; i < 26; i++)
+            {
+                float x = R(-Half + 0.6f, Half - 0.6f), z = R(-Half + 0.6f, Half - 0.6f), r = R(1.3f, 2.2f);
+                k.Sphere(V(x, R(0.4f, 1.4f), z), V(r, r * 0.62f, r), i % 3 == 0 ? lilac : white, null, 14, 9);
+            }
+            for (int i = 0; i < 9; i++) // a few puffs on top for a fluffy silhouette
+            {
+                float x = R(-Half + 1.5f, Half - 1.5f), z = R(-Half + 1.5f, Half - 1.5f), r = R(0.9f, 1.5f);
+                k.Sphere(V(x, R(1.8f, 2.6f), z), V(r, r * 0.75f, r), white, null, 12, 8);
+            }
+            return k;
         }
 
         /// <summary>A construction site waiting to be built; each variant arranges the junk differently.</summary>

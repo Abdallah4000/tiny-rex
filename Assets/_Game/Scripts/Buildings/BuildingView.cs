@@ -98,8 +98,51 @@ namespace TinyRex.Buildings
             }
         }
 
+        // ---------- fog ----------
+        private Transform fog;
+        private bool fogKnown;
+        private float fogClear = -1f;
+
+        /// <summary>True while the plot is hidden in fog (not reachable yet).</summary>
+        public bool Fogged { get; private set; }
+
+        /// <summary>Covers the plot with clouds, or blows them away (animated) when it becomes reachable.</summary>
+        public void SetFog(bool on)
+        {
+            if (lockedRoot == null) return;
+            if (fog == null) fog = lockedRoot.transform.Find("Fog");
+            if (fog == null) return;
+            if (fogKnown && on == Fogged) return;
+            bool first = !fogKnown;
+            fogKnown = true;
+            Fogged = on;
+            Transform board = lockedRoot.transform.Find("Billboard");
+            if (board != null) board.gameObject.SetActive(!on);
+            if (on || first)
+            {
+                fog.gameObject.SetActive(on);
+                fog.localScale = Vector3.one;
+                fog.localPosition = Vector3.zero;
+                fogClear = -1f;
+            }
+            else fogClear = 0f;
+        }
+
         private void Update()
         {
+            if (fogClear >= 0f && fog != null)
+            {
+                // the clouds puff up, rise and shrink away
+                fogClear += Time.deltaTime;
+                float f = Mathf.Clamp01(fogClear / 1.4f);
+                fog.localScale = Vector3.one * (f < 0.25f ? 1f + f * 0.6f : Mathf.Lerp(1.15f, 0f, (f - 0.25f) / 0.75f));
+                fog.localPosition = Vector3.up * (f * f * 3f);
+                if (f >= 1f)
+                {
+                    fog.gameObject.SetActive(false);
+                    fogClear = -1f;
+                }
+            }
             if (pop == null || popT < 0f) return;
             popT += Time.deltaTime;
             float t = Mathf.Clamp01(popT / 0.5f);

@@ -151,7 +151,7 @@ namespace TinyRex.EditorTools
         };
 
         /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
-        private const int QuestChainVersion = 3;
+        private const int QuestChainVersion = 4;
 
         /// <summary>
         /// Pip's quest chain. Created once, and rebuilt once when this builder has a newer version (to keep your
@@ -180,7 +180,7 @@ namespace TinyRex.EditorTools
             {
                 Q("Hatch your first egg", QuestGoal.HatchDinos, "nursery", 1,
                     new[] { "Every great town starts with a tiny egg, and we have one waiting in the Nursery!", "Tap the purple egg button below, then press Hatch!" },
-                    "A new friend! Welcome to Dino Town, little one!", coins: 50, guided: true),
+                    "A new friend! Welcome to Dino Town, little one!", coins: 50, guided: true, free: true),
                 Q("Collect coins at the Nursery", QuestGoal.CollectTimes, "nursery", 1,
                     new[] { "The Nursery earns coins all by itself. They pile up in a bubble above it.", "Tap the Nursery to collect them!" },
                     "Ka-ching! Coins pay for everything in town.", coins: 100, guided: true),
@@ -198,7 +198,7 @@ namespace TinyRex.EditorTools
                     "So cosy! Each thing you buy or upgrade makes the room earn more.", coins: 150, guided: true, free: true),
                 Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
                     new[] { "I found you another egg!", "Tap the egg button and hatch it." },
-                    "Two dinos! It's getting lively.", coins: 200, guided: true),
+                    "Two dinos! It's getting lively.", coins: 200, guided: true, free: true),
                 Q("Open the Trike Café", QuestGoal.UnlockBuilding, "cafe", 1,
                     new[] { "Our babies are getting hungry!", "I'll pay for the Trike Café. Tap its plot and press Build." },
                     "Yum! Dinos will walk there when they're hungry.", coins: 300, guided: true, free: true),
@@ -206,8 +206,8 @@ namespace TinyRex.EditorTools
                     new[] { "More tables, more snacks, more coins!", "Tap the Café and upgrade it. My treat again!" },
                     "Great food, happy dinos.", coins: 600, guided: true, free: true),
                 Q("Reach town level 3", QuestGoal.TownLevel, "", 3,
-                    new[] { "The town level goes up by 1 for every 10 building levels, all buildings added together.", "Upgrade your buildings with your own coins now. I'll show you the cheapest one!" },
-                    "Town level 3! Time to play.", gems: 10, guided: true),
+                    new[] { "The town level goes up by 1 for every 10 building levels, all buildings added together.", "Upgrade any building: these upgrades are on me too!" },
+                    "Town level 3! Time to play.", gems: 10, guided: true, free: true),
                 Q("Open the Playground", QuestGoal.UnlockBuilding, "playground", 1,
                     new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "The Playground is free. Tap the plot in the middle of town and press Build." },
                     "Wheee! Listen to them laugh.", eggs: 1, guided: true, free: true),

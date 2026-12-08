@@ -199,9 +199,7 @@ namespace TinyRex.UI
             }
             string[] names = { "Common", "Rare", "Epic", "Legendary" };
             for (int i = 0; i < 4; i++) SetText(oddsText[i], $"{names[i]} {(total > 0 ? perRarity[i] / total * 100f : 0f):0.#}%");
-            BigNumber price = model.Dinos.EggCoinPrice;
-            Ui.SetText(buy, "Buy egg  " + BigNumberFormat.Format(price));
-            buy.interactable = model.Wallet.CanAfford(CurrencyType.Coins, price);
+            Ui.SetPrice(buy, "Buy egg", model.Dinos.EggCoinPrice, model.Wallet.Get(CurrencyType.Coins), skin.orange);
         }
 
         protected override void Animate(float dt)

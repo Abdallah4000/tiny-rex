@@ -85,7 +85,8 @@ namespace TinyRex.UI
                 // arrow bounces with a little squash when it lands
                 float bounce = Mathf.Abs(Mathf.Sin(t * 3.6f));
                 float squash = 1f - (1f - bounce) * (1f - bounce) * 0.18f;
-                arrow.rectTransform.anchoredPosition = top + Vector2.up * (30f + bounce * 46f);
+                // the arrow stands right on the ring (well below the coin bubble floating over the building)
+                arrow.rectTransform.anchoredPosition = ground + Vector2.up * (70f + bounce * 46f);
                 arrow.rectTransform.localScale = new Vector3(2f - squash, squash, 1f);
                 arrow.transform.SetAsLastSibling();
                 return;

@@ -97,6 +97,9 @@ namespace TinyRex.Town
             Quests.SyncGift();
             if (ui != null) ui.Init(this);
             UpdateLabels();
+            // start close on the Nursery: the details of the rooms first, not the whole island
+            BuildingState home0 = FindNursery();
+            if (home0 != null && cameraController != null) cameraController.FocusOn(ViewOf(home0.Id) != null ? ViewOf(home0.Id).Center : Vector3.zero, 13f);
 
             double away = GameRoot.OfflineSeconds;
             OfflineResult offline = Model.CalculateOffline(away, Economy.OfflineBaseCapSeconds);
@@ -132,6 +135,7 @@ namespace TinyRex.Town
                 labelMaterial = new Material(ui.Skin.worldText) { mainTexture = labelFont.material.mainTexture, renderQueue = 3100 };
                 Font.textureRebuilt += OnFontRebuilt;
             }
+            UpdateFog();
             Color ink = ui.Skin.ink, faded = new Color(ink.r, ink.g, ink.b, 0.8f);
             foreach (BuildingView v in buildings)
             {
@@ -144,6 +148,33 @@ namespace TinyRex.Town
                     : cost.IsZero ? "Free!" : BigNumberFormat.Format(cost);
                 v.SetLabels(labelFont, labelMaterial, name, name, ink, ink);
                 v.SetBillboard(labelFont, labelMaterial, SpriteMaterial(), price, faded, s.Def.picture != null ? s.Def.picture : ui.Skin.lockIcon);
+            }
+        }
+
+        [Tooltip("How many locked places (the next ones in order) are visible; the rest wait in the fog.")]
+        [SerializeField] private int visibleLockedPlaces = 2;
+
+        /// <summary>Open buildings and the next few places to build are clear; everything further is in fog.</summary>
+        private void UpdateFog()
+        {
+            var locked = new List<BuildingState>();
+            foreach (BuildingState s in Model.Buildings)
+                if (!s.Unlocked && !s.Def.comingSoon) locked.Add(s);
+            // places you can already build come first (cheapest first), then those waiting for a town level
+            int level = Model.TownLevel;
+            locked.Sort((a, c) =>
+            {
+                int wa = a.Def.unlockTownLevel > level ? 1 : 0, wc = c.Def.unlockTownLevel > level ? 1 : 0;
+                return wa != wc ? wa.CompareTo(wc) : a.Def.unlockCost.CompareTo(c.Def.unlockCost);
+            });
+            BuildingState questPlace = Quests?.FocusBuilding(Quests.Current);
+            foreach (BuildingView v in buildings)
+            {
+                BuildingState s = Model.Get(v.Id);
+                if (s == null) continue;
+                int order = locked.IndexOf(s);
+                bool hidden = !s.Unlocked && s != questPlace && (s.Def.comingSoon || order < 0 || order >= visibleLockedPlaces);
+                v.SetFog(hidden);
             }
         }
 
@@ -196,20 +227,28 @@ namespace TinyRex.Town
             RaycastHit[] hits = Physics.RaycastAll(cam.ScreenPointToRay(InputHelper.PointerPosition), 500f);
             if (hits.Length == 0) return;
             System.Array.Sort(hits, (a, c) => a.distance.CompareTo(c.distance));
-            // a room item (or its empty slot) wins over the building around it
+            // an empty item slot (dashed "+") opens the room window on it; anything else opens the building window
             RaycastHit hit = hits[0];
             RoomItemTag tag = null;
+            BuildingView view = null;
             foreach (RaycastHit h in hits)
             {
-                tag = h.collider.GetComponent<RoomItemTag>();
-                if (tag != null) { hit = h; break; }
+                RoomItemTag t = h.collider.GetComponent<RoomItemTag>();
+                BuildingView v = h.collider.GetComponentInParent<BuildingView>();
+                BuildingState s = v != null ? Model.Get(v.Id) : null;
+                if (t != null && s != null && s.Unlocked && s.ItemLevel(t.Index) == 0) { tag = t; hit = h; break; }
             }
-            BuildingView view = hit.collider.GetComponentInParent<BuildingView>();
+            view = hit.collider.GetComponentInParent<BuildingView>();
             if (view == null) return;
             BuildingState b = Model.Get(view.Id);
             if (b == null) return;
             Haptics.Light();
             AudioManager.PlaySound(tapSound);
+            if (view.Fogged)
+            {
+                ui?.Toast("Hidden in the fog. Grow your town to explore it!");
+                return;
+            }
             if (!b.Unlocked)
             {
                 ui?.ShowUnlock(b);

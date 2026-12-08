@@ -127,9 +127,7 @@ namespace TinyRex.UI
             }
             else
             {
-                BigNumber cost = model.UpgradeCost(b, count);
-                Ui.SetText(upgrade, cost.IsZero ? $"Upgrade +{count}   FREE" : $"Upgrade +{count}   {BigNumberFormat.Format(cost)}");
-                upgrade.interactable = cost.IsZero || model.Wallet.CanAfford(CurrencyType.Coins, cost);
+                Ui.SetPrice(upgrade, $"Upgrade +{count} ", model.UpgradeCost(b, count), model.Wallet.Get(CurrencyType.Coins), skin.green);
             }
             int next = model.NextMilestone(b);
             SetText(milestone, next > 0 ? $"Level {next}: income ×2" : "All milestones reached");
@@ -160,9 +158,7 @@ namespace TinyRex.UI
             {
                 SetText(managerText, "Hire a manager to collect automatically (also offline).");
                 hire.gameObject.SetActive(true);
-                BigNumber cost = model.ManagerCost(b);
-                Ui.SetText(hire, cost.IsZero ? "Hire  FREE" : "Hire " + BigNumberFormat.Format(cost));
-                hire.interactable = cost.IsZero || model.Wallet.CanAfford(CurrencyType.Coins, cost);
+                Ui.SetPrice(hire, "Hire", model.ManagerCost(b), model.Wallet.Get(CurrencyType.Coins), skin.purple);
             }
         }
 

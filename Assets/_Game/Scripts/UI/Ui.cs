@@ -159,6 +159,21 @@ namespace TinyRex.UI
             return b;
         }
 
+        /// <summary>
+        /// A price button: "Buy  400" in its colour when affordable, "Buy  FREE" when a quest pays, otherwise grey
+        /// with "Need 120 more" so the player sees at once why it can't be pressed.
+        /// </summary>
+        public static void SetPrice(Button b, string verb, TinyRex.Economy.BigNumber cost, TinyRex.Economy.BigNumber have, Color color)
+        {
+            bool free = cost.IsZero, can = free || have >= cost;
+            string text = free ? $"{verb}  FREE"
+                : can ? $"{verb}  {TinyRex.Economy.BigNumberFormat.Format(cost)}"
+                : $"Need {TinyRex.Economy.BigNumberFormat.Format(cost - have)} more";
+            SetText(b, text);
+            if (b.targetGraphic is Image img) img.color = can ? color : Skin.grey;
+            b.interactable = can;
+        }
+
         /// <summary>Sets a button's text (first Label child).</summary>
         public static void SetText(Button b, string text)
         {
