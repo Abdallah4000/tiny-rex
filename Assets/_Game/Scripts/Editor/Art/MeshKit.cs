@@ -179,6 +179,21 @@ namespace TinyRex.EditorTools
         public MeshKit Sphere(Vector3 center, float radius, Color col, int lon = 18, int lat = 12) =>
             Sphere(center, Vector3.one * radius, col, null, lon, lat);
 
+        /// <summary>
+        /// Baked contact shading: vertices close to the floor (y = 0) get darker, so props look grounded even where the
+        /// real shadow doesn't reach. <paramref name="strength"/> 0.2 = up to 20% darker at y = 0.
+        /// </summary>
+        public MeshKit GroundShade(float height, float strength)
+        {
+            for (int i = 0; i < v.Count; i++)
+            {
+                float k = 1f - strength * (1f - Mathf.Clamp01(v[i].y / height));
+                Color col = c[i];
+                c[i] = new Color(col.r * k, col.g * k, col.b * k, col.a);
+            }
+            return this;
+        }
+
         public Mesh ToMesh(string name)
         {
             var mesh = new Mesh { name = name };

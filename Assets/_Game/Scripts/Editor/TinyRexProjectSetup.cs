@@ -68,10 +68,11 @@ namespace TinyRex.EditorTools
 
                 Step("Art: materials", 0.3f);
                 var palette = AssetDatabase.LoadAssetAtPath<Palette>(PalettePath);
-                if (!ArtKit.EnsureMaterials(palette.shadowTint)) return;
+                if (!ArtKit.Prepare(palette.shadowTint)) return;
 
                 Step("Art: props and environment", 0.4f);
                 var props = PropArt.Build(palette);
+                DecorArt.Build(palette, props);
                 foreach (var kv in EnvironmentArt.Build(palette)) props[kv.Key] = kv.Value;
 
                 Step("Art: dinos", 0.55f);
@@ -79,6 +80,7 @@ namespace TinyRex.EditorTools
 
                 Step("Art: buildings", 0.65f);
                 BuildingArt.Build(palette, props);
+                EditorUtility.SetDirty(ArtKit.Overrides); // new rows for any new props / species
                 AssetDatabase.SaveAssets();
 
                 Step("Boot scene", 0.75f);

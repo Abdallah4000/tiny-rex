@@ -11,6 +11,8 @@ Shader "Tiny Rex/Toon"
     Properties
     {
         _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
+        _BaseMap ("Base Map (imported models)", 2D) = "white" {}
+        [Toggle(_IGNORE_VERTEX_COLOR)] _IgnoreVertexColor ("Ignore Vertex Colors (imported models)", Float) = 0
         _ShadowTint ("Shadow Tint", Color) = (0.60, 0.55, 0.82, 1)
         _ShadowThreshold ("Shadow Threshold", Range(-1, 1)) = 0.02
         _MidThreshold ("Mid Tone Threshold", Range(-1, 1)) = 0.45
@@ -35,7 +37,11 @@ Shader "Tiny Rex/Toon"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+        TEXTURE2D(_BaseMap);
+        SAMPLER(sampler_BaseMap);
+
         CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
             half4 _BaseColor;
             half4 _ShadowTint;
             half _ShadowThreshold;
@@ -73,12 +79,14 @@ Shader "Tiny Rex/Toon"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma shader_feature_local_fragment _WALL_FADE
+            #pragma shader_feature_local_fragment _IGNORE_VERTEX_COLOR
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -89,6 +97,7 @@ Shader "Tiny Rex/Toon"
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 half fogCoord : TEXCOORD2;
+                float2 uv : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -102,6 +111,7 @@ Shader "Tiny Rex/Toon"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.fogCoord = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -122,11 +132,15 @@ Shader "Tiny Rex/Toon"
             #endif
                 // Vertex colours are authored in sRGB (palette hex values) but Unity does not convert them in
                 // Linear colour space, so convert here; otherwise every colour looks washed out.
+            #if defined(_IGNORE_VERTEX_COLOR)
+                half3 vertexColor = 1; // imported models: colour comes from the texture / material colour
+            #else
                 half3 vertexColor = i.color.rgb;
-            #if !defined(UNITY_COLORSPACE_GAMMA)
+                #if !defined(UNITY_COLORSPACE_GAMMA)
                 vertexColor = SRGBToLinear(vertexColor);
+                #endif
             #endif
-                half3 albedo = _BaseColor.rgb * vertexColor;
+                half3 albedo = _BaseColor.rgb * vertexColor * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
                 float3 n = normalize(i.normalWS);
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));

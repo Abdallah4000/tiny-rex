@@ -13,6 +13,17 @@ namespace TinyRex.EditorTools
 
         private static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
+        /// <summary>True on grass that is neither a plot (8 × 8 at multiples of 11) nor a road.</summary>
+        public static bool IsFreeGround(float x, float z)
+        {
+            foreach (float line in RoadLines)
+                if (Mathf.Abs(x - line) < RoadHalfWidth + 0.4f || Mathf.Abs(z - line) < RoadHalfWidth + 0.4f) return false;
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    if (Mathf.Abs(x - i * 11f) < 4.4f && Mathf.Abs(z - j * 11f) < 4.4f) return false;
+            return true;
+        }
+
         public static Dictionary<string, GameObject> Build(Palette p)
         {
             var d = new Dictionary<string, GameObject>();
@@ -21,14 +32,37 @@ namespace TinyRex.EditorTools
             var island = new MeshKit()
                 .RoundedBox(V(0, -0.2f, 0), V(s, 0.4f, s), 0.2f, p.grass, segments: 2)
                 .RoundedBox(V(0, -1.05f, 0), V(s - 0.5f, 1.5f, s - 0.5f), 0.3f, p.dirt, segments: 2)
+                .RoundedBox(V(0, -0.85f, 0), V(s - 0.4f, 0.25f, s - 0.4f), 0.1f, ArtKit.Shade(p.dirt, -0.12f), segments: 2) // rock band
                 .RoundedBox(V(0, -1.6f, 0), V(s + 1.5f, 0.4f, s + 1.5f), 0.2f, ArtKit.Shade(p.plain, -0.08f), segments: 2);
             foreach (float line in RoadLines)
             {
-                island.Box(V(line, 0.025f, 0), V(RoadHalfWidth * 2f, 0.05f, s - 1f), p.road);
-                island.Box(V(0, 0.03f, line), V(s - 1f, 0.05f, RoadHalfWidth * 2f), p.road);
+                island.RoundedBox(V(line, 0.025f, 0), V(RoadHalfWidth * 2f, 0.06f, s - 1f), 0.03f, p.road, segments: 2);
+                island.RoundedBox(V(0, 0.03f, line), V(s - 1f, 0.06f, RoadHalfWidth * 2f), 0.03f, p.road, segments: 2);
             }
-            d["Island"] = ArtKit.PropPrefab("Island", island);
-            d["Plain"] = ArtKit.PropPrefab("Plain", new MeshKit().Box(V(0, -1.7f, 0), V(400f, 0.2f, 400f), p.plain));
+            var rng = new System.Random(7);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            // pebbles along the road edges
+            foreach (float line in RoadLines)
+                for (float t = -s * 0.5f + 1.5f; t < s * 0.5f - 1.5f; t += R(1.4f, 2.4f))
+                {
+                    if (System.Math.Abs(System.Math.Abs(t) - 5.5f) < 1.8f) continue; // keep crossings clear
+                    float side = rng.Next(2) == 0 ? -1f : 1f, off = line + side * (RoadHalfWidth + 0.15f);
+                    Vector3 r3 = V(R(0.12f, 0.2f), 0.06f, R(0.1f, 0.18f));
+                    island.Sphere(V(off, 0.03f, t), r3, ArtKit.Shade(p.rock, R(-0.05f, 0.1f)), null, 8, 5);
+                    island.Sphere(V(t, 0.03f, off), r3, ArtKit.Shade(p.rock, R(-0.05f, 0.1f)), null, 8, 5);
+                }
+            // grass tufts on free ground (not on plots or roads)
+            for (int i = 0; i < 140; i++)
+            {
+                float x = R(-s * 0.5f + 0.8f, s * 0.5f - 0.8f), z = R(-s * 0.5f + 0.8f, s * 0.5f - 0.8f);
+                if (!IsFreeGround(x, z)) continue;
+                Color g = ArtKit.Shade(p.grassDark, R(-0.1f, 0.1f));
+                for (int k = 0; k < 3; k++)
+                    island.Cylinder(V(x + (k - 1) * 0.09f, 0, z + (k % 2) * 0.07f), 0.07f, 0f, R(0.22f, 0.36f), g,
+                        Quaternion.Euler(R(-15f, 15f), 0, (k - 1) * 18f), 5, false, false);
+            }
+            d["Island"] = ArtKit.PropPrefab("Island", island, ArtKit.Flat);
+            d["Plain"] = ArtKit.PropPrefab("Plain", new MeshKit().Box(V(0, -1.7f, 0), V(400f, 0.2f, 400f), p.plain), ArtKit.Flat);
 
             var palm = new MeshKit();
             Vector3 top = Vector3.zero;

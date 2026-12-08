@@ -44,43 +44,51 @@ namespace TinyRex.EditorTools
                 new Placement("Incubator", 2.6f, 0.6f), new Placement("Incubator", 2.6f, -1.4f),
                 new Placement("Egg", 2.6f, 0.6f, 0f, 0.52f), new Placement("Egg", 2.6f, -1.4f, 30f, 0.52f),
                 new Placement("Rug", -1.0f, -0.6f), new Placement("Plant", 3.2f, 3.2f), new Placement("Window", 3.7f, -2.6f, 90f),
+                new Placement("PicturePaw", -1.5f, 3.7f, 0f, 0.6f), new Placement("PictureEgg", 3.7f, 2.2f, 90f), new Placement("FloorLamp", 0.6f, 3.2f),
+                new Placement("WallShelf", 3.7f, -0.4f, 90f), new Placement("DoorMat", 0f, -3.2f),
             },
             ["cafe"] = new[]
             {
                 new Placement("Counter", -0.8f, 2.4f), new Placement("Stove", 2.0f, 3.2f), new Placement("Fridge", 3.25f, 1.2f, 90f),
                 new Placement("MenuBoard", -2.4f, 3.7f), new Placement("CafeTable", -1.8f, -1.0f), new Placement("CafeTable", 1.2f, -1.6f),
                 new Placement("Stool", -2.6f, -1.0f), new Placement("Stool", -1.0f, -1.0f), new Placement("Stool", 0.4f, -1.6f), new Placement("Stool", 2.0f, -1.6f),
-                new Placement("Plant", -3.3f, 3.3f),
+                new Placement("Plant", -3.3f, 3.3f), new Placement("WallClock", 0.4f, 3.7f), new Placement("WallShelf", 3.7f, -1.2f, 90f),
+                new Placement("PictureSun", 3.7f, -2.8f, 90f), new Placement("DoorMat", 0f, -3.2f),
             },
             ["school"] = new[]
             {
                 new Placement("Chalkboard", -0.4f, 3.7f), new Placement("TeacherDesk", -0.4f, 2.3f), new Placement("Bookshelf", 3.35f, -0.6f, 90f),
                 new Placement("Desk", -2.2f, 0.4f), new Placement("Desk", -0.4f, 0.4f), new Placement("Desk", 1.4f, 0.4f),
                 new Placement("Desk", -2.2f, -1.5f), new Placement("Desk", -0.4f, -1.5f), new Placement("Desk", 1.4f, -1.5f),
-                new Placement("Plant", 3.2f, 3.2f), new Placement("Window", 3.7f, 2.0f, 90f),
+                new Placement("Plant", 3.2f, 3.2f), new Placement("Window", 3.7f, 2.0f, 90f), new Placement("WallClock", 2.4f, 3.7f),
+                new Placement("PictureSun", 3.7f, -2.6f, 90f), new Placement("Plant", -3.3f, 3.3f), new Placement("DoorMat", 0f, -3.2f),
             },
             ["doctor"] = new[]
             {
                 new Placement("ExamBed", 2.2f, 1.6f), new Placement("MedicineShelf", -1.0f, 3.4f), new Placement("CrossSign", 0.8f, 3.7f),
                 new Placement("WaitingChair", -2.8f, -0.4f, 90f), new Placement("WaitingChair", -2.8f, -1.3f, 90f), new Placement("WaitingChair", -2.8f, -2.2f, 90f),
-                new Placement("Plant", 3.2f, -2.8f), new Placement("Window", 3.7f, -0.6f, 90f),
+                new Placement("Plant", 3.2f, -2.8f), new Placement("Window", 3.7f, -0.6f, 90f), new Placement("WallClock", -2.6f, 3.7f),
+                new Placement("PictureEgg", 3.7f, 3.0f, 90f), new Placement("FloorLamp", 3.2f, 3.2f), new Placement("DoorMat", 0f, -3.2f),
             },
             ["toyshop"] = new[]
             {
                 new Placement("ToyShelf", -1.6f, 3.35f), new Placement("ToyShelf", 0.4f, 3.35f), new Placement("ToyShelf", 3.35f, 1.0f, 90f),
                 new Placement("Cashier", -1.4f, -0.4f), new Placement("BlockPile", 1.6f, -1.4f), new Placement("BlockPile", 2.6f, 2.6f, 40f),
-                new Placement("Plant", -3.2f, -3.0f),
+                new Placement("Plant", -3.2f, -3.0f), new Placement("WallShelf", 3.7f, -1.6f, 90f), new Placement("PicturePaw", 2.2f, 3.7f),
+                new Placement("DoorMat", 0f, -3.2f),
             },
             ["playground"] = new[]
             {
                 new Placement("Slide", -1.9f, 1.4f), new Placement("Swing", 1.8f, 1.8f), new Placement("BallPit", -1.6f, -1.9f),
                 new Placement("Sandbox", 1.9f, -1.9f), new Placement("Flowers", 3.3f, -0.2f), new Placement("Bush", -3.3f, 3.3f),
+                new Placement("Bench", 0.1f, -0.2f, 45f), new Placement("Tree", 3.1f, 3.1f), new Placement("Flowers", -3.3f, 0.2f),
             },
             ["mudspa"] = new[]
             {
                 new Placement("MudPool", -0.9f, 1.1f), new Placement("WaterPool", 2.1f, -1.6f),
                 new Placement("Sunbed", -2.7f, -2.0f, 20f), new Placement("Sunbed", -1.1f, -2.6f, 20f),
-                new Placement("Plant", 3.2f, 3.2f), new Placement("Bush", 3.3f, 1.0f),
+                new Placement("Plant", 3.2f, 3.2f), new Placement("Bush", 3.3f, 1.0f), new Placement("Palm", 2.9f, 2.6f, 30f),
+                new Placement("Flowers", -3.3f, 3.2f), new Placement("Rock", 0.6f, -3.2f),
             },
         };
 
@@ -102,7 +110,7 @@ namespace TinyRex.EditorTools
                 bool outdoor = Outdoor.Contains(id);
 
                 Mesh floor = ArtKit.SaveMesh(FloorMesh(p, style, outdoor).ToMesh($"Room_{id}_Floor"), $"Room_{id}_Floor");
-                ArtKit.MeshObject("Floor", floor, ArtKit.Toon, root.transform);
+                ArtKit.MeshObject("Floor", floor, ArtKit.Flat, root.transform);
                 if (!outdoor)
                 {
                     Mesh walls = ArtKit.SaveMesh(WallMesh(p, style).ToMesh($"Room_{id}_Walls"), $"Room_{id}_Walls");
@@ -135,10 +143,17 @@ namespace TinyRex.EditorTools
         {
             var k = new MeshKit().RoundedBox(V(0, FloorTop * 0.5f, 0), V(Half * 2f, FloorTop, Half * 2f), 0.1f,
                 outdoor ? p.grassDark : ArtKit.Shade(s.wall, -0.1f), segments: 2);
-            // checker tiles (1 × 1)
+            // checker tiles (1 × 1); tiles along the back walls are a little darker (soft corner shading)
             for (int x = 0; x < 8; x++)
                 for (int z = 0; z < 8; z++)
-                    k.Box(V(-3.5f + x, FloorTop + 0.01f, -3.5f + z), V(0.98f, 0.02f, 0.98f), (x + z) % 2 == 0 ? s.floorA : s.floorB);
+                {
+                    Color tile = (x + z) % 2 == 0 ? s.floorA : s.floorB;
+                    if (!outdoor) tile = ArtKit.Shade(tile, -(x == 7 ? 0.08f : 0f) - (z == 7 ? 0.08f : 0f));
+                    k.Box(V(-3.5f + x, FloorTop + 0.01f, -3.5f + z), V(0.96f, 0.02f, 0.96f), tile);
+                }
+            if (!outdoor && s.id != "nursery") // rug in the accent colour (the nursery has its own rug prop)
+                k.RoundedBox(V(-0.6f, FloorTop + 0.03f, -1.0f), V(3.4f, 0.03f, 2.2f), 0.015f, ArtKit.Shade(s.accent, 0.55f), segments: 2)
+                 .RoundedBox(V(-0.6f, FloorTop + 0.045f, -1.0f), V(2.9f, 0.02f, 1.7f), 0.01f, ArtKit.Shade(s.accent, 0.7f), segments: 2);
             if (outdoor)
             {
                 // low white fence posts around the plot
@@ -173,16 +188,63 @@ namespace TinyRex.EditorTools
             float y = FloorTop + WallHeight * 0.5f, edge = Half - WallThick * 0.5f;
             k.Box(V(0, y, edge), V(Half * 2f, WallHeight, WallThick), s.wall);                          // +Z wall
             k.Box(V(edge, y, -WallThick * 0.5f), V(WallThick, WallHeight, Half * 2f - WallThick), s.wall); // +X wall
-            Color skirting = ArtKit.Shade(s.wall, -0.18f);
-            k.Box(V(-WallThick * 0.5f, FloorTop + 0.15f, edge - WallThick * 0.5f - 0.02f), V(Half * 2f - WallThick, 0.3f, 0.04f), skirting);
-            k.Box(V(edge - WallThick * 0.5f - 0.02f, FloorTop + 0.15f, -WallThick * 0.5f), V(0.04f, 0.3f, Half * 2f - WallThick), skirting);
+            // Inner faces: +Z wall faces −Z at z = inZ, +X wall faces −X at x = inX.
+            float inZ = edge - WallThick * 0.5f, inX = inZ, len = Half * 2f - WallThick, mid = -WallThick * 0.5f;
+            Color skirting = ArtKit.Shade(s.wall, -0.22f), wainscot = ArtKit.Shade(s.wall, -0.07f), stripe = ArtKit.Shade(s.wall, 0.35f);
+            // wainscot panel (lower part, slightly darker) + white trim rail
+            k.Box(V(mid, FloorTop + 0.6f, inZ - 0.015f), V(len, 1.2f, 0.03f), wainscot);
+            k.Box(V(inX - 0.015f, FloorTop + 0.6f, mid), V(0.03f, 1.2f, len), wainscot);
+            k.RoundedBox(V(mid, FloorTop + 1.22f, inZ - 0.04f), V(len, 0.08f, 0.08f), 0.03f, p.wallCap, segments: 2);
+            k.RoundedBox(V(inX - 0.04f, FloorTop + 1.22f, mid), V(0.08f, 0.08f, len), 0.03f, p.wallCap, segments: 2);
+            // soft wallpaper stripes above the rail
+            for (float t = -Half + 0.6f; t < Half - 0.4f; t += 0.7f)
+            {
+                k.Box(V(t, FloorTop + 2.15f, inZ - 0.005f), V(0.22f, 1.7f, 0.01f), stripe);
+                k.Box(V(inX - 0.005f, FloorTop + 2.15f, t - WallThick), V(0.01f, 1.7f, 0.22f), stripe);
+            }
+            // skirting board
+            k.Box(V(mid, FloorTop + 0.12f, inZ - 0.035f), V(len, 0.24f, 0.07f), skirting);
+            k.Box(V(inX - 0.035f, FloorTop + 0.12f, mid), V(0.07f, 0.24f, len), skirting);
+            // round white post where the two walls meet
+            k.Cylinder(V(inX, FloorTop, inZ), 0.16f, 0.16f, WallHeight, p.wallCap, sides: 12);
             float capY = FloorTop + WallHeight + 0.06f;
             k.RoundedBox(V(0, capY, edge), V(Half * 2f + 0.1f, 0.14f, WallThick + 0.14f), 0.05f, p.wallCap, segments: 2);
             k.RoundedBox(V(edge, capY, 0), V(WallThick + 0.14f, 0.14f, Half * 2f + 0.1f), 0.05f, p.wallCap, segments: 2);
-            // name board on top of the +Z wall in the accent colour (labels come with the UI phase)
-            k.RoundedBox(V(-1.2f, capY + 0.45f, edge), V(3.0f, 0.75f, 0.16f), 0.12f, s.accent);
-            k.RoundedBox(V(-1.2f, capY + 0.45f, edge - 0.09f), V(2.6f, 0.4f, 0.04f), 0.08f, ArtKit.Shade(s.accent, 0.55f), segments: 2);
+            // name board on top of the +Z wall in the accent colour, with the building's icon (text labels come with the UI)
+            Vector3 board = V(-1.2f, capY + 0.55f, edge);
+            k.RoundedBox(board, V(3.0f, 0.9f, 0.18f), 0.16f, s.accent);
+            k.RoundedBox(board + V(0, 0, -0.1f), V(2.7f, 0.62f, 0.04f), 0.1f, ArtKit.Shade(s.accent, 0.6f), segments: 2);
+            SignIcon(k, s.id, board + V(0, 0, -0.14f), p, s);
             return k;
+        }
+
+        // Simple 3D icon on a building's name board (egg, cup, book, cross, block). Faces −Z.
+        private static void SignIcon(MeshKit k, string id, Vector3 c, Palette p, BuildingStyle s)
+        {
+            Color ink = ArtKit.Shade(s.accent, -0.35f);
+            switch (id)
+            {
+                case "nursery":
+                    k.Sphere(c, V(0.18f, 0.24f, 0.05f), p.eggShell).Sphere(c + V(0.05f, 0.06f, -0.04f), V(0.04f, 0.04f, 0.02f), p.eggGlow);
+                    break;
+                case "cafe":
+                    k.Cylinder(c + V(-0.05f, -0.18f, 0), 0.17f, 0.2f, 0.32f, p.white, Quaternion.identity, 16)
+                     .Cylinder(c + V(0.2f, -0.02f, 0), 0.07f, 0.07f, 0.05f, p.white, Quaternion.Euler(-90f, 0, 0), 12)
+                     .Sphere(c + V(-0.05f, 0.25f, 0), V(0.05f, 0.08f, 0.02f), ink);
+                    break;
+                case "school":
+                    k.RoundedBox(c + V(-0.13f, 0, 0), V(0.25f, 0.34f, 0.05f), 0.03f, p.toys[1], Quaternion.Euler(0, 0, 8f), 2)
+                     .RoundedBox(c + V(0.13f, 0, 0), V(0.25f, 0.34f, 0.05f), 0.03f, p.toys[0], Quaternion.Euler(0, 0, -8f), 2);
+                    break;
+                case "doctor":
+                    k.Box(c, V(0.42f, 0.13f, 0.05f), p.white).Box(c, V(0.13f, 0.42f, 0.05f), p.white);
+                    break;
+                case "toyshop":
+                    k.RoundedBox(c + V(-0.12f, -0.08f, 0), V(0.22f, 0.22f, 0.08f), 0.04f, p.toys[2], segments: 2)
+                     .RoundedBox(c + V(0.14f, -0.08f, 0), V(0.22f, 0.22f, 0.08f), 0.04f, p.toys[1], segments: 2)
+                     .RoundedBox(c + V(0.01f, 0.15f, 0), V(0.22f, 0.22f, 0.08f), 0.04f, p.toys[0], segments: 2);
+                    break;
+            }
         }
 
         private static GameObject LockedPlot(Palette p, Dictionary<string, GameObject> props)
@@ -197,7 +259,7 @@ namespace TinyRex.EditorTools
                  .Box(V(Half - 0.35f, 0.18f, t), V(0.12f, 0.04f, 0.45f), p.white).Box(V(-Half + 0.35f, 0.18f, t), V(0.12f, 0.04f, 0.45f), p.white);
             }
             var root = new GameObject("locked");
-            ArtKit.MeshObject("Plot", ArtKit.SaveMesh(k.ToMesh("LockedPlot"), "LockedPlot"), ArtKit.Toon, root.transform);
+            ArtKit.MeshObject("Plot", ArtKit.SaveMesh(k.ToMesh("LockedPlot"), "LockedPlot"), ArtKit.Flat, root.transform);
             if (props.TryGetValue("LockSign", out GameObject sign) && sign != null)
             {
                 var s = (GameObject)PrefabUtility.InstantiatePrefab(sign, root.transform);

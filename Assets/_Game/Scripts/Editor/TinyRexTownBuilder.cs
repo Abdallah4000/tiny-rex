@@ -116,16 +116,46 @@ namespace TinyRex.EditorTools
                                ("Rock", edge, -2.5f), ("Flowers", -14f, -edge), ("Flowers", edge, 11f), ("Flowers", -edge, 14.5f), ("Flowers", 13f, edge), ("Bush", 0f, edge) };
             for (int i = 0; i < deco.Length; i++) Place(deco[i].Item1, new Vector3(deco[i].Item2, 0, deco[i].Item3), i * 63f, env);
 
+            // round trees and hedges on the island rim, lamp posts at the road crossings, benches beside the roads
+            var trees = new[] { new Vector3(-edge, 0, -1.5f), new Vector3(edge, 0, 7.5f), new Vector3(1.5f, 0, -edge), new Vector3(-10.5f, 0, edge),
+                                new Vector3(-edge, 0, 11.5f), new Vector3(2.5f, 0, edge), new Vector3(edge, 0, -13.5f), new Vector3(-9.5f, 0, -edge) };
+            for (int i = 0; i < trees.Length; i++) Place("Tree", trees[i], i * 71f, env);
+            Place("Hedge", new Vector3(-edge + 0.2f, 0, 3.5f), 90f, env);
+            Place("Hedge", new Vector3(edge - 0.2f, 0, -5.5f), 90f, env);
+            Place("Hedge", new Vector3(-4.5f, 0, edge - 0.2f), 0f, env);
+            Place("Hedge", new Vector3(6f, 0, -edge + 0.2f), 0f, env);
+            foreach (float a in EnvironmentArt.RoadLines)
+                foreach (float b in EnvironmentArt.RoadLines)
+                    Place("LampPost", new Vector3(a + 1.25f, 0, b + 1.25f), 0f, env); // road corner at each crossing
+            Place("Bench", new Vector3(-edge + 0.9f, 0, -4.2f), 90f, env);
+            Place("Bench", new Vector3(-4.0f, 0, -edge + 0.9f), 0f, env);
+
+            // clouds drifting gently above the far hills
+            var clouds = new[] { new Vector3(20f, 22f, 70f), new Vector3(70f, 26f, 15f), new Vector3(-15f, 24f, 60f), new Vector3(45f, 30f, 45f) };
+            for (int i = 0; i < clouds.Length; i++)
+            {
+                GameObject cloud = Place("Cloud", clouds[i], i * 40f, env, false);
+                if (cloud != null)
+                {
+                    cloud.transform.localScale = Vector3.one * (1.4f + (i % 2) * 0.6f);
+                    cloud.AddComponent<Bob>();
+                }
+            }
+
             // ---------- plots + buildings + dinos ----------
             Transform town = new GameObject("Town").transform;
             Transform dinoRoot = new GameObject("Dinos (placeholder)").transform;
-            var dinoPrefabs = new List<GameObject>();
-            for (int i = 0; ; i++)
+            // Interleave species (Rex, Trike, Long-neck, Stego, Rex, …) so every building gets a mix.
+            var bySpecies = new List<List<GameObject>>();
+            foreach (string species in DinoArt.Species)
             {
-                var d = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Dinos/Dino_{i}.prefab");
-                if (d == null) break;
-                dinoPrefabs.Add(d);
+                var list = new List<GameObject>();
+                foreach (string guid in AssetDatabase.FindAssets($"Dino_{species}_ t:Prefab", new[] { "Assets/_Game/Prefabs/Dinos" }))
+                    list.Add(AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)));
+                if (list.Count > 0) bySpecies.Add(list);
             }
+            var dinoPrefabs = new List<GameObject>();
+            for (int k = 0; bySpecies.Count > 0 && k < 12; k++) dinoPrefabs.Add(bySpecies[k % bySpecies.Count][(k / bySpecies.Count) % bySpecies[k % bySpecies.Count].Count]);
             int dinoIndex = 0;
             foreach ((int i, int j, string id) in Plots)
             {

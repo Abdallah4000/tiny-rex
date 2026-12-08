@@ -50,6 +50,28 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Art upgrade (2026-12-08)
+- **Code art:**
+  - thin dark toon outlines on props and dinos (floors, walls and island stay clean);
+  - baked contact shading at the bottom of every prop;
+  - darker floor tiles along the walls.
+  - Rooms:
+    - wainscot panel, white trim rail, wallpaper stripes, skirting board, round corner post;
+    - a rug in each building's colour, a door mat;
+    - an icon on each name board (egg, cup, books, cross, blocks).
+  - New props: 3 framed pictures, wall clock, wall shelf, floor lamp, round trees, lamp posts, benches, hedges,
+    clouds.
+  - Island: rock band on the cliff, rounded roads, pebbles along the roads, grass tufts.
+  - Dinos: 4 species (Rex, Trike, Long-neck, Stego) × 3 colours; bigger heads, cream bellies, cheeks, back spots,
+    two highlights per eye; every building gets a mix of species.
+- **Model swaps:** `Assets/_Game/Data/Art/ModelOverrides.asset` has one row per prop and per dino species.
+  1. Import a model into the project: FBX or OBJ (from a free pack, Blender, Meshy, Tripo, TRELLIS…).
+  2. Drag it into the matching row.
+  3. Run Update Project. The model is fitted to the placeholder's size, put on the floor, and converted to the toon
+     shader (its textures and colours are kept). It then appears everywhere that prop or dino is used.
+  - Per row: Fit To Placeholder, Scale, Yaw (if it faces the wrong way), Outline.
+  - The toon shader now supports textures (`_BaseMap`) and can ignore vertex colours, for imported models.
+
 ## Phase 2: what to do in Unity
 1. Wait for the recompile, then **Tiny Rex → Update Project** (about a minute; a progress bar shows each step).
    The Town scene opens at the end.
