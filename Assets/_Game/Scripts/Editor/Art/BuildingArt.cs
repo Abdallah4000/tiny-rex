@@ -43,9 +43,9 @@ namespace TinyRex.EditorTools
                     result[id] = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                     continue;
                 }
-                BuildingStyle style = p.Building(id);
+                BuildingStyle style = p.Building(RoomLayouts.BaseOf(id)); // reused designs keep their colours and icon
                 var root = new GameObject(id);
-                bool outdoor = Outdoor.Contains(id);
+                bool outdoor = Outdoor.Contains(RoomLayouts.BaseOf(id));
 
                 // the shell that never changes: floor slab with ledges / fence, the name board or plaque
                 ArtKit.MeshObject("Shell", ArtKit.SaveMesh(ShellMesh(p, style, outdoor).ToMesh($"Room_{id}_Shell"), $"Room_{id}_Shell"), ArtKit.Flat, root.transform);

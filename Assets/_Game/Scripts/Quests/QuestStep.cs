@@ -16,6 +16,9 @@ namespace TinyRex.Quests
         TownLevel = 7,      // town level ≥ Target
         OwnDinos = 8,       // Target dinos live in town
         RoomItems = 9,      // Building has Target room items bought
+        TotalItems = 10,    // Target room items bought in the whole town
+        Managers = 11,      // Target buildings have a manager
+        TotalLevels = 12,   // all building levels added up reach Target
     }
 
     /// <summary>One step of Pip's quest chain: what Pip says, what to do, where, and the reward.</summary>

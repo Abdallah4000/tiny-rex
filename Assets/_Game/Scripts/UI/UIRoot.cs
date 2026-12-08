@@ -40,6 +40,7 @@ namespace TinyRex.UI
         private BuildingPanel building;
         private RoomPanel room;
         private TownPanel townList;
+        private GoalsPanel goals;
         private DinoInfoPanel dinoInfo;
         private UnlockPanel unlock;
         private HatchPanel hatch;
@@ -105,6 +106,7 @@ namespace TinyRex.UI
             building = Add(new BuildingPanel(this));
             room = Add(new RoomPanel(this));
             townList = Add(new TownPanel(this));
+            goals = Add(new GoalsPanel(this));
             dinoInfo = Add(new DinoInfoPanel(this));
             unlock = Add(new UnlockPanel(this));
             hatch = Add(new HatchPanel(this));
@@ -204,6 +206,7 @@ namespace TinyRex.UI
 
         public void ShowOffline(OfflineResult r) => offline.Show(r);
         public void ShowTown() { CloseAll(); townList.Open(); }
+        public void ShowGoals() { CloseAll(); goals.Open(); }
 
         /// <summary>A dino's card: live model, needs, growth, job and what it earns.</summary>
         public void ShowDino(DinoState d)

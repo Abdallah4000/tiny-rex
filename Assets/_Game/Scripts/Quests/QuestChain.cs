@@ -20,5 +20,8 @@ namespace TinyRex.Quests
         [TextArea(1, 3)] public string[] finished = new string[0];
 
         public List<QuestStep> steps = new List<QuestStep>();
+
+        [Tooltip("Goals: always-on rewards for things the player does (buy items, upgrade, hatch…), claimed in the Goals screen. Saved by position: add new ones at the end.")]
+        public List<QuestStep> goals = new List<QuestStep>();
     }
 }

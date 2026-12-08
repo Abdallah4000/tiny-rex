@@ -98,6 +98,15 @@ namespace TinyRex.Town
             if (ui != null) ui.Init(this);
             if (cameraController != null) cameraController.BlockInput = () => ui != null && ui.BlocksWorld;
             UpdateLabels();
+            // fog of soft clouds over everything you can't reach yet (clears around open and next places)
+            if (ui != null && ui.Skin.clouds != null && ui.Skin.clouds.Length > 0 && SpriteMaterial() != null)
+            {
+                var fogGo = new GameObject("Fog");
+                fogGo.transform.SetParent(transform, false);
+                fogGo.AddComponent<FogLayer>().Init(IsClear, ui.Skin.clouds, SpriteMaterial(), cam,
+                    (layout.roadLines.Length / 2 + 0.5f) * layout.plotSpacing + 3f);
+            }
+
             // butterflies around the open places, birds circling above
             if (ui != null && ui.Skin.particleMaterial != null)
                 gameObject.AddComponent<AmbientLife>().Init(() => RandomOpenBuilding() is BuildingState b ? ViewOf(b.Id)?.Center ?? Vector3.zero : Vector3.zero, ui.Skin.particleMaterial);
@@ -181,6 +190,19 @@ namespace TinyRex.Town
                 bool hidden = !s.Unlocked && s != questPlace && (s.Def.comingSoon || order < 0 || order >= visibleLockedPlaces);
                 v.SetFog(hidden);
             }
+        }
+
+        /// <summary>True when a ground point is near a place that is open or visible (no fog there).</summary>
+        private bool IsClear(Vector3 p)
+        {
+            float reach = layout.plotHalf + 3.1f;
+            foreach (BuildingView v in buildings)
+            {
+                if (v.Fogged) continue;
+                Vector3 c = v.Center;
+                if (Mathf.Abs(p.x - c.x) < reach && Mathf.Abs(p.z - c.z) < reach) return true;
+            }
+            return false;
         }
 
         private Material spriteMaterial;

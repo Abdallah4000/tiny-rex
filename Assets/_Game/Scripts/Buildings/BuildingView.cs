@@ -118,17 +118,10 @@ namespace TinyRex.Buildings
             Fogged = on;
             Transform board = lockedRoot.transform.Find("Billboard");
             if (board != null) board.gameObject.SetActive(!on);
-            if (on || first)
-            {
-                fog.gameObject.SetActive(on);
-                foreach (Transform half in fog)
-                {
-                    half.localScale = Vector3.one;
-                    half.localPosition = Vector3.zero;
-                }
-                fogClear = -1f;
-            }
-            else fogClear = 0f;
+            // the clouds themselves are drawn by the town's FogLayer; the old per-plot cloud mesh stays hidden
+            fog.gameObject.SetActive(false);
+            fogClear = -1f;
+            _ = first;
         }
 
         private void Update()

@@ -42,6 +42,8 @@ namespace TinyRex.Core
         public int questIntroSeen = -1;
         /// <summary>Pip's welcome was shown.</summary>
         public bool welcomeSeen;
+        /// <summary>Goals (QuestChain.goals, by index) whose reward was claimed.</summary>
+        public List<int> goalsClaimed = new List<int>();
         /// <summary>Times the player collected coins from a building (for quests).</summary>
         public int collects;
         public bool starterGiftGiven;

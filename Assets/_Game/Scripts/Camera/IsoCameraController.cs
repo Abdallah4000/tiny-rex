@@ -29,7 +29,7 @@ namespace TinyRex.CameraControl
         [Header("Zoom (orthographic size)")]
         [SerializeField] private float startZoom = 18f;
         [SerializeField] private float minZoom = 6f;
-        [SerializeField] private float maxZoom = 32f;
+        [SerializeField] private float maxZoom = 30f;
 
         [Tooltip("Zoom change per mouse-wheel notch, as a fraction of the current zoom.")]
         [Range(0.01f, 0.5f)] [SerializeField] private float wheelStep = 0.12f;
@@ -39,8 +39,8 @@ namespace TinyRex.CameraControl
 
         [Header("Pan")]
         [Tooltip("Focus point limits on the ground (X/Z, world units).")]
-        [SerializeField] private Vector2 boundsMin = new Vector2(-21f, -21f);
-        [SerializeField] private Vector2 boundsMax = new Vector2(21f, 21f);
+        [SerializeField] private Vector2 boundsMin = new Vector2(-36f, -36f);
+        [SerializeField] private Vector2 boundsMax = new Vector2(36f, 36f);
 
         [Tooltip("How fast the glide after a flick slows down (higher = shorter glide).")]
         [Min(0.1f)] [SerializeField] private float inertiaDamping = 5f;

@@ -56,6 +56,19 @@ namespace TinyRex.Quests
                 case QuestGoal.AdultDinos: return Count(d => d.IsAdult);
                 case QuestGoal.WorkerDinos: return Count(d => d.HasJob);
                 case QuestGoal.RoomItems: return b != null ? b.OwnedItems : 0;
+                case QuestGoal.TotalItems:
+                {
+                    int n = 0;
+                    foreach (BuildingState s in town.Buildings) if (s.Unlocked) n += s.OwnedItems;
+                    return n;
+                }
+                case QuestGoal.Managers:
+                {
+                    int n = 0;
+                    foreach (BuildingState s in town.Buildings) if (s.HasManager) n++;
+                    return n;
+                }
+                case QuestGoal.TotalLevels: return town.TotalLevels;
                 default: return 0;
             }
         }
@@ -100,6 +113,36 @@ namespace TinyRex.Quests
 
         /// <summary>The building the current quest is about (or null).</summary>
         public BuildingState FocusBuilding(QuestStep q) => q == null || string.IsNullOrEmpty(q.buildingId) ? null : town.Get(q.buildingId);
+
+        // ---------- goals (always-on rewards) ----------
+        public int GoalCount => chain != null ? chain.goals.Count : 0;
+        public QuestStep Goal(int i) => chain.goals[i];
+        public bool GoalClaimed(int i) => data().goalsClaimed != null && data().goalsClaimed.Contains(i);
+        public bool GoalReady(int i) => !GoalClaimed(i) && Progress(chain.goals[i]) >= Target(chain.goals[i]);
+
+        /// <summary>Number of goals ready to claim (the badge on the Goals button).</summary>
+        public int GoalsReady
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < GoalCount; i++) if (GoalReady(i)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Pays a finished goal's reward. False if it isn't finished or was claimed already.</summary>
+        public bool ClaimGoal(int i)
+        {
+            if (i < 0 || i >= GoalCount || !GoalReady(i)) return false;
+            QuestStep g = chain.goals[i];
+            if (g.rewardCoins > 0) town.Wallet.Add(CurrencyType.Coins, g.rewardCoins);
+            if (g.rewardGems > 0) town.Wallet.Add(CurrencyType.Gems, g.rewardGems);
+            if (g.rewardEggs > 0) town.Wallet.Add(CurrencyType.Eggs, g.rewardEggs);
+            data().goalsClaimed ??= new System.Collections.Generic.List<int>();
+            data().goalsClaimed.Add(i);
+            return true;
+        }
 
         /// <summary>Gives the reward and starts the next quest. False if the quest isn't complete.</summary>
         public bool Claim()

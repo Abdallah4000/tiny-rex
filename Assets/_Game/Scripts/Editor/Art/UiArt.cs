@@ -134,6 +134,12 @@ namespace TinyRex.EditorTools
                 c.Fill(p => Sdf.Segment(p, V(58, 62), V(84, 62), 1.6f), new Color32(0xD6, 0xDA, 0xE6, 0xFF));          // finger crease
                 c.Fill(p => Sdf.Ellipse(p, V(48, 106), V(4, 7)), new Color(1f, 1f, 1f, 0.9f));
             });
+            // fog clouds: soft cumulus shapes, white on top shading to lilac-grey underneath (two variants)
+            skin.clouds = new[]
+            {
+                Cloud("FogCloudA", new[] { V(70, 64), V(120, 84), V(176, 70), V(210, 56), V(40, 50), V(140, 52) }, new[] { 36f, 46f, 40f, 30f, 28f, 40f }),
+                Cloud("FogCloudB", new[] { V(60, 58), V(104, 80), V(150, 90), V(196, 68), V(128, 54) }, new[] { 34f, 40f, 44f, 36f, 44f }),
+            };
             skin.home = Sprite("IconHome", 128, 128, 0, c =>
             {
                 c.Fill(p => Mathf.Min(Sdf.Polygon(p, new[] { V(64, 118), V(122, 66), V(6, 66) }) - 4f, Sdf.RoundRect(p, V(64, 40), V(40, 34), 6)), Color.white);
@@ -279,6 +285,22 @@ namespace TinyRex.EditorTools
             skin.worldSprite = WorldMaterial("WorldSprite", "TinyRexWorldSprite");
             EditorUtility.SetDirty(skin);
             return skin;
+        }
+
+        /// <summary>A soft cloud sprite (256 × 128 design): puffs with a flat bottom, a soft fringe and a shaded underside.</summary>
+        private static Sprite Cloud(string name, Vector2[] puffs, float[] radii)
+        {
+            Func<Vector2, float> shape = p =>
+            {
+                float d = 1e9f;
+                for (int i = 0; i < puffs.Length; i++) d = Mathf.Min(d, Sdf.Circle(p, puffs[i], radii[i]));
+                return Mathf.Max(d, 26f - p.y); // flat bottom
+            };
+            return Sprite(name, 256, 128, 0, c =>
+            {
+                c.FillSoft(shape, new Color(1f, 1f, 1f, 0.55f), 10f);
+                c.Fill(p => shape(p) + 4f, p => Color.Lerp(new Color(0.84f, 0.85f, 0.96f), Color.white, Mathf.Clamp01((p.y - 26f) / 60f)));
+            });
         }
 
         /// <summary>Material for text / pictures in the 3D town (textures are plugged in at runtime).</summary>

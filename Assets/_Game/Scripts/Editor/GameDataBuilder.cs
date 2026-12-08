@@ -72,6 +72,14 @@ namespace TinyRex.EditorTools
                 }),
                 Def("museum", "Fossil Museum", "Old bones, big tourists. Coming soon!", -1, 1, NeedType.Learning, 25000000, 5, 0, 0, 10f, 0, 0, new StationSpot[0], true),
                 Def("hotsprings", "Hot Springs", "Steam pools by the volcano. Coming soon!", -1, -1, NeedType.Hygiene, 5000000, 5, 0, 0, 10f, 0, 0, new StationSpot[0], true),
+                // the bigger town: second ring of places (they reuse room designs, see RoomLayouts.Alias)
+                Def("sleepyden", "Sleepy Den", "Bunk beds and night lights for a bigger family.", 2, 1, NeedType.Sleep, 2000000, 6, 150000, 15000, 8f, 3, 6000000, new StationSpot[0]),
+                Def("snackbar", "Snack Bar", "Fern smoothies and crunchy bug-free snacks.", 2, 0, NeedType.Food, 5000000, 7, 400000, 40000, 8f, 3, 15000000, new StationSpot[0]),
+                Def("artschool", "Art School", "Paint, glitter and very proud parents.", 1, 2, NeedType.Learning, 12000000, 8, 1200000, 120000, 10f, 3, 40000000, new StationSpot[0]),
+                Def("clinic", "Big Clinic", "More beds, more lollipops, more hugs.", 2, -1, NeedType.Health, 30000000, 9, 3000000, 300000, 10f, 2, 100000000, new StationSpot[0]),
+                Def("arcade", "Game Arcade", "Claw machines full of plushies.", 0, 2, NeedType.Fun, 80000000, 10, 8000000, 800000, 10f, 2, 250000000, new StationSpot[0]),
+                Def("bubblebath", "Bubble Bath", "Foam, rubber ducks and giggles.", -2, 0, NeedType.Hygiene, 200000000, 11, 20000000, 2000000, 12f, 2, 600000000, new StationSpot[0]),
+                Def("adventurepark", "Adventure Park", "Rope bridges and a giant slide.", -1, 2, NeedType.Fun, 500000000, 12, 50000000, 5000000, 12f, 2, 1500000000, new StationSpot[0]),
             };
             if (catalog.buildings.Count == 0) catalog.buildings.AddRange(defs);
             else foreach (BuildingDefinition d in defs) if (catalog.Find(d.id) == null) catalog.buildings.Add(d);
@@ -81,7 +89,7 @@ namespace TinyRex.EditorTools
             var layout = AssetDatabase.LoadAssetAtPath<TownLayout>(LayoutPath);
             layout.plotHalf = BuildingArt.Half;
             layout.plotSpacing = TownSpacing;
-            layout.roadLines = new[] { -TownSpacing * 0.5f, TownSpacing * 0.5f };
+            layout.roadLines = (float[])EnvironmentArt.RoadLines.Clone(); // 5 × 5 town: four roads each way
             EditorUtility.SetDirty(layout);
 
             // pictures of the 3D buildings and their items for the UI, and the room items (refreshed every run)
@@ -151,7 +159,35 @@ namespace TinyRex.EditorTools
         };
 
         /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
-        private const int QuestChainVersion = 5;
+        private const int QuestChainVersion = 6;
+
+        /// <summary>Goal tiers: (goal, building, targets, title format, reward per tier).</summary>
+        private static List<QuestStep> BuildGoals()
+        {
+            var goals = new List<QuestStep>();
+            void Tiers(QuestGoal goal, string title, int[] targets, double[] coins, int[] gems, int[] eggs)
+            {
+                for (int i = 0; i < targets.Length; i++)
+                    goals.Add(new QuestStep
+                    {
+                        title = string.Format(title, targets[i]), goal = goal, target = targets[i], buildingId = "",
+                        rewardCoins = coins[i], rewardGems = gems[i], rewardEggs = eggs[i], done = "Goal reached!",
+                    });
+            }
+            Tiers(QuestGoal.TotalItems, "Buy {0} things for your rooms", new[] { 3, 8, 15, 30, 60, 100 },
+                new double[] { 500, 3000, 0, 150000, 0, 5000000 }, new[] { 0, 0, 10, 0, 30, 0 }, new[] { 0, 0, 0, 0, 0, 3 });
+            Tiers(QuestGoal.TotalLevels, "Reach {0} building levels in total", new[] { 25, 50, 100, 200, 400, 800 },
+                new double[] { 1000, 0, 40000, 0, 2000000, 0 }, new[] { 0, 10, 0, 25, 0, 60 }, new[] { 0, 0, 1, 0, 0, 2 });
+            Tiers(QuestGoal.OwnDinos, "Have {0} dinos in town", new[] { 3, 6, 10, 20, 35 },
+                new double[] { 800, 0, 50000, 0, 0 }, new[] { 0, 10, 0, 30, 50 }, new[] { 1, 0, 1, 0, 2 });
+            Tiers(QuestGoal.Managers, "Hire {0} managers", new[] { 1, 3, 5, 8, 12 },
+                new double[] { 0, 20000, 0, 1000000, 0 }, new[] { 5, 0, 25, 0, 60 }, new[] { 0, 1, 0, 1, 2 });
+            Tiers(QuestGoal.CollectTimes, "Collect coins {0} times", new[] { 25, 100, 400 },
+                new double[] { 1000, 25000, 0 }, new[] { 0, 0, 20 }, new[] { 0, 1, 0 });
+            Tiers(QuestGoal.WorkerDinos, "Give {0} dinos a job", new[] { 1, 3, 6, 12 },
+                new double[] { 0, 30000, 0, 0 }, new[] { 10, 0, 30, 50 }, new[] { 0, 1, 0, 2 });
+            return goals;
+        }
 
         /// <summary>
         /// Pip's quest chain. Created once, and rebuilt once when this builder has a newer version (to keep your
@@ -164,6 +200,7 @@ namespace TinyRex.EditorTools
             if (!created && chain.version >= QuestChainVersion) return;
             chain.version = QuestChainVersion;
             chain.guideName = "Pip";
+            chain.goals = BuildGoals();
             chain.welcome = new[]
             {
                 "Hi there! I'm Pip, the keeper of Dino Town.",

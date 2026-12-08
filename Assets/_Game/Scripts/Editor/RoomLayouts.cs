@@ -174,6 +174,28 @@ namespace TinyRex.EditorTools
             ["toyshop"] = new[] { ("DoorMat", -4.6f, 0f, 90f) },
         };
 
+        /// <summary>
+        /// Bigger-town places that reuse a room design (items, staff spots, colours, board icon) of an earlier one.
+        /// </summary>
+        public static readonly Dictionary<string, string> Alias = new Dictionary<string, string>
+        {
+            ["sleepyden"] = "nursery", ["snackbar"] = "cafe", ["artschool"] = "school", ["clinic"] = "doctor",
+            ["arcade"] = "toyshop", ["bubblebath"] = "mudspa", ["adventurepark"] = "playground",
+        };
+
+        /// <summary>The room design a building uses (itself, or the one it reuses).</summary>
+        public static string BaseOf(string id) => Alias.TryGetValue(id, out string b) ? b : id;
+
+        static RoomLayouts()
+        {
+            foreach (KeyValuePair<string, string> a in Alias)
+            {
+                if (Items.TryGetValue(a.Value, out Spec[] specs)) Items[a.Key] = specs;
+                if (Staff.TryGetValue(a.Value, out StationSpot[] staff)) Staff[a.Key] = staff;
+                if (Fixed.TryGetValue(a.Value, out var fixedProps)) Fixed[a.Key] = fixedProps;
+            }
+        }
+
         /// <summary>World position of an item's station, relative to the plot centre.</summary>
         public static StationSpot StationOf(Spec s)
         {

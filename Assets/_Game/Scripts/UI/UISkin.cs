@@ -50,6 +50,8 @@ namespace TinyRex.UI
 
         [Tooltip("House icon (building badges, town list).")]
         public Sprite home;
+        [Tooltip("Soft cloud sprites for the fog over places you can't reach yet.")]
+        public Sprite[] clouds = new Sprite[0];
 
         [Header("Tutorial pointer")]
         [Tooltip("Glowing rounded outline fitted around a button (sliced).")]

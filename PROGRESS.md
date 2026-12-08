@@ -50,6 +50,37 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Play-test 5: bigger world, real fog, new screens (2026-12-09)
+- **5 × 5 town:** 25 plots, four roads each way, island ≈ 78 units across.
+  - 7 new places reuse room designs (`RoomLayouts.Alias`): Sleepy Den, Snack Bar, Art School, Big Clinic,
+    Game Arcade, Bubble Bath, Adventure Park (2M → 500M, town levels 6–12).
+  - Empty plots grow little groves, and a forest ring of trees and palms lines the island edge, all generated.
+- **Fog** (`FogLayer`): a field of soft painted cloud sprites over the whole island and past its edges.
+  - It is clear around open places and the next ones to build.
+  - Newly reachable areas fade their clouds out and drift them away. The old 3D cloud lumps are retired.
+- **Town icons:**
+  - The coin pile is just a coin with an outlined amount.
+  - The building badge is a house disc in the room's colour, with "Lv X" and a green arrow when you can afford
+    an upgrade.
+  - Both shrink when zooming out.
+- **Notification cards** (`UIRoot.Notify`) with a picture: manager hired, building opened, milestone, town level,
+  new or upgraded item, goal reached.
+- **Buttons:** game-style bevel (darker lip, gloss).
+- **Bottom dock:** a white bar with Shop, Dinos, **Town**, x2 Boost, Hatch, Jobs.
+- **Population pill:** babies · grown-ups. A **Goals** button with a ready badge.
+- **Dino card** (tap any dino): live 3D model, rarity and age, grow-up time, 6 need bars, job and coins/s it adds,
+  give/change job.
+- **Town list:** every place with picture, level, income or price, and Go / Build. Hidden places show as "???".
+- **Goals** (`QuestChain.goals`, quest chain v6, tested): tiers for things bought, total levels, dinos, managers,
+  workers and collects, with coin/gem/egg rewards and Claim.
+- **Fixes:**
+  - The hatch screen is laid out for the thumb.
+  - The quest reward chip sits at the right end.
+  - Windows block town pan and zoom.
+  - No empty-slot placeholders in rooms.
+  - The building picture fills its round badge.
+  - The UI scale is a bit bigger again (1.04).
+
 ## Play-test 4 fixes (2026-12-09)
 - **Rooms:**
   - A **building badge** (icon + level + a green arrow when you can afford an upgrade) floats over each open

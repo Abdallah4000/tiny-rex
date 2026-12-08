@@ -246,6 +246,23 @@ namespace TinyRex.Tests
         }
 
         [Test]
+        public void Goals_Progress_ClaimOnce_PayReward()
+        {
+            var chain = ScriptableObject.CreateInstance<TinyRex.Quests.QuestChain>();
+            chain.goals.Add(new TinyRex.Quests.QuestStep { goal = TinyRex.Quests.QuestGoal.TotalLevels, target = 3, rewardGems = 7 });
+            var quests = new TinyRex.Quests.QuestTracker(chain, town, () => data, null);
+            Assert.IsFalse(quests.GoalReady(0), "Only 1 level so far.");
+            Assert.IsFalse(quests.ClaimGoal(0));
+            wallet.Add(CurrencyType.Coins, 1e6);
+            town.TryUpgrade("nursery", 2);
+            Assert.AreEqual(1, quests.GoalsReady);
+            Assert.IsTrue(quests.ClaimGoal(0));
+            Assert.AreEqual(7, wallet.Get(CurrencyType.Gems).ToDouble(), 1e-9);
+            Assert.IsFalse(quests.ClaimGoal(0), "Claimed only once.");
+            Assert.AreEqual(0, quests.GoalsReady);
+        }
+
+        [Test]
         public void EggPrice_RisesWithEachPurchase()
         {
             BigNumber first = town.Dinos.EggCoinPrice;

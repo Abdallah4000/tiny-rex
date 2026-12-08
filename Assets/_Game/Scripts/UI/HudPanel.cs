@@ -112,9 +112,20 @@ namespace TinyRex.UI
             babies.rectTransform.At(0f, 0.5f, new Vector2(64f, 0f), new Vector2(120f, 50f));
             adults = Ui.Label(pop, "0", 30, skin.ink, TextAnchor.MiddleLeft);
             adults.rectTransform.At(0.5f, 0.5f, new Vector2(150f, 0f), new Vector2(150f, 50f));
+
+            // goals: a round star button on the right, with a badge when rewards are ready
+            Button goals = Ui.Btn(Rt, null, skin.star, skin.yellow, root.ShowGoals, 46);
+            ((RectTransform)goals.transform).At(1f, 0f, new Vector2(-24f, 228f), new Vector2(116f, 116f));
+            Text goalsCaption = Ui.Label(goals.transform, "Goals", 24, skin.ink, TextAnchor.MiddleCenter, true);
+            goalsCaption.rectTransform.At(0.5f, 0f, new Vector2(0f, -30f), new Vector2(150f, 34f));
+            goalBadge = Badge(goals.transform, out goalBadgeRt);
+            goalsButton = goals;
         }
 
-        private Text babies, adults;
+        private Text babies, adults, goalBadge;
+        private RectTransform goalBadgeRt;
+        private Button goalsButton;
+        public Button GoalsButton => goalsButton;
 
         private Button DockButton(Sprite icon, Color color, System.Action onClick, float x, float y, string caption)
         {
@@ -155,6 +166,9 @@ namespace TinyRex.UI
             foreach (DinoState d in model.Dinos.All) { if (d.IsAdult) grown++; else kids++; }
             SetText(babies, $"{kids} {(kids == 1 ? "baby" : "babies")}");
             SetText(adults, $"{grown} grown");
+            int ready = root.Town.Quests != null ? root.Town.Quests.GoalsReady : 0;
+            goalBadgeRt.gameObject.SetActive(ready > 0);
+            SetText(goalBadge, ready.ToString());
 
             int eggs = (int)System.Math.Min(99, model.Wallet.Get(CurrencyType.Eggs).ToDouble());
             eggBadgeRt.gameObject.SetActive(eggs > 0);
