@@ -46,26 +46,33 @@ namespace TinyRex.EditorTools
                     string name = $"Dino_{species}_{k}", path = $"{Folder}/{name}.prefab";
                     made.Add(path);
                     if (ArtKit.IsUserOwned(path)) continue;
-                    Color body = p.dinoColors[(s * 2 + k * 3) % p.dinoColors.Count];
-                    MeshKit kit = Body(species, p, body, out Vector3 eyePos);
-                    Mesh mesh = ArtKit.SaveMesh(kit.ToMesh(name), name);
-                    Mesh eyes = ArtKit.SaveMesh(Eyes(p, species == "Longneck" ? 0.7f : 1f).ToMesh($"DinoEyes_{species}"), $"DinoEyes_{species}");
-
-                    var root = new GameObject(name);
-                    GameObject visual = ArtKit.MeshObject("Visual", mesh, ArtKit.Outlined, root.transform);
-                    GameObject eyeGo = ArtKit.MeshObject("Eyes", eyes, ArtKit.Toon, visual.transform);
-                    eyeGo.transform.localPosition = eyePos;
-                    eyeGo.GetComponent<MeshRenderer>().sharedMaterial = ArtKit.Flat; // eyes without outline
-                    Wire(root, visual.transform, eyeGo.transform);
-                    ArtKit.SavePrefab(root, path);
+                    Color body = p.dinoColors[(s + k * 2) % p.dinoColors.Count];
+                    BuildOne(p, species, name, path, body);
                 }
             }
+            // Legendary Golden Rex (its own species in the data).
+            const string gold = "Dino_GoldenRex", goldPath = Folder + "/" + gold + ".prefab";
+            made.Add(goldPath);
+            if (!ArtKit.IsUserOwned(goldPath)) BuildOne(p, "Rex", gold, goldPath, p.eggGlow);
             // Remove old generated dino prefabs that are no longer produced (e.g. the earlier Dino_0 … Dino_5).
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { Folder }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!made.Contains(path) && !ArtKit.IsUserOwned(path)) AssetDatabase.DeleteAsset(path);
             }
+        }
+
+        private static void BuildOne(Palette p, string species, string name, string path, Color body)
+        {
+            MeshKit kit = Body(species, p, body, out Vector3 eyePos);
+            Mesh mesh = ArtKit.SaveMesh(kit.ToMesh(name), name);
+            Mesh eyes = ArtKit.SaveMesh(Eyes(p, species == "Longneck" ? 0.7f : 1f).ToMesh($"DinoEyes_{species}"), $"DinoEyes_{species}");
+            var root = new GameObject(name);
+            GameObject visual = ArtKit.MeshObject("Visual", mesh, ArtKit.Outlined, root.transform);
+            GameObject eyeGo = ArtKit.MeshObject("Eyes", eyes, ArtKit.Flat, visual.transform); // eyes without outline
+            eyeGo.transform.localPosition = eyePos;
+            Wire(root, visual.transform, eyeGo.transform);
+            ArtKit.SavePrefab(root, path);
         }
 
         private static void Wire(GameObject root, Transform visual, Transform eyes)

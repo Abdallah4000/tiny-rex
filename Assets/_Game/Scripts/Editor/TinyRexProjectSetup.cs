@@ -3,6 +3,7 @@ using System.Linq;
 using TinyRex.Core;
 using TinyRex.Economy;
 using TinyRex.Town;
+using TinyRex.UI;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -81,6 +82,14 @@ namespace TinyRex.EditorTools
                 Step("Art: buildings", 0.65f);
                 BuildingArt.Build(palette, props);
                 EditorUtility.SetDirty(ArtKit.Overrides); // new rows for any new props / species
+                AssetDatabase.SaveAssets();
+
+                Step("Game data (buildings, dinos)", 0.7f);
+                GameDataBuilder.Build();
+
+                Step("UI sprites and sounds", 0.72f);
+                UISkin skin = UiArt.Build();
+                AudioArt.Build(skin);
                 AssetDatabase.SaveAssets();
 
                 Step("Boot scene", 0.75f);

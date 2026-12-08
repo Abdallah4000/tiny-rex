@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using Plunkiva.Core;
+using TinyRex.Buildings;
+using TinyRex.Dinos;
+using TinyRex.Economy;
+using TinyRex.Town;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TinyRex.UI
+{
+    /// <summary>
+    /// Builds and runs the whole UI in code (canvas, HUD, panels, popups, effects, tutorial) from the UISkin.
+    /// Setup (done by the town builder): put on an empty GameObject, assign Skin; TownView calls Init.
+    /// </summary>
+    public sealed class UIRoot : MonoBehaviour
+    {
+        [Tooltip("Sprites, colours, font and sounds of the UI.")]
+        [SerializeField] private UISkin skin;
+
+        [Tooltip("Canvas reference resolution (portrait phone).")]
+        [SerializeField] private Vector2 referenceResolution = new Vector2(1080f, 1920f);
+
+        public TownView Town { get; private set; }
+        public UISkin Skin => skin;
+        public RectTransform CanvasRect { get; private set; }
+        public RectTransform WorldLayer { get; private set; }
+        public RectTransform HudLayer { get; private set; }
+        public RectTransform PanelLayer { get; private set; }
+        public RectTransform FxLayerRect { get; private set; }
+        public RectTransform TopLayer { get; private set; }
+
+        private readonly List<Panel> panels = new List<Panel>();
+        private HudPanel hud;
+        private BuildingPanel building;
+        private UnlockPanel unlock;
+        private HatchPanel hatch;
+        private DinosPanel dinos;
+        private ShopPanel shop;
+        private SettingsPanel settings;
+        private OfflinePopup offline;
+        private BoostPopup boost;
+        private FxLayer fx;
+        private WorldBubbles bubbles;
+        private Tutorial tutorial;
+        private Text toast;
+        private float toastTime;
+        private ParticleSystem burst;
+
+        public HudPanel Hud => hud;
+        public BuildingPanel BuildingPanel => building;
+
+        /// <summary>True while a modal window covers the town (taps don't reach buildings).</summary>
+        public bool BlocksWorld
+        {
+            get
+            {
+                foreach (Panel p in panels) if (p.IsOpen && p.Modal) return true;
+                return false;
+            }
+        }
+
+        public void Init(TownView town)
+        {
+            Town = town;
+            Ui.Skin = skin;
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = referenceResolution;
+            scaler.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+            CanvasRect = (RectTransform)transform;
+
+            WorldLayer = Ui.Node("World", transform).Stretch();
+            HudLayer = Ui.Node("HUD", transform).Stretch();
+            PanelLayer = Ui.Node("Panels", transform).Stretch();
+            FxLayerRect = Ui.Node("FX", transform).Stretch();
+            TopLayer = Ui.Node("Top", transform).Stretch();
+
+            bubbles = new WorldBubbles(this);
+            hud = Add(new HudPanel(this));
+            building = Add(new BuildingPanel(this));
+            unlock = Add(new UnlockPanel(this));
+            hatch = Add(new HatchPanel(this));
+            dinos = Add(new DinosPanel(this));
+            shop = Add(new ShopPanel(this));
+            settings = Add(new SettingsPanel(this));
+            boost = Add(new BoostPopup(this));
+            offline = Add(new OfflinePopup(this));
+            fx = new FxLayer(this);
+            tutorial = new Tutorial(this);
+
+            toast = Ui.Label(TopLayer, "", 44, Color.white, TextAnchor.MiddleCenter, true, true);
+            toast.rectTransform.At(0.5f, 1f, new Vector2(0f, -330f), new Vector2(980f, 90f));
+            toast.gameObject.SetActive(false);
+            burst = CreateBurst();
+
+            Town.Bus.Subscribe<BuildingUpgraded>(OnUpgraded);
+            Town.Bus.Subscribe<TownLevelUp>(OnTownLevel);
+            Town.Bus.Subscribe<BuildingIncome>(OnIncome);
+        }
+
+        private void OnDestroy()
+        {
+            if (Town == null || Town.Bus == null) return;
+            Town.Bus.Unsubscribe<BuildingUpgraded>(OnUpgraded);
+            Town.Bus.Unsubscribe<TownLevelUp>(OnTownLevel);
+            Town.Bus.Unsubscribe<BuildingIncome>(OnIncome);
+            tutorial?.Dispose();
+        }
+
+        private T Add<T>(T panel) where T : Panel
+        {
+            panels.Add(panel);
+            return panel;
+        }
+
+        private void Update()
+        {
+            if (Town == null || Town.Model == null) return;
+            float dt = Time.unscaledDeltaTime;
+            foreach (Panel p in panels) if (p.IsOpen) p.Tick(dt);
+            bubbles.Tick();
+            fx.Tick(dt);
+            tutorial.Tick(dt);
+            if (toast.gameObject.activeSelf)
+            {
+                toastTime -= dt;
+                Color c = toast.color;
+                c.a = Mathf.Clamp01(toastTime * 2f);
+                toast.color = c;
+                if (toastTime <= 0f) toast.gameObject.SetActive(false);
+            }
+        }
+
+        // ---------- opening things ----------
+        public void CloseAll()
+        {
+            foreach (Panel p in panels) if (p.Modal && p.IsOpen) p.Close();
+        }
+
+        public void ShowBuilding(BuildingState b)
+        {
+            CloseAll();
+            building.Show(b);
+        }
+
+        public void ShowUnlock(BuildingState b)
+        {
+            CloseAll();
+            unlock.Show(b);
+        }
+
+        public void ShowOffline(OfflineResult r) => offline.Show(r);
+        public void ShowHatch() { CloseAll(); hatch.Open(); }
+        public void ShowShop() { CloseAll(); shop.Open(); }
+        public void ShowSettings() { CloseAll(); settings.Open(); }
+        public void ShowBoost() { CloseAll(); boost.Open(); }
+
+        /// <summary>Dino list. jobsOnly = adults only; assignTo = hire straight into this building.</summary>
+        public void ShowDinos(bool jobsOnly, BuildingState assignTo = null)
+        {
+            CloseAll();
+            dinos.Show(jobsOnly, assignTo);
+        }
+
+        public bool IsOpen(Panel p) => p != null && p.IsOpen;
+
+        // ---------- feedback ----------
+        public void Toast(string message, float seconds = 2.2f)
+        {
+            toast.text = message;
+            toast.color = Color.white;
+            toastTime = seconds;
+            toast.gameObject.SetActive(true);
+            toast.transform.SetAsLastSibling();
+        }
+
+        public void Error(string message)
+        {
+            AudioManager.PlaySound(skin.error);
+            Haptics.Medium();
+            Toast(message);
+        }
+
+        /// <summary>Rewarded ad; reward runs only if the player watched to the end.</summary>
+        public void WatchAd(Action reward)
+        {
+            AdsManager.ShowRewarded(() => reward?.Invoke(), () => Toast("No video available right now. Try again soon."));
+        }
+
+        public void CoinBurst(Vector3 world, BigNumber amount)
+        {
+            AudioManager.PlaySound(skin.coinSound);
+            Haptics.Light();
+            fx.CoinFly(ScreenOf(world), hud.CoinTarget, 6);
+            fx.Float(ScreenOf(world), "+" + BigNumberFormat.Format(amount), skin.yellow);
+        }
+
+        public void FloatAt(Vector3 world, string text, NeedType need)
+        {
+            int n = (int)need;
+            fx.FloatIcon(ScreenOf(world), skin.needs != null && n < skin.needs.Length ? skin.needs[n] : null, skin.needColors[n]);
+        }
+
+        public void Celebrate(Vector3 world)
+        {
+            AudioManager.PlaySound(skin.unlock);
+            Haptics.Heavy();
+            Sparkle(world + Vector3.up * 2f, 60);
+        }
+
+        public void Sparkle(Vector3 world, int count)
+        {
+            if (burst == null) return;
+            burst.transform.position = world;
+            burst.Emit(count);
+        }
+
+        /// <summary>World point → position inside the canvas rect (canvas units).</summary>
+        public Vector2 ScreenOf(Vector3 world)
+        {
+            Camera c = Town.Cam;
+            Vector3 sp = c != null ? c.WorldToScreenPoint(world) : Vector3.zero;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, sp, null, out Vector2 local);
+            return local;
+        }
+
+        private void OnUpgraded(BuildingUpgraded e)
+        {
+            AudioManager.PlaySound(skin.upgrade);
+            BuildingView v = Town.ViewOf(e.Id);
+            if (v != null) Sparkle(v.Center + Vector3.up * 1.5f, e.MilestoneReached ? 45 : 18);
+            if (e.MilestoneReached) Toast("Milestone! Income doubled");
+        }
+
+        private void OnTownLevel(TownLevelUp e)
+        {
+            Toast($"Town level {e.Level}!");
+            AudioManager.PlaySound(skin.unlock);
+        }
+
+        private void OnIncome(BuildingIncome e)
+        {
+            if (!e.AutoCollected) return;
+            BuildingView v = Town.ViewOf(e.Id);
+            if (v != null && Town.Cam != null) fx.Float(ScreenOf(v.BubbleWorld), "+" + BigNumberFormat.Format(e.Amount), skin.yellow, 0.75f);
+        }
+
+        private ParticleSystem CreateBurst()
+        {
+            var go = new GameObject("Sparkles");
+            go.transform.SetParent(Town.transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 7f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.3f);
+            main.gravityModifier = 1.1f;
+            main.maxParticles = 300;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Gradient
+            {
+                colorKeys = new[]
+                {
+                    new GradientColorKey(skin.yellow, 0f), new GradientColorKey(skin.red, 0.33f),
+                    new GradientColorKey(skin.blue, 0.66f), new GradientColorKey(skin.green, 1f),
+                },
+                alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) },
+            }) { mode = ParticleSystemGradientMode.RandomColor };
+            ParticleSystem.EmissionModule em = ps.emission;
+            em.rateOverTime = 0f;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Hemisphere;
+            shape.radius = 0.6f;
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = skin.particleMaterial;
+            return ps;
+        }
+    }
+}

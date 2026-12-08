@@ -68,6 +68,16 @@ namespace TinyRex.Economy
         [Tooltip("How long one boost lasts, in seconds.")]
         [Min(1f)] [SerializeField] private float boostDurationSeconds = 240f;
 
+        [Tooltip("Boosts stack up to this many seconds.")]
+        [Min(1f)] [SerializeField] private float boostMaxSeconds = 3600f;
+
+        [Header("Town")]
+        [Tooltip("Total building levels per town level (town level = 1 + all levels ÷ this).")]
+        [Min(1)] [SerializeField] private int levelsPerTownLevel = 10;
+
+        public float BoostMaxSeconds => boostMaxSeconds;
+        public int LevelsPerTownLevel => levelsPerTownLevel;
+
         // float → double via decimal text, so 1.15f becomes exactly 1.15 (not 1.14999997…).
         public double CostGrowth => Precise(costGrowth);
         public int MaxBuildingLevel => maxBuildingLevel;

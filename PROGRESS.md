@@ -7,10 +7,10 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 |---|---|---|
 | 1 | Foundation: setup, GameRoot, EventBus, BigNumber, Economy, SaveSystem, EditMode tests | Done (tests green in Unity) |
 | 2 | Look & feel prototype (toon shader, lighting, iso camera, island, Nursery) | Code done, compiles clean; waiting for the Unity check below. Goes beyond the brief: all 7 buildings + placeholder dinos are already in |
-| 3 | Dinos (procedural placeholder dinos, NavMesh, needs, utility AI, life stages) | Not started |
-| 4 | Buildings & economy loop (7 buildings, stations, staff, managers, unlocks) | Not started |
-| 5 | UI & juice (HUD, panels, floating text, coin fly, VFX, boost, offline popup, hatch reveal) | Not started |
-| 6 | Progression & polish (tutorial, balancing, Android build, profiling) | Not started |
+| 3 | Dinos (procedural placeholder dinos, NavMesh, needs, utility AI, life stages) | Code done (road-graph walking instead of NavMesh, see Decisions) |
+| 4 | Buildings & economy loop (7 buildings, stations, staff, managers, unlocks) | Code done |
+| 5 | UI & juice (HUD, panels, floating text, coin fly, VFX, boost, offline popup, hatch reveal) | Code done |
+| 6 | Progression & polish (tutorial, balancing, Android build, profiling) | Tutorial done; balancing pass, Android build settings and profiling still to do |
 
 ## Phase 2: what was made
 - **Rendering** (`Editor/TinyRexRendering.cs`):
@@ -49,6 +49,56 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Boot flow:** Boot (GameRoot + BootLoader) → Town. Play in any scene starts from Boot.
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
+
+## Phases 3–5: the playable game (2026-12-08)
+- **Data** (created once by Update Project, then yours to tune):
+  - `Data/Buildings/*.asset` + `BuildingCatalog`: unlock cost / town level, upgrade cost, income, cycle, staff
+    slots, manager cost and level, visitor and staff spots;
+  - `Data/Dinos/DinoConfig` + 5 species (Rex, Trike, Long-neck, Stego, Golden Rex) with rarity, hatch weight and
+    staff bonus;
+  - `Data/Town/TownLayout`;
+  - `Data/UI/UISkin` (sprites, colours, sounds).
+- **Rules** (plain C#, tested):
+  - `TownModel`:
+    - each building runs income cycles; coins pile up (max 20 cycles) until you tap the building;
+    - a manager (from Lv 10) pays automatically and earns offline;
+    - upgrades ×1 / ×10 / MAX with milestones; unlocks need coins + town level;
+    - staff +10% × species bonus each; x2 boost that stacks to 60 min;
+    - offline earnings come from managed buildings only.
+  - `DinoLife`:
+    - eggs (starter egg, buy with coins at a rising price, gems, free egg by ad);
+    - hatching rolls species by weight;
+    - six needs drop over time; dinos grow Baby → Kid → Teen → Adult only while cared for;
+    - visits refill a need and pay the building a bonus; workers don't decay.
+- **Views:**
+  - `TownView` drives everything, handles building taps and station spots;
+  - `DinoAgent` walks the road graph to the building that fixes its most urgent need, does the activity
+    (sleeping dinos close their eyes), or works at a staff spot;
+  - `BuildingView` switches between the building and its locked plot.
+- **UI** (built in code from the skin):
+  - HUD: town level star + progress, coins + income/s, gems, settings; Shop · Dinos · x2 BOOST · Hatch (egg
+    badge) · Jobs (idle-adult badge).
+  - Windows: building panel (collect, upgrade, milestone, staff slots, manager), unlock, hatch with egg wobble +
+    rarity reveal, dinos list / job board with building picker, shop (free egg by ad, eggs / coins / boost for gems,
+    gem packs on phones), settings (sound, music, vibration, privacy, reset), welcome back (×2 by ad),
+    x2 boost (ad).
+  - World bubbles: coin piles over buildings (tap to collect), names and prices over locked plots, need and sleep
+    bubbles over dinos.
+  - Effects: coin fly into the counter, floating +amounts, confetti on unlocks and upgrades, button squish,
+    haptics, synthesised sounds (`Audio/Generated`, overridable in `Audio/Final`).
+  - Tutorial: hatch → collect → upgrade → open the café → first job; a hand points at the target; saved, never
+    repeats.
+- **Ads / purchases:** kit `AdsManager` (rewarded: boost, offline ×2, free egg; mock in the Editor) and
+  `StoreService` (gem packs; mock in the Editor, hidden in release until a real provider is set).
+
+## Phases 3–5: what to do in Unity
+1. **Tiny Rex → Update Project**, then **Play**.
+2. Expected first minutes:
+   - the tutorial card asks you to hatch → the egg wobbles → a baby appears in the Nursery;
+   - coins pile up over the Nursery → tap to collect (coins fly to the counter);
+   - upgrade; save 2K and open the Café; babies walk there when hungry.
+3. Open Window → General → Test Runner → EditMode → Run All (new `TownModelTests` and `TownPathsTests`).
+4. Tell me about anything that feels slow, fast, confusing or broken. All numbers are in the data assets.
 
 ## Art upgrade (2026-12-08)
 - **Code art:**
@@ -191,6 +241,22 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
   - Cause 2: sun 1.15 + ambient + rim pushed lit surfaces past white, and bloom (threshold 0.95) made everything glow.
   - Fix: the shader converts vertex colours sRGB → linear; ambient is passed in linear and now only fills the
     shadow side; sun 1.0; rim 0.12; bloom threshold 1.05 (only eggs and lava glow); exposure −0.05.
+
+- 2026-12-08 · **Dinos walk on a road graph, not NavMesh.** The town is a straight road grid with one doorway
+  per building, so a tiny planner (`TownPaths`, tested) is enough. It avoids the AI Navigation package and
+  per-frame NavMesh agents on phones.
+- 2026-12-08 · **UI is built in code at runtime** from the `UISkin` asset (sprites generated by Update Project).
+  Look and colours stay data; there are no hand-wired scene references to break.
+- 2026-12-08 · **Coins pile up on buildings until tapped** (capped at 20 cycles); managers collect automatically and
+  are the only source of offline income. This is the classic idle "manager" loop, and it gives tapping a purpose.
+- 2026-12-08 · **Workers don't get hungry or sleepy**, so the job board stays simple; needs matter for growing up.
+- 2026-12-08 · **Built-in font for now**; the game's own font comes in the store / polish phase.
+
+## Still to do (next)
+- Visual building upgrades at levels 10/25/50/100 (new props appear).
+- Music loop; final font; welcome-back popup when returning from background (now only at launch).
+- Real providers: AdMob + Unity IAP (Android) and CrazyGames (web) behind the kit interfaces; interstitial pacing.
+- Balancing pass with a play log; Android build settings, profiling on a mid-range phone.
 
 ## Known issues / notes
 - The Unity project folder is still named `Ghost Hotel Tycoon`. Rename it when convenient

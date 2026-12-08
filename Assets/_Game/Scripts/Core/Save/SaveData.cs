@@ -30,10 +30,17 @@ namespace TinyRex.Core
         public BigNumber lifetimeCoins;
 
         public List<BuildingSave> buildings = new List<BuildingSave>();
+        public List<DinoSave> dinos = new List<DinoSave>();
+        public int nextDinoId = 1;
+        public int eggsBought;
+        public long boostEndUtcTicks;
+        public long lastFreeEggUtcTicks;
+        public int tutorialStep;
+        public bool starterGiftGiven;
         public SettingsSave settings = new SettingsSave();
     }
 
-    /// <summary>Saved state of one building (filled in by phase 4).</summary>
+    /// <summary>Saved state of one building.</summary>
     [Serializable]
     public sealed class BuildingSave
     {
@@ -42,6 +49,26 @@ namespace TinyRex.Core
         public bool unlocked;
         public bool hasManager;
         public List<string> staffDinoIds = new List<string>();
+        /// <summary>Coins waiting to be collected (tap the building).</summary>
+        public BigNumber pending;
+        /// <summary>Progress of the current income cycle, 0–1.</summary>
+        public float cycle;
+    }
+
+    /// <summary>Saved state of one dino.</summary>
+    [Serializable]
+    public sealed class DinoSave
+    {
+        public string id;
+        public string species;
+        public int variant;
+        public int stage;
+        /// <summary>Progress through the current life stage, 0–1.</summary>
+        public float growth;
+        /// <summary>Need levels 0–100, indexed by NeedType.</summary>
+        public float[] needs = new float[6];
+        /// <summary>Building id where this adult works ("" = no job).</summary>
+        public string job = string.Empty;
     }
 
     [Serializable]

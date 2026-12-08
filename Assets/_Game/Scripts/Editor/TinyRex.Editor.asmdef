@@ -4,6 +4,8 @@
     "references": [
         "TinyRex",
         "Plunkiva.Core",
+        "Plunkiva.Core.Editor",
+        "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

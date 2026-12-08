@@ -1,0 +1,187 @@
+using System;
+using System.IO;
+using System.Linq;
+using Plunkiva.Core.EditorTools;
+using TinyRex.UI;
+using UnityEditor;
+using UnityEngine;
+
+namespace TinyRex.EditorTools
+{
+    /// <summary>
+    /// Draws the UI sprites (rounded panels / buttons / pills and ~25 icons) with the kit's PixelCanvas + Sdf into
+    /// Art/UI/*.png and fills the UISkin asset. A PNG is only (re)drawn if it is missing or still labelled as
+    /// generated, so your own final art at the same path is never overwritten.
+    /// </summary>
+    public static class UiArt
+    {
+        private const string Folder = "Assets/_Game/Art/UI";
+        public const string SkinPath = "Assets/_Game/Data/UI/UISkin.asset";
+        private const float Scale = 2f; // design 128 → 256 px
+
+        private static Vector2 V(float x, float y) => new Vector2(x, y);
+
+        public static UISkin Build()
+        {
+            ArtKit.EnsureFolder(Folder);
+            ArtKit.EnsureFolder("Assets/_Game/Data/UI");
+            Color ink = new Color32(0x3B, 0x34, 0x48, 0xFF), gold = new Color32(0xFF, 0xC9, 0x3D, 0xFF), goldDark = new Color32(0xE0, 0x92, 0x1E, 0xFF);
+
+            var skin = AssetDatabase.LoadAssetAtPath<UISkin>(SkinPath);
+            if (skin == null)
+            {
+                skin = ScriptableObject.CreateInstance<UISkin>();
+                AssetDatabase.CreateAsset(skin, SkinPath);
+            }
+
+            skin.panel = Sprite("Panel", 128, 128, 48, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(62, 62), 40), Color.white));
+            skin.button = Sprite("Button", 128, 128, 50, c =>
+            {
+                c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(62, 62), 44), new Color(0.55f, 0.55f, 0.58f));   // dark edge + lip
+                c.Fill(p => Sdf.RoundRect(p, V(64, 70), V(55, 53), 38), Color.white);                     // face, lifted
+            });
+            skin.pill = Sprite("Pill", 128, 64, 31, c => c.Fill(p => Sdf.RoundRect(p, V(64, 32), V(63, 31), 31), Color.white));
+            skin.circle = Sprite("Circle", 128, 128, 0, c => c.Fill(p => Sdf.Circle(p, V(64, 64), 62), Color.white));
+            skin.softGlow = Sprite("SoftGlow", 128, 128, 0, c => c.FillSoft(p => Sdf.Circle(p, V(64, 64), 30), Color.white, 30f));
+
+            skin.coin = Sprite("IconCoin", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Circle(p, V(64, 60), 56), goldDark);
+                c.Fill(p => Sdf.Circle(p, V(64, 66), 54), gold);
+                c.Fill(p => Mathf.Abs(Sdf.Circle(p, V(64, 66), 38)) - 4f, goldDark);
+                c.Fill(p => Sdf.RoundRect(p, V(64, 66), V(6, 22), 4), goldDark);
+                c.Fill(p => Sdf.Ellipse(p, V(44, 92), V(12, 7)), new Color(1f, 1f, 1f, 0.7f));
+            });
+            skin.gem = Sprite("IconGem", 128, 128, 0, c =>
+            {
+                Vector2[] gem = { V(64, 8), V(118, 72), V(96, 104), V(32, 104), V(10, 72) };
+                c.Fill(p => Sdf.Polygon(p, gem), new Color32(0x2E, 0x8F, 0xD6, 0xFF));
+                c.Fill(p => Sdf.Polygon(p, new[] { V(64, 16), V(106, 72), V(64, 72) }), new Color32(0x7F, 0xD8, 0xFF, 0xFF));
+                c.Fill(p => Sdf.Polygon(p, new[] { V(34, 98), V(94, 98), V(106, 74), V(22, 74) }), new Color32(0xA8, 0xF0, 0xFF, 0xFF));
+            });
+            skin.egg = Sprite("IconEgg", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Ellipse(p, V(64, 60), V(44, 56)), new Color32(0xE8, 0xC9, 0x8F, 0xFF));
+                c.Fill(p => Sdf.Ellipse(p, V(64, 64), V(42, 54)), new Color32(0xFF, 0xF1, 0xD6, 0xFF));
+                c.Fill(p => Sdf.Circle(p, V(48, 78), 9), new Color32(0xFF, 0x9A, 0x5C, 0xFF));
+                c.Fill(p => Sdf.Circle(p, V(80, 52), 7), new Color32(0xFF, 0x9A, 0x5C, 0xFF));
+                c.Fill(p => Sdf.Circle(p, V(70, 92), 5), new Color32(0xFF, 0x9A, 0x5C, 0xFF));
+                c.Fill(p => Sdf.Ellipse(p, V(46, 96), V(8, 12)), new Color(1f, 1f, 1f, 0.8f));
+            });
+            skin.star = Sprite("IconStar", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Star(p, V(64, 62), 62, 30), goldDark);
+                c.Fill(p => Sdf.Star(p, V(64, 66), 56, 27), gold);
+            });
+            skin.gear = Sprite("IconGear", 128, 128, 0, c =>
+            {
+                c.Fill(p => Mathf.Min(Sdf.Star(p, V(64, 64), 58, 46, 8), Sdf.Circle(p, V(64, 64), 46)), Color.white);
+                c.Fill(p => Sdf.Circle(p, V(64, 64), 20), Color.white, true);
+            });
+            skin.bag = Sprite("IconBag", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Arc(p, V(64, 84), 22, 0f, 180f, 6f), Color.white);
+                c.Fill(p => Sdf.RoundRect(p, V(64, 52), V(46, 40), 14), Color.white);
+            });
+            skin.dino = Sprite("IconDino", 128, 128, 0, c =>
+            {
+                Func<Vector2, float> body = p => Mathf.Min(Mathf.Min(
+                    Sdf.Ellipse(p, V(56, 44), V(36, 30)), Sdf.Circle(p, V(82, 80), 26)),
+                    Mathf.Min(Sdf.Polygon(p, new[] { V(22, 40), V(2, 22), V(30, 60) }), Sdf.Ellipse(p, V(98, 70), V(18, 13))));
+                c.Fill(body, Color.white);
+                foreach (Vector2 s in new[] { V(52, 76), V(66, 98), V(36, 70) }) c.Fill(p => Sdf.Circle(p, s, 8), Color.white);
+                c.Fill(p => Sdf.Circle(p, V(90, 86), 6), ink);
+                c.Fill(p => Sdf.RoundRect(p, V(40, 12), V(8, 10), 4), Color.white);
+                c.Fill(p => Sdf.RoundRect(p, V(70, 12), V(8, 10), 4), Color.white);
+            });
+            skin.bolt = Sprite("IconBolt", 128, 128, 0, c =>
+                c.Fill(p => Sdf.Polygon(p, new[] { V(74, 124), V(26, 58), V(58, 58), V(48, 4), V(102, 74), V(68, 74) }), new Color32(0xFF, 0xE0, 0x4A, 0xFF)));
+            skin.lockIcon = Sprite("IconLock", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Arc(p, V(64, 74), 26, 0f, 180f, 8f), new Color32(0x9A, 0x9E, 0xAD, 0xFF));
+                c.Fill(p => Sdf.RoundRect(p, V(64, 46), V(42, 34), 10), gold);
+                c.Fill(p => Sdf.Circle(p, V(64, 50), 9), goldDark);
+            });
+            skin.up = Sprite("IconUp", 128, 128, 0, c =>
+                c.Fill(p => Sdf.Polygon(p, new[] { V(64, 118), V(116, 62), V(84, 62), V(84, 10), V(44, 10), V(44, 62), V(12, 62) }), Color.white));
+            skin.close = Sprite("IconClose", 128, 128, 0, c =>
+                c.Fill(p => Mathf.Min(Sdf.Segment(p, V(30, 30), V(98, 98), 11), Sdf.Segment(p, V(30, 98), V(98, 30), 11)), Color.white));
+            skin.plus = Sprite("IconPlus", 128, 128, 0, c =>
+                c.Fill(p => Mathf.Min(Sdf.Segment(p, V(64, 22), V(64, 106), 13), Sdf.Segment(p, V(22, 64), V(106, 64), 13)), Color.white));
+            skin.check = Sprite("IconCheck", 128, 128, 0, c =>
+                c.Fill(p => Mathf.Min(Sdf.Segment(p, V(22, 66), V(52, 34), 12), Sdf.Segment(p, V(52, 34), V(106, 96), 12)), Color.white));
+            skin.play = Sprite("IconPlay", 128, 128, 0, c => c.Fill(p => Sdf.Polygon(p, new[] { V(36, 16), V(112, 64), V(36, 112) }), Color.white));
+            skin.hand = Sprite("IconHand", 128, 128, 0, c =>
+            {
+                Func<Vector2, float> hand = p => Mathf.Min(Sdf.RoundRect(p, V(48, 92), V(12, 30), 12), Sdf.RoundRect(p, V(66, 46), V(38, 34), 18));
+                c.Fill(p => hand(p) - 6f, ink);
+                c.Fill(hand, Color.white);
+            });
+            skin.briefcase = Sprite("IconBriefcase", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Arc(p, V(64, 86), 18, 0f, 180f, 6f), new Color32(0x6B, 0x4A, 0x33, 0xFF));
+                c.Fill(p => Sdf.RoundRect(p, V(64, 52), V(52, 36), 12), new Color32(0xA8, 0x77, 0x4A, 0xFF));
+                c.Fill(p => Sdf.RoundRect(p, V(64, 58), V(52, 4), 2), new Color32(0x6B, 0x4A, 0x33, 0xFF));
+                c.Fill(p => Sdf.RoundRect(p, V(64, 58), V(10, 9), 3), gold);
+            });
+
+            skin.needs = new[]
+            {
+                Sprite("NeedSleep", 128, 128, 0, c => { c.Fill(p => Sdf.Circle(p, V(64, 64), 50), Color.white); c.Fill(p => Sdf.Circle(p, V(88, 82), 42), Color.white, true); }),
+                Sprite("NeedFood", 128, 128, 0, c =>
+                {
+                    c.Fill(p => Mathf.Max(Sdf.Ellipse(p, V(64, 70), V(52, 40)), 70f - p.y), Color.white);
+                    c.Fill(p => Sdf.RoundRect(p, V(64, 58), V(54, 7), 6), Color.white);
+                    c.Fill(p => Sdf.RoundRect(p, V(64, 34), V(50, 12), 10), Color.white);
+                }),
+                Sprite("NeedFun", 128, 128, 0, c =>
+                {
+                    c.Fill(p => Sdf.Circle(p, V(64, 64), 52), Color.white);
+                    c.Fill(p => Mathf.Abs(Sdf.Circle(p, V(20, 64), 54)) - 6f, Color.white, true);
+                }),
+                Sprite("NeedLearning", 128, 128, 0, c =>
+                {
+                    c.Fill(p => Sdf.Polygon(p, new[] { V(10, 26), V(62, 18), V(62, 104), V(10, 112) }), Color.white);
+                    c.Fill(p => Sdf.Polygon(p, new[] { V(66, 18), V(118, 26), V(118, 112), V(66, 104) }), Color.white);
+                }),
+                Sprite("NeedHealth", 128, 128, 0, c => c.Fill(p => Sdf.Heart(p, V(64, 60), 50), Color.white)),
+                Sprite("NeedHygiene", 128, 128, 0, c =>
+                    c.Fill(p => Mathf.Min(Sdf.Circle(p, V(64, 46), 36), Sdf.Polygon(p, new[] { V(64, 122), V(98, 58), V(30, 58) })), Color.white)),
+            };
+            skin.particleMaterial = ArtKit.Glow;
+            EditorUtility.SetDirty(skin);
+            return skin;
+        }
+
+        /// <summary>Draws a sprite PNG (unless you replaced it with your own art) and imports it as a UI sprite.</summary>
+        private static Sprite Sprite(string name, int w, int h, int border, Action<PixelCanvas> draw)
+        {
+            string path = $"{Folder}/{name}.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            bool generated = existing == null || AssetDatabase.GetLabels(existing).Contains(ArtKit.GeneratedLabel);
+            if (generated)
+            {
+                var canvas = new PixelCanvas(w, h, Scale);
+                draw(canvas);
+                File.WriteAllBytes(path, canvas.ToPng());
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (tex != null) AssetDatabase.SetLabels(tex, new[] { ArtKit.GeneratedLabel });
+            }
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer != null)
+            {
+                float b = border * Scale;
+                bool changed = importer.textureType != TextureImporterType.Sprite || importer.spriteBorder != new Vector4(b, b, b, b);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.spriteBorder = new Vector4(b, b, b, b);
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                if (changed || generated) importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+    }
+}

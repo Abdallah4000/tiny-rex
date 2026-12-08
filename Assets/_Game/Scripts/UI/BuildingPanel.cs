@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using TinyRex.Buildings;
+using TinyRex.Dinos;
+using TinyRex.Economy;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TinyRex.UI
+{
+    /// <summary>
+    /// Bottom sheet for an open building: level, income and cycle, coin pile + Collect, Upgrade ×1 / ×10 / MAX with
+    /// the next milestone, staff slots and the manager.
+    /// </summary>
+    public sealed class BuildingPanel : Panel
+    {
+        private static readonly int[] Amounts = { 1, 10, -1 }; // -1 = MAX
+        private readonly Text title, info, income, pending, milestone, staffTitle, managerText;
+        private readonly Image cycle, needIcon;
+        private readonly Button collect, upgrade, amount, hire;
+        private readonly List<Button> slots = new List<Button>();
+        private BuildingState b;
+        private int amountIndex;
+
+        public Button UpgradeButton => upgrade;
+        public BuildingState Current => b;
+
+        public BuildingPanel(UIRoot root) : base(root, "Building", true)
+        {
+            RectTransform body = MakeCard("", 1060f, true, out title);
+            info = Row(body, 0f, 34, skin.soft, 56f);
+            needIcon = Ui.Img(body, null, Color.white, "Need");
+            needIcon.rectTransform.At(1f, 1f, new Vector2(0f, 0f), new Vector2(64f, 64f));
+
+            income = Row(body, 64f, 40, skin.ink, 60f, TextAnchor.MiddleLeft, true);
+            cycle = Ui.Bar(body, new Color(0f, 0f, 0f, 0.08f), skin.green);
+            ((RectTransform)cycle.transform.parent).At(0.5f, 1f, new Vector2(0f, -130f), new Vector2(960f, 30f));
+
+            pending = Row(body, 180f, 42, skin.ink, 100f, TextAnchor.MiddleLeft, true);
+            collect = Ui.Btn(body, "Collect", skin.coin, skin.yellow, Collect, 40);
+            ((RectTransform)collect.transform).At(1f, 1f, new Vector2(0f, -180f), new Vector2(330f, 100f));
+
+            amount = Ui.Btn(body, "x1", null, skin.blue, CycleAmount, 40);
+            ((RectTransform)amount.transform).At(0f, 1f, new Vector2(0f, -310f), new Vector2(170f, 130f));
+            upgrade = Ui.Btn(body, "Upgrade", skin.up, skin.green, Upgrade, 42);
+            ((RectTransform)upgrade.transform).At(1f, 1f, new Vector2(0f, -310f), new Vector2(770f, 130f));
+            milestone = Row(body, 450f, 32, skin.purple, 50f, TextAnchor.MiddleCenter, true);
+
+            staffTitle = Row(body, 520f, 36, skin.ink, 56f, TextAnchor.MiddleLeft, true);
+            for (int i = 0; i < 3; i++)
+            {
+                int index = i;
+                Button s = Ui.Btn(body, "Hire", skin.dino, skin.grey, () => SlotClicked(index), 30);
+                ((RectTransform)s.transform).At(0f, 1f, new Vector2(i * 320f, -585f), new Vector2(300f, 110f));
+                slots.Add(s);
+            }
+
+            managerText = Row(body, 720f, 34, skin.ink, 120f);
+            managerText.rectTransform.sizeDelta = new Vector2(-380f, 120f);
+            managerText.rectTransform.anchoredPosition = new Vector2(-190f, -720f);
+            hire = Ui.Btn(body, "Hire", skin.briefcase, skin.purple, Hire, 36);
+            ((RectTransform)hire.transform).At(1f, 1f, new Vector2(0f, -725f), new Vector2(360f, 110f));
+        }
+
+        public void Show(BuildingState state)
+        {
+            b = state;
+            Open();
+            root.Town.FocusOn(state);
+        }
+
+        protected override void Refresh()
+        {
+            if (b == null) return;
+            var model = root.Town.Model;
+            SetText(title, $"{b.Def.displayName}   Lv {b.Level}");
+            SetText(info, $"{b.Def.description}  Refills: {DinoText.NeedNames[(int)b.Def.need]}");
+            needIcon.sprite = skin.needs[(int)b.Def.need];
+            needIcon.color = skin.needColors[(int)b.Def.need];
+            SetText(income, $"+{BigNumberFormat.Format(model.IncomePerCycle(b))} every {b.Def.cycleSeconds:0.#}s   ({BigNumberFormat.Format(model.IncomePerSecond(b), 1)}/s)");
+            cycle.fillAmount = b.Save.cycle;
+
+            if (b.HasManager)
+            {
+                SetText(pending, "Your manager collects the coins.");
+                collect.gameObject.SetActive(false);
+            }
+            else
+            {
+                bool full = b.Pending >= model.PendingCap(b);
+                SetText(pending, $"Ready: {BigNumberFormat.Format(b.Pending)}" + (full ? "  (full!)" : ""));
+                collect.gameObject.SetActive(true);
+                collect.interactable = !b.Pending.IsZero;
+            }
+
+            int left = model.LevelsLeft(b);
+            int count = Amounts[amountIndex] < 0 ? Mathf.Max(1, model.MaxAffordable(b)) : Mathf.Min(Amounts[amountIndex], Mathf.Max(1, left));
+            Ui.SetText(amount, Amounts[amountIndex] < 0 ? "MAX" : "x" + Amounts[amountIndex]);
+            if (left <= 0)
+            {
+                Ui.SetText(upgrade, "Max level");
+                upgrade.interactable = false;
+            }
+            else
+            {
+                BigNumber cost = model.UpgradeCost(b, count);
+                Ui.SetText(upgrade, $"Upgrade +{count}   {BigNumberFormat.Format(cost)}");
+                upgrade.interactable = model.Wallet.CanAfford(CurrencyType.Coins, cost);
+            }
+            int next = model.NextMilestone(b);
+            SetText(milestone, next > 0 ? $"Level {next}: income ×2" : "All milestones reached");
+
+            SetText(staffTitle, $"Staff {b.StaffCount}/{b.Def.staffSlots}   (+{(model.StaffFactor(b) - 1) * 100:0}% income)");
+            for (int i = 0; i < slots.Count; i++)
+            {
+                bool exists = i < b.Def.staffSlots;
+                slots[i].gameObject.SetActive(exists);
+                if (!exists) continue;
+                bool filled = i < b.StaffCount;
+                DinoState d = filled ? model.Dinos.Find(b.Save.staffDinoIds[i]) : null;
+                Ui.SetText(slots[i], filled ? (d != null ? d.DisplayName : "Worker") : "Hire");
+                ((Image)slots[i].targetGraphic).color = filled ? skin.blue : skin.grey;
+            }
+
+            if (b.HasManager)
+            {
+                SetText(managerText, "Manager hired: collects automatically, also while you're away.");
+                hire.gameObject.SetActive(false);
+            }
+            else if (b.Level < b.Def.managerLevel)
+            {
+                SetText(managerText, $"A manager can be hired at level {b.Def.managerLevel}.");
+                hire.gameObject.SetActive(false);
+            }
+            else
+            {
+                SetText(managerText, "Hire a manager to collect automatically (also offline).");
+                hire.gameObject.SetActive(true);
+                Ui.SetText(hire, "Hire " + BigNumberFormat.Format(b.Def.managerCost));
+                hire.interactable = model.Wallet.CanAfford(CurrencyType.Coins, b.Def.managerCost);
+            }
+        }
+
+        private void Collect()
+        {
+            if (b != null) root.Town.CollectAt(b);
+        }
+
+        private void CycleAmount()
+        {
+            amountIndex = (amountIndex + 1) % Amounts.Length;
+            Refresh();
+        }
+
+        private void Upgrade()
+        {
+            if (b == null) return;
+            var model = root.Town.Model;
+            int count = Amounts[amountIndex] < 0 ? model.MaxAffordable(b) : Amounts[amountIndex];
+            count = Mathf.Min(Mathf.Max(1, count), model.LevelsLeft(b));
+            if (!model.TryUpgrade(b.Id, count)) root.Error("Not enough coins");
+            Refresh();
+        }
+
+        private void Hire()
+        {
+            if (b == null) return;
+            if (root.Town.Model.TryHireManager(b.Id))
+            {
+                root.Toast("Manager hired!");
+                root.Celebrate(root.Town.ViewOf(b.Id).Center);
+                root.Town.SaveNow();
+            }
+            else root.Error("Not enough coins");
+            Refresh();
+        }
+
+        private void SlotClicked(int index)
+        {
+            if (b == null) return;
+            var model = root.Town.Model;
+            if (index < b.StaffCount)
+            {
+                DinoState d = model.Dinos.Find(b.Save.staffDinoIds[index]);
+                model.Unassign(d);
+                root.Toast($"{(d != null ? d.DisplayName : "Worker")} is off duty");
+            }
+            else root.ShowDinos(true, b);
+            Refresh();
+        }
+    }
+}

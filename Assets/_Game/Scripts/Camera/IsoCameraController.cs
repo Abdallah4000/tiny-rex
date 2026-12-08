@@ -67,6 +67,9 @@ namespace TinyRex.CameraControl
         /// <summary>True while the player is dragging the view (building taps should be ignored then).</summary>
         public bool IsDragging => dragging;
 
+        /// <summary>True if the last press turned into a drag or pinch (stays true after release, until the next press).</summary>
+        public bool WasDragged { get; private set; }
+
         private void Awake()
         {
             cam = GetComponent<Camera>();
@@ -114,6 +117,7 @@ namespace TinyRex.CameraControl
             {
                 pressed = !InputHelper.IsPointerOverUI();
                 dragging = false;
+                WasDragged = false;
                 pressPos = lastPointer = pos;
                 if (pressed) velocity = Vector3.zero;
             }
@@ -125,7 +129,7 @@ namespace TinyRex.CameraControl
             }
             if (!pressed) return;
 
-            if (!dragging && (pos - pressPos).magnitude > dragThreshold) dragging = true;
+            if (!dragging && (pos - pressPos).magnitude > dragThreshold) dragging = WasDragged = true;
             if (dragging && dt > 0f)
             {
                 Vector3 delta = GroundPoint(lastPointer) - GroundPoint(pos);
@@ -148,6 +152,7 @@ namespace TinyRex.CameraControl
             if (lastPinchDistance > 0f && d > 1f) targetZoom *= lastPinchDistance / d;
             lastPinchDistance = d;
             pressed = dragging = true; // a pinch is never a tap
+            WasDragged = true;
             velocity = Vector3.zero;
             return true;
         }

@@ -1,45 +1,28 @@
 using System.Collections.Generic;
+using TinyRex.Buildings;
 using TinyRex.CameraControl;
 using TinyRex.Dinos;
 using TinyRex.Town;
+using TinyRex.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace TinyRex.EditorTools
 {
     /// <summary>
-    /// Generates Scenes/Town.unity: island with cross roads, 3 × 3 plots (7 buildings + 2 locked), mountains,
-    /// smoking volcano, palms, placeholder dinos, sun, isometric camera and post-processing.
-    /// The scene is fully regenerated each time; edit prefabs / palette / layouts instead of the scene.
+    /// Generates Scenes/Town.unity: island with cross roads, a plot per BuildingDefinition (building + locked look),
+    /// mountains, smoking volcano, palms, sun, isometric camera, post-processing, the town controller and the UI.
+    /// Dinos are not in the scene: they are spawned from the save at runtime.
+    /// The scene is fully regenerated each time; edit prefabs / data / palette instead of the scene.
     /// </summary>
     public static class TinyRexTownBuilder
     {
         public const string ScenePath = "Assets/_Game/Scenes/Town.unity";
-        private const float PlotSpacing = 11f;
-
-        // Plot grid (i, j) → building id. (1, 1) is the far corner (top of the screen).
-        private static readonly (int i, int j, string id)[] Plots =
-        {
-            (1, 1, "nursery"), (1, 0, "school"), (1, -1, "doctor"),
-            (0, 1, "cafe"), (0, 0, "playground"), (0, -1, "toyshop"),
-            (-1, 1, "locked"), (-1, 0, "mudspa"), (-1, -1, "locked"),
-        };
-
-        // Placeholder dinos per building: local x, z, yaw, baby?, sleeping?
-        private static readonly Dictionary<string, (float x, float z, float yaw, bool baby, bool sleep)[]> Dinos =
-            new Dictionary<string, (float, float, float, bool, bool)[]>
-            {
-                ["nursery"] = new[] { (-2.4f, 2.4f, 200f, true, true), (-0.6f, 2.4f, 210f, true, true), (1.2f, -0.4f, 230f, false, false), (-1.0f, -0.8f, 250f, true, false) },
-                ["cafe"] = new[] { (-0.8f, 3.2f, 200f, false, false), (-2.6f, -1.0f, 90f, true, false), (-1.0f, -1.0f, 270f, true, false), (2.0f, -1.6f, 270f, false, false), (2.6f, 0.6f, 220f, false, false) },
-                ["school"] = new[] { (-0.4f, 3.1f, 180f, false, false), (-2.2f, -0.3f, 0f, true, false), (1.4f, -0.3f, 0f, true, false), (-0.4f, -2.2f, 0f, true, false), (1.4f, -2.2f, 0f, true, false) },
-                ["doctor"] = new[] { (2.2f, 1.6f, 200f, true, true), (1.0f, 0.4f, 240f, false, false), (-2.8f, -1.3f, 90f, true, false), (-2.8f, -2.2f, 90f, true, false) },
-                ["toyshop"] = new[] { (-1.4f, 0.4f, 200f, false, false), (-1.0f, -1.6f, 30f, true, false), (1.0f, 0.6f, 240f, true, false) },
-                ["playground"] = new[] { (-1.9f, 0.2f, 200f, true, false), (1.4f, 1.8f, 225f, true, false), (-1.4f, -1.7f, 210f, true, false), (2.3f, -1.4f, 250f, true, false), (0.2f, 0.0f, 230f, false, false) },
-                ["mudspa"] = new[] { (-0.9f, 1.1f, 220f, false, true), (2.1f, -1.6f, 230f, true, false), (-2.7f, -1.9f, 200f, false, true) },
-            };
 
         public static void Build()
         {
@@ -142,46 +125,52 @@ namespace TinyRex.EditorTools
                 }
             }
 
-            // ---------- plots + buildings + dinos ----------
+            // ---------- plots: each has the building and its locked look; TownView switches between them ----------
+            var catalog = AssetDatabase.LoadAssetAtPath<BuildingCatalog>(GameDataBuilder.CatalogPath);
+            var layout = AssetDatabase.LoadAssetAtPath<TownLayout>(GameDataBuilder.LayoutPath);
+            var lockedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Buildings/locked.prefab");
             Transform town = new GameObject("Town").transform;
-            Transform dinoRoot = new GameObject("Dinos (placeholder)").transform;
-            // Interleave species (Rex, Trike, Long-neck, Stego, Rex, …) so every building gets a mix.
-            var bySpecies = new List<List<GameObject>>();
-            foreach (string species in DinoArt.Species)
+            var views = new List<BuildingView>();
+            foreach (BuildingDefinition def in catalog.buildings)
             {
-                var list = new List<GameObject>();
-                foreach (string guid in AssetDatabase.FindAssets($"Dino_{species}_ t:Prefab", new[] { "Assets/_Game/Prefabs/Dinos" }))
-                    list.Add(AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)));
-                if (list.Count > 0) bySpecies.Add(list);
+                if (def == null) continue;
+                var plot = new GameObject($"Plot {def.displayName}");
+                plot.transform.SetParent(town, false);
+                plot.transform.position = layout.PlotCenter(def.plot);
+                var built = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Buildings/{def.id}.prefab");
+                GameObject builtGo = built != null ? (GameObject)PrefabUtility.InstantiatePrefab(built, plot.transform) : null;
+                GameObject lockedGo = lockedPrefab != null ? (GameObject)PrefabUtility.InstantiatePrefab(lockedPrefab, plot.transform) : null;
+                var view = plot.AddComponent<BuildingView>();
+                var vso = new SerializedObject(view);
+                vso.FindProperty("buildingId").stringValue = def.id;
+                vso.FindProperty("builtRoot").objectReferenceValue = builtGo;
+                vso.FindProperty("lockedRoot").objectReferenceValue = lockedGo;
+                vso.ApplyModifiedPropertiesWithoutUndo();
+                views.Add(view);
             }
-            var dinoPrefabs = new List<GameObject>();
-            for (int k = 0; bySpecies.Count > 0 && k < 12; k++) dinoPrefabs.Add(bySpecies[k % bySpecies.Count][(k / bySpecies.Count) % bySpecies[k % bySpecies.Count].Count]);
-            int dinoIndex = 0;
-            foreach ((int i, int j, string id) in Plots)
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Buildings/{id}.prefab");
-                if (prefab == null) continue;
-                Vector3 center = new Vector3(i * PlotSpacing, 0f, j * PlotSpacing);
-                var b = (GameObject)PrefabUtility.InstantiatePrefab(prefab, town);
-                b.transform.position = center;
-                b.name = id == "locked" ? (j > 0 ? "Fossil Museum (locked)" : "Hot Springs (locked)") : id;
 
-                if (!Dinos.TryGetValue(id, out var spots) || dinoPrefabs.Count == 0) continue;
-                foreach ((float x, float z, float yaw, bool baby, bool sleep) in spots)
-                {
-                    var dino = (GameObject)PrefabUtility.InstantiatePrefab(dinoPrefabs[dinoIndex++ % dinoPrefabs.Count], dinoRoot);
-                    bool onBed = sleep && id != "mudspa";
-                    dino.transform.position = center + new Vector3(x, BuildingArt.FloorTop + (onBed ? 0.45f : 0f), z);
-                    dino.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-                    dino.transform.localScale = Vector3.one * (baby ? 0.6f : 0.85f);
-                    if (sleep)
-                    {
-                        var idle = dino.GetComponent<DinoIdleVisual>();
-                        idle.Sleeping = true;
-                        PrefabUtility.RecordPrefabInstancePropertyModifications(idle);
-                    }
-                }
-            }
+            // ---------- game: town controller, UI, input ----------
+            var dinoRoot = new GameObject("Dinos").transform;
+            var uiGo = new GameObject("UI");
+            var ui = uiGo.AddComponent<UIRoot>();
+            var uiSo = new SerializedObject(ui);
+            uiSo.FindProperty("skin").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UISkin>(UiArt.SkinPath);
+            uiSo.ApplyModifiedPropertiesWithoutUndo();
+            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+
+            var townView = new GameObject("Town Controller").AddComponent<TownView>();
+            var tso = new SerializedObject(townView);
+            tso.FindProperty("catalog").objectReferenceValue = catalog;
+            tso.FindProperty("dinoConfig").objectReferenceValue = AssetDatabase.LoadAssetAtPath<DinoConfig>(GameDataBuilder.DinoConfigPath);
+            tso.FindProperty("layout").objectReferenceValue = layout;
+            tso.FindProperty("cameraController").objectReferenceValue = camGo.GetComponent<IsoCameraController>();
+            tso.FindProperty("ui").objectReferenceValue = ui;
+            tso.FindProperty("dinoRoot").objectReferenceValue = dinoRoot;
+            tso.FindProperty("tapSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UISkin>(UiArt.SkinPath)?.click;
+            SerializedProperty list = tso.FindProperty("buildings");
+            list.arraySize = views.Count;
+            for (int i = 0; i < views.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = views[i];
+            tso.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
