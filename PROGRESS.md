@@ -50,16 +50,14 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
     - growth, max level, milestones 25/50/100 ×2, staff bonus;
     - offline cap 2 h / max 8 h, ad ×2;
     - boost ×2 for 4 min.
-- **Editor menus**
-  - **Tiny Rex → 1. Project Setup:**
-    - creates the folder structure;
-    - deletes the template content (`Assets/Welcome`, `SampleScene`);
-    - sets the Player Settings: Plunkiva Studio / Tiny Rex / `com.plunkivastudio.tinyrex` / 0.1.0 / Portrait.
-  - **Tiny Rex → 2. Build Boot Scene:**
-    - creates `EconomyConfig` and `SaveConfig` only if missing;
-    - generates `Scenes/Boot.unity` with GameRoot wired;
-    - puts it first in the build list;
-    - safe to re-run.
+- **One editor button: Tiny Rex → Update Project.** It does everything and is safe to run any time:
+  - creates the folder structure;
+  - deletes the template content (`Assets/Welcome`, `SampleScene`);
+  - sets the Player Settings: Plunkiva Studio / Tiny Rex / `com.plunkivastudio.tinyrex` / Portrait;
+  - creates `EconomyConfig` and `SaveConfig` only if missing (your tuning is kept);
+  - regenerates `Scenes/Boot.unity` with GameRoot wired, puts it first in the build list, then re-opens it to verify
+    the wiring.
+  Later phases add their steps to this same button.
 - **Packages:**
   - Core Kit linked (`file:D:/Plunkiva Studio/CoreKit`).
   - Removed template packages: tutorial framework, Visual Scripting, Collab, 2D animation, Aseprite, PSD importer, SpriteShape, Tilemap, Tilemap Extras, 2D tooling.
@@ -72,14 +70,13 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 ## Phase 1: what to do in Unity
 1. Open the project. Packages re-resolve: the Core Kit is added and the template packages are removed.
    - You may see "missing script" warnings for `Assets/Welcome` until step 2 deletes it.
-2. **Tiny Rex → 1. Project Setup (folders, template cleanup, Player Settings)**
-3. **Tiny Rex → 2. Build Boot Scene**
-4. **Window → General → Test Runner → EditMode → Run All.** Expected: all green.
-5. Open `Assets/_Game/Scenes/Boot.unity` and press Play. Expected:
+2. **Tiny Rex → Update Project.** The Console says "Tiny Rex: project updated" and the Boot scene is open.
+3. **Window → General → Test Runner → EditMode → Run All.** Expected: all green.
+4. Press Play. Expected:
    - 0 Console errors and 0 warnings;
    - after stopping, `tinyrex_save.json` exists in `Application.persistentDataPath`
      (`%USERPROFILE%\AppData\LocalLow\Plunkiva Studio\Tiny Rex\`).
-6. Commit the `.meta` files Unity generated for the new scripts and folders.
+5. Commit the `.meta` files Unity generated for the new scripts and folders.
 
 ## Decisions
 - 2026-12-08 · **Phase 1 is independent of the art choice.** The prompt asks for 3D low-poly + toon shader; the
@@ -98,6 +95,12 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
   upload, so confirm the final name before that.
 - 2026-12-08 · **Phase 2 packages** (Cinemachine, ProBuilder, AI Navigation) are added in phase 2, with versions
   picked by the Package Manager for this Unity version rather than guessed.
+
+- 2026-12-08 · **One menu button** (Tiny Rex → Update Project) instead of several build buttons, at the owner's
+  request. Every phase extends it.
+- 2026-12-08 · **Fixed:** GameRoot logged "assign Economy Config and Save Config". The builder created the configs
+  before opening a new scene, and opening a scene unloads unreferenced assets, so the slots were saved empty. The
+  builder now creates the scene first, loads the assets afterwards, and verifies the saved scene.
 
 ## Known issues / notes
 - The Unity project folder is still named `Ghost Hotel Tycoon`. Rename it when convenient
