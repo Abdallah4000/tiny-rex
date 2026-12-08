@@ -50,6 +50,31 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Play-test 3 fixes + town life (2026-12-08)
+- **Taps:** tapping a room opens the building window; only an empty dashed slot opens the room window.
+  The pointer arrow stands on the ground ring, below the coin bubble.
+- **Quest complete** is a banner that slides in at the top and collects itself after about 2.6 s or on tap.
+  It never closes or dims what the player is doing.
+- **Tutorial fully free** (quest chain v4):
+  - free hatch steps give an egg when you have none;
+  - the town-level step makes any building's upgrades free, up to the levels needed (`TownGift.TotalLevelsGoal`).
+- **Prices:** a button you can't afford turns grey and says "Need 1.2K more" (`Ui.SetPrice`).
+- **Fog:**
+  - Plots that aren't reachable yet sit under soft cloud banks; the clouds puff away when it's their turn.
+  - Clear: open buildings, the next 2 places in order (town level met first, then cheapest), and the current
+    quest's place.
+  - Tapping fog shows a hint. The camera starts zoomed in on the Nursery.
+- **Hatching is a full-screen scene:**
+  - night-purple sky with a warm glow, twinkling stars, a woven straw nest (the egg and then the 3D dino sit in it);
+  - the same wobble, cracks, flash and confetti show as before.
+- **Town life:** `AmbientLife` adds butterflies that flutter between open places and rest, and birds circling
+  above the island.
+- **CLAUDE.md** added for new chats.
+- **Core Kit 0.8.0** (`D:\Plunkiva Studio\CoreKit`, not committed: the studio repo has other pending changes):
+  - Runtime: `Idle/BigNumber` + `BigNumberFormat`, `UIRoundCorners`, `UIModelStage`.
+  - Editor: `SdfSculpt`, `ModelSnapshot`.
+  - README §4.x documents them. The game still uses its own copies (switching over is optional).
+
 ## Milestone 2: bigger rooms you decorate (2026-12-08)
 - **Bigger town:**
   - Plots are 11 × 11 (were 8 × 8) and the plot spacing is 14.5 with roads 3.5 wide. The island, decorations,

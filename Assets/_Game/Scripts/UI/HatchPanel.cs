@@ -33,7 +33,8 @@ namespace TinyRex.UI
         private readonly Text count, reason, revealName, rarityText, info;
         private readonly Button hatch, buy, shop, done;
         private readonly RawImage live;
-        private readonly Image podium, nest;
+        private readonly Image podium, nest, nestBack, nestFront;
+        private readonly List<Image> twinkles = new List<Image>();
         private readonly RectTransform odds;
         private readonly Text[] oddsText = new Text[4];
         private readonly ModelStage stage3d;
@@ -47,29 +48,53 @@ namespace TinyRex.UI
 
         public HatchPanel(UIRoot root) : base(root, "Hatch", true)
         {
-            RectTransform body = MakeCard("Hatch an egg", 1320f, false, out _);
+            // ---- full-screen scene (not a small window): sky background, title, close button ----
+            Rt.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            Image sky = Ui.Img(Rt, skin.hatchBg, Color.white, "Sky");
+            sky.type = Image.Type.Simple;
+            sky.preserveAspect = false;
+            sky.rectTransform.Stretch(-4f, -4f, -4f, -4f);
+            sky.raycastTarget = true;
+            sky.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // taps on the sky don't close
+            for (int i = 0; i < 14; i++) // twinkling stars
+            {
+                Image tw = Ui.Img(sky.rectTransform, skin.star, new Color(1f, 1f, 1f, 0f), "Twinkle");
+                float s = Random.Range(18f, 40f);
+                tw.rectTransform.At(Random.Range(0.05f, 0.95f), Random.Range(0.45f, 0.97f), Vector2.zero, new Vector2(s, s));
+                twinkles.Add(tw);
+            }
+            RectTransform body = Ui.Node("Scene", Rt).Stretch(40f, 40f, 170f, 40f);
+            card = body;
+            SetCardHome(false);
+            Text heading = Ui.Label(body, "Hatch an egg", 64, Color.white, TextAnchor.MiddleCenter, true, true);
+            heading.rectTransform.At(0.5f, 1f, new Vector2(0f, 0f), new Vector2(800f, 90f));
+            Button close = Ui.Btn(body, null, skin.close, new Color(1f, 1f, 1f, 0.25f), Close, 34);
+            ((RectTransform)close.transform).At(1f, 1f, new Vector2(0f, 0f), new Vector2(110f, 110f));
 
-            // stage: glow, rays, egg (+ cracks), shell halves, dino
+            // stage: glow, rays, nest (back), egg (+ cracks), shell halves, dino, nest (front lip over the egg)
             stageRt = Ui.Node("Stage", body);
-            stageRt.At(0.5f, 1f, new Vector2(0f, 10f), new Vector2(520f, 480f));
+            stageRt.At(0.5f, 1f, new Vector2(0f, -110f), new Vector2(800f, 760f));
             glow = Ui.Img(stageRt, skin.softGlow, Color.clear, "Glow");
-            glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(620f, 620f));
+            glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(900f, 900f));
             rays = Ui.Img(stageRt, skin.rays, Color.clear, "Rays");
-            rays.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(640f, 640f));
+            rays.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(980f, 980f));
+            nestBack = Ui.Img(stageRt, skin.nestBack, Color.white, "Nest Back");
+            nestBack.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -205f), new Vector2(560f, 280f));
             egg = Ui.Img(stageRt, skin.egg, Color.white, "Egg");
             eggRt = egg.rectTransform;
-            eggRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(330f, 330f));
+            eggRt.At(0.5f, 0.5f, new Vector2(0f, -40f), new Vector2(430f, 430f));
             cracks = Ui.Img(eggRt, skin.eggCracks, new Color(1f, 1f, 1f, 0f), "Cracks");
             cracks.rectTransform.Stretch();
             shellTop = Ui.Img(stageRt, skin.eggTop, Color.white, "Shell Top");
             shellBottom = Ui.Img(stageRt, skin.eggBottom, Color.white, "Shell Bottom");
-            foreach (Image s in new[] { shellTop, shellBottom }) s.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(330f, 330f));
-            podium = Ui.Img(stageRt, skin.shadow, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.3f), "Podium");
-            podium.type = Image.Type.Simple;
-            podium.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -185f), new Vector2(340f, 90f));
+            foreach (Image s in new[] { shellTop, shellBottom }) s.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -40f), new Vector2(430f, 430f));
+            podium = Ui.Img(stageRt, skin.shadow, Color.clear, "Podium");
+            podium.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -205f), new Vector2(10f, 10f));
             dino = Ui.Img(stageRt, skin.dino, Color.white, "Dino");
             dinoRt = dino.rectTransform;
-            dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(440f, 440f));
+            dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(600f, 600f));
+            nestFront = Ui.Img(stageRt, skin.nestFront, Color.white, "Nest Front");
+            nestFront.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -250f), new Vector2(600f, 300f));
             // the real 3D dino, turning slowly (filmed by a small offscreen camera)
             stage3d = new ModelStage(512);
             live = new GameObject("Live Dino", typeof(RectTransform)).AddComponent<RawImage>();
@@ -86,38 +111,40 @@ namespace TinyRex.UI
                 confetti.Add(new Piece { Img = c });
             }
 
-            // texts (idle) and reveal texts
-            count = Row(body, 490f, 46, skin.ink, 70f, TextAnchor.MiddleCenter, true);
-            reason = Row(body, 560f, 32, skin.soft, 56f, TextAnchor.MiddleCenter);
-            revealName = Row(body, 484f, 54, skin.ink, 80f, TextAnchor.MiddleCenter, true);
+            // texts (idle) and reveal texts, light on the dark sky
+            Color lilac = new Color(0.86f, 0.82f, 1f);
+            count = Row(body, 890f, 50, Color.white, 74f, TextAnchor.MiddleCenter, true);
+            count.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
+            reason = Row(body, 966f, 32, lilac, 56f, TextAnchor.MiddleCenter);
+            revealName = Row(body, 884f, 60, Color.white, 84f, TextAnchor.MiddleCenter, true);
+            revealName.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
             RectTransform pill = Ui.Node("Rarity", body);
-            pill.At(0.5f, 1f, new Vector2(0f, -572f), new Vector2(300f, 66f));
+            pill.At(0.5f, 1f, new Vector2(0f, -978f), new Vector2(320f, 70f));
             rarityPill = Ui.Background(pill, skin.pill, skin.green);
             rarityPill.raycastTarget = false;
-            rarityText = Ui.Label(pill, "", 34, Color.white, TextAnchor.MiddleCenter, true, true);
+            rarityText = Ui.Label(pill, "", 36, Color.white, TextAnchor.MiddleCenter, true, true);
             rarityText.rectTransform.Stretch(16f, 16f, 4f, 6f);
-            info = Row(body, 652f, 32, skin.soft, 60f, TextAnchor.MiddleCenter);
+            info = Row(body, 1064f, 30, lilac, 60f, TextAnchor.MiddleCenter);
 
-            // idle: a glowing nest under the egg, and the hatch chances per rarity
-            nest = Ui.Img(stageRt, skin.shadow, new Color(skin.purple.r, skin.purple.g, skin.purple.b, 0.35f), "Nest");
-            nest.type = Image.Type.Simple;
-            nest.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -175f), new Vector2(380f, 110f));
-            nest.transform.SetSiblingIndex(egg.transform.GetSiblingIndex());
+            // idle: the hatch chances per rarity
+            nest = Ui.Img(stageRt, skin.softGlow, new Color(1f, 0.85f, 0.55f, 0.35f), "Nest Glow");
+            nest.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -200f), new Vector2(700f, 260f));
+            nest.transform.SetSiblingIndex(nestBack.transform.GetSiblingIndex());
             odds = Ui.Node("Odds", body);
-            odds.At(0.5f, 1f, new Vector2(0f, -618f), new Vector2(960f, 56f));
+            odds.At(0.5f, 1f, new Vector2(0f, -1040f), new Vector2(960f, 56f));
             string[] names = { "Common", "Rare", "Epic", "Legendary" };
             Color[] colors = { skin.green, skin.blue, skin.purple, skin.yellow };
             for (int i = 0; i < 4; i++)
                 oddsText[i] = Ui.Chip(odds, names[i], colors[i], new Vector2(-360f + i * 240f, 0f), new Vector2(226f, 52f), 22, 0.5f, 0.5f);
 
-            hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 50);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -700f), new Vector2(640f, 150f));
+            hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 52);
+            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -1130f), new Vector2(700f, 160f));
             buy = Ui.Btn(body, "Buy egg", skin.coin, skin.orange, Buy, 40);
-            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(0f, -872f), new Vector2(640f, 116f));
-            shop = Ui.Btn(body, "More eggs in the Shop", skin.bag, skin.blue, root.ShowShop, 34);
-            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(0f, -1006f), new Vector2(640f, 100f));
-            done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 46);
-            ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(0f, -834f), new Vector2(640f, 130f));
+            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(-180f, -1316f), new Vector2(340f, 120f));
+            shop = Ui.Btn(body, "Shop", skin.bag, skin.blue, root.ShowShop, 40);
+            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(180f, -1316f), new Vector2(340f, 120f));
+            done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 48);
+            ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(0f, -1160f), new Vector2(700f, 150f));
 
             // full-screen flash above everything in this window
             flash = Ui.Img(Rt, null, new Color(1f, 1f, 1f, 0f), "Flash");
@@ -167,7 +194,8 @@ namespace TinyRex.UI
             buy.gameObject.SetActive(!reveal);
             shop.gameObject.SetActive(!reveal);
             done.gameObject.SetActive(reveal);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(170f, -760f) : new Vector2(0f, -700f), reveal ? new Vector2(320f, 130f) : new Vector2(640f, 150f));
+            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(180f, -1160f) : new Vector2(0f, -1130f), reveal ? new Vector2(340f, 150f) : new Vector2(700f, 160f));
+            nest.gameObject.SetActive(true); // the nest stays: the new dino stands in it
             flash.color = new Color(1f, 1f, 1f, 0f);
             flashRt.SetAsLastSibling();
             foreach (Piece p in confetti) p.Img.gameObject.SetActive(false);
@@ -186,7 +214,7 @@ namespace TinyRex.UI
             {
                 // "Yay!" alone in the middle, or next to "Again" when there are more eggs
                 hatch.gameObject.SetActive(eggs > 0);
-                ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(eggs > 0 ? -170f : 0f, -760f), new Vector2(eggs > 0 ? 320f : 640f, 130f));
+                ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(eggs > 0 ? -180f : 0f, -1160f), new Vector2(eggs > 0 ? 340f : 700f, 150f));
             }
             // hatch chances per rarity (from the species' hatch weights)
             float total = 0f;
@@ -206,6 +234,11 @@ namespace TinyRex.UI
         {
             t += dt;
             idleT += dt;
+            for (int i = 0; i < twinkles.Count; i++) // stars twinkle at their own pace
+            {
+                float a = Mathf.Max(0f, Mathf.Sin(idleT * (0.8f + i * 0.13f) + i * 1.7f));
+                twinkles[i].color = new Color(1f, 1f, 1f, a * a * 0.85f);
+            }
             switch (stage)
             {
                 case Stage.Idle:

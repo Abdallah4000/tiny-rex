@@ -235,6 +235,32 @@ namespace TinyRex.EditorTools
                 c.Fill(p => Sdf.Segment(p, V(84, 78), V(92, 86), 1.8f), crack);
             });
             skin.confetti = Sprite("Confetti", 128, 128, 0, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(44, 24), 10), Color.white));
+            // full-screen hatching scene: night-purple sky with a warm glow in the middle, and a woven straw nest
+            skin.hatchBg = Sprite("HatchBackground", 64, 128, 0, c => c.Fill(p => -1f, p =>
+            {
+                Color top = new Color32(0x3B, 0x2E, 0x6E, 0xFF), bottom = new Color32(0x8C, 0x6B, 0xD8, 0xFF), warm = new Color32(0xFF, 0xD8, 0x9A, 0xFF);
+                Color sky = Color.Lerp(bottom, top, Mathf.Clamp01(p.y / 128f));
+                float glow = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(p.x * 2f, p.y), new Vector2(64f, 70f)) / 70f);
+                return Color.Lerp(sky, warm, glow * glow * 0.55f);
+            }));
+            Color straw = new Color32(0xD9, 0xA4, 0x5F, 0xFF), strawDark = new Color32(0xA8, 0x74, 0x3C, 0xFF), strawLight = new Color32(0xF2, 0xC9, 0x84, 0xFF);
+            skin.nestBack = Sprite("NestBack", 256, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Ellipse(p, V(128, 66), V(118, 46)), strawDark);
+                c.Fill(p => Sdf.Ellipse(p, V(128, 74), V(96, 30)), new Color32(0x7A, 0x52, 0x2C, 0xFF)); // inside
+            });
+            skin.nestFront = Sprite("NestFront", 256, 128, 0, c =>
+            {
+                Func<Vector2, float> lip = p => Mathf.Max(Sdf.Ellipse(p, V(128, 60), V(122, 52)), p.y - 66f);
+                c.Fill(lip, p => Color.Lerp(strawDark, straw, Mathf.Clamp01(p.y / 66f)));
+                for (int i = 0; i < 16; i++) // woven straws
+                {
+                    float x = 14f + i * 15f;
+                    Vector2 a = V(x, 64f - Mathf.Abs(x - 128f) * 0.12f), b = V(x + (i % 2 == 0 ? 18f : -14f), 14f + Mathf.Abs(x - 128f) * 0.25f);
+                    c.Fill(p => Mathf.Max(Sdf.Segment(p, a, b, 2.2f), lip(p)), i % 3 == 0 ? strawLight : ArtKit.Shade(straw, 0.12f));
+                }
+                c.Fill(p => Mathf.Max(Mathf.Abs(Sdf.Ellipse(p, V(128, 64), V(118, 10))) - 3f, p.y - 70f), strawLight); // rim
+            });
 
             skin.particleMaterial = ArtKit.Glow;
             skin.worldText = WorldMaterial("WorldText", "TinyRexWorldText");

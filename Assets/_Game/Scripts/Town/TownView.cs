@@ -97,6 +97,10 @@ namespace TinyRex.Town
             Quests.SyncGift();
             if (ui != null) ui.Init(this);
             UpdateLabels();
+            // butterflies around the open places, birds circling above
+            if (ui != null && ui.Skin.particleMaterial != null)
+                gameObject.AddComponent<AmbientLife>().Init(() => RandomOpenBuilding() is BuildingState b ? ViewOf(b.Id)?.Center ?? Vector3.zero : Vector3.zero, ui.Skin.particleMaterial);
+
             // start close on the Nursery: the details of the rooms first, not the whole island
             BuildingState home0 = FindNursery();
             if (home0 != null && cameraController != null) cameraController.FocusOn(ViewOf(home0.Id) != null ? ViewOf(home0.Id).Center : Vector3.zero, 13f);

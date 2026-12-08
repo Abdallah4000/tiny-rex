@@ -66,6 +66,10 @@ namespace TinyRex.UI
         public Sprite eggBottom;
         [Tooltip("Small confetti piece (tinted at runtime).")]
         public Sprite confetti;
+        [Tooltip("Full-screen hatching background, and the straw nest (back half behind the egg, front lip over it).")]
+        public Sprite hatchBg;
+        public Sprite nestBack;
+        public Sprite nestFront;
 
         [Header("Colours")]
         public Color green = new Color32(0x3F, 0xC4, 0x6A, 0xFF);
