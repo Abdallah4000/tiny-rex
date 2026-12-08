@@ -50,6 +50,23 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Pip the guide + quests (2026-12-08)
+- **Pip** (`Prefabs/Dinos/Dino_Guide`): a teal rex with an explorer hat, scarf and backpack.
+  - Walks the roads to the building of the current quest and waits at its door.
+  - Hops while talking and jumps for joy when a goal is reached.
+- **Quest chain** (`Data/Quests/QuestChain.asset`, editable text, order and rewards): a welcome plus 18 quests,
+  from the first egg to opening the Mud Spa.
+  - Progress is read from the town state (`QuestTracker`, tested).
+- **Guided UX:**
+  - Pip's dialogue (portrait, name tag, typewriter text, tap to continue);
+  - the camera flies to the place;
+  - a ring + bouncing arrow marks the building to tap, a ring + hand marks the button, and an edge arrow points
+    to off-screen targets;
+  - the quest tracker shows goal, progress and reward, with **Go** (take me there) and **Claim**.
+  - This replaces the old hint card. Existing saves start at quest 1 and quickly claim what's already done.
+- **UI redesign:** 3 style options rendered for the owner (A Chunky Toy · B Soft Premium · C Jungle Storybook);
+  the chosen one will be applied next.
+
 ## Phases 3–5: the playable game (2026-12-08)
 - **Data** (created once by Update Project, then yours to tune):
   - `Data/Buildings/*.asset` + `BuildingCatalog`: unlock cost / town level, upgrade cost, income, cycle, staff
