@@ -2,7 +2,10 @@
     "name": "TinyRex.Editor",
     "rootNamespace": "TinyRex.EditorTools",
     "references": [
-        "TinyRex"
+        "TinyRex",
+        "Plunkiva.Core",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

@@ -1,0 +1,301 @@
+// Tiny Rex toon shader (URP, forward).
+// - 2–3 step lighting: shadow band tinted with _ShadowTint (purple-ish, never grey), soft mid band, lit band.
+// - Real main-light shadows (stepped so they read as soft cartoon shadows), soft rim light.
+// - Ambient light from two global colours set by TownAtmosphere (_TinyRexAmbientSky / _TinyRexAmbientGround).
+// - Vertex colours multiply the base colour, so one material can colour a whole prop and props batch together.
+// - Optional inverted-hull outline (pass "Outline", enable with Material.SetShaderPassEnabled("SRPDefaultUnlit", true)).
+// - Optional dithered wall fade (_WALL_FADE keyword) driven by the global _TinyRexWallFade (camera zoom).
+// - SRP Batcher compatible, GPU instancing.
+Shader "Tiny Rex/Toon"
+{
+    Properties
+    {
+        _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
+        _ShadowTint ("Shadow Tint", Color) = (0.60, 0.55, 0.82, 1)
+        _ShadowThreshold ("Shadow Threshold", Range(-1, 1)) = 0.02
+        _MidThreshold ("Mid Tone Threshold", Range(-1, 1)) = 0.45
+        _MidStrength ("Mid Tone Darkening", Range(0, 1)) = 0.12
+        _Softness ("Band Softness", Range(0.001, 0.5)) = 0.05
+        _AmbientStrength ("Ambient Strength", Range(0, 2)) = 0.35
+        _RimColor ("Rim Color", Color) = (1, 0.96, 0.88, 1)
+        _RimStrength ("Rim Strength", Range(0, 1)) = 0.22
+        _RimPower ("Rim Power", Range(0.5, 8)) = 3.5
+        _EmissionStrength ("Emission Strength", Range(0, 4)) = 0
+        _OutlineColor ("Outline Color", Color) = (0.24, 0.18, 0.30, 1)
+        _OutlineWidth ("Outline Width", Range(0, 0.2)) = 0.03
+        _WallFadeAmount ("Wall Fade Strength", Range(0, 1)) = 0.7
+        [Toggle(_WALL_FADE)] _WallFade ("Fade When Camera Zooms In (walls)", Float) = 0
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half4 _ShadowTint;
+            half _ShadowThreshold;
+            half _MidThreshold;
+            half _MidStrength;
+            half _Softness;
+            half _AmbientStrength;
+            half4 _RimColor;
+            half _RimStrength;
+            half _RimPower;
+            half _EmissionStrength;
+            half4 _OutlineColor;
+            half _OutlineWidth;
+            half _WallFadeAmount;
+        CBUFFER_END
+
+        // Globals (set from C#).
+        half4 _TinyRexAmbientSky;
+        half4 _TinyRexAmbientGround;
+        half _TinyRexWallFade;
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #pragma shader_feature_local_fragment _WALL_FADE
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                half4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                half4 color : COLOR;
+                half fogCoord : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
+                o.positionCS = p.positionCS;
+                o.positionWS = p.positionWS;
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.color = v.color;
+                o.fogCoord = ComputeFogFactor(p.positionCS.z);
+                return o;
+            }
+
+            static const float kBayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+            float Bayer4(float2 pixel)
+            {
+                uint2 q = (uint2)pixel % 4u;
+                return (kBayer[q.y * 4 + q.x] + 0.5) / 16.0;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+            #if defined(_WALL_FADE)
+                clip((1.0 - _TinyRexWallFade * _WallFadeAmount) - Bayer4(i.positionCS.xy));
+            #endif
+                half3 albedo = _BaseColor.rgb * i.color.rgb;
+                float3 n = normalize(i.normalWS);
+
+                Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                float ndl = dot(n, light.direction);
+                float bandLit = smoothstep(_ShadowThreshold - _Softness, _ShadowThreshold + _Softness, ndl);
+                float bandShadow = smoothstep(0.35, 0.65, light.shadowAttenuation);
+                float lit = bandLit * bandShadow;
+                float mid = smoothstep(_MidThreshold - _Softness, _MidThreshold + _Softness, ndl);
+
+                half3 shadowCol = albedo * _ShadowTint.rgb;
+                half3 litCol = albedo * light.color * (1.0 - _MidStrength * (1.0 - mid));
+                half3 col = lerp(shadowCol, litCol, lit);
+
+                half3 ambient = lerp(_TinyRexAmbientGround.rgb, _TinyRexAmbientSky.rgb, n.y * 0.5 + 0.5);
+                col += albedo * ambient * _AmbientStrength;
+
+                float3 viewDir = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                float rim = pow(1.0 - saturate(dot(viewDir, n)), _RimPower) * _RimStrength * lit;
+                col += _RimColor.rgb * rim;
+                col += albedo * _EmissionStrength;
+
+                col = MixFog(col, i.fogCoord);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            Cull Front
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings OutlineVert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionCS = TransformWorldToHClip(positionWS + normalWS * _OutlineWidth);
+                return o;
+            }
+
+            half4 OutlineFrag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                return _OutlineColor;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings ShadowVert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
+            #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                float3 lightDir = normalize(_LightPosition - positionWS);
+            #else
+                float3 lightDir = _LightDirection;
+            #endif
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDir));
+            #if UNITY_REVERSED_Z
+                positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+            #else
+                positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
+                o.positionCS = positionCS;
+                return o;
+            }
+
+            half4 ShadowFrag(Varyings i) : SV_Target
+            {
+                return 0;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings DepthVert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                return o;
+            }
+
+            half DepthFrag(Varyings i) : SV_Target
+            {
+                return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack Off
+}

@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using TinyRex.Town;
+using UnityEngine;
+
+namespace TinyRex.EditorTools
+{
+    /// <summary>Island, roads, palms, bushes, rocks, flowers, mountains and the volcano (prefabs in Prefabs/Props).</summary>
+    public static class EnvironmentArt
+    {
+        public const float IslandHalf = 19f;
+        public const float RoadHalfWidth = 1.5f;
+        public static readonly float[] RoadLines = { -5.5f, 5.5f };
+
+        private static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+
+        public static Dictionary<string, GameObject> Build(Palette p)
+        {
+            var d = new Dictionary<string, GameObject>();
+            float s = IslandHalf * 2f;
+
+            var island = new MeshKit()
+                .RoundedBox(V(0, -0.2f, 0), V(s, 0.4f, s), 0.2f, p.grass, segments: 2)
+                .RoundedBox(V(0, -1.05f, 0), V(s - 0.5f, 1.5f, s - 0.5f), 0.3f, p.dirt, segments: 2)
+                .RoundedBox(V(0, -1.6f, 0), V(s + 1.5f, 0.4f, s + 1.5f), 0.2f, ArtKit.Shade(p.plain, -0.08f), segments: 2);
+            foreach (float line in RoadLines)
+            {
+                island.Box(V(line, 0.025f, 0), V(RoadHalfWidth * 2f, 0.05f, s - 1f), p.road);
+                island.Box(V(0, 0.03f, line), V(s - 1f, 0.05f, RoadHalfWidth * 2f), p.road);
+            }
+            d["Island"] = ArtKit.PropPrefab("Island", island);
+            d["Plain"] = ArtKit.PropPrefab("Plain", new MeshKit().Box(V(0, -1.7f, 0), V(400f, 0.2f, 400f), p.plain));
+
+            var palm = new MeshKit();
+            Vector3 top = Vector3.zero;
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 baseC = V(i * 0.08f, i * 0.55f, 0);
+                palm.Cylinder(baseC, 0.24f - i * 0.02f, 0.21f - i * 0.02f, 0.55f, i % 2 == 0 ? p.palmTrunk : ArtKit.Shade(p.palmTrunk, 0.15f), sides: 10);
+                top = baseC + V(0.04f, 0.55f, 0);
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                Quaternion r = Quaternion.Euler(0, i * 360f / 7f, 0) * Quaternion.Euler(0, 0, -22f);
+                palm.Sphere(top + r * V(0.85f, -0.05f, 0), V(1.0f, 0.1f, 0.32f), i % 2 == 0 ? p.palmLeaf : ArtKit.Shade(p.palmLeaf, 0.15f), r, 12, 6);
+            }
+            for (int i = 0; i < 3; i++) palm.Sphere(top + Quaternion.Euler(0, i * 120f, 0) * V(0.18f, -0.15f, 0), 0.13f, Palette.Hex("#8A5A3A"), 10, 7);
+            d["Palm"] = ArtKit.PropPrefab("Palm", palm);
+
+            d["Bush"] = ArtKit.PropPrefab("Bush", new MeshKit()
+                .Sphere(V(0, 0.35f, 0), V(0.55f, 0.45f, 0.55f), p.bush)
+                .Sphere(V(0.45f, 0.28f, 0.1f), V(0.38f, 0.32f, 0.38f), ArtKit.Shade(p.bush, 0.12f))
+                .Sphere(V(-0.4f, 0.25f, -0.1f), V(0.35f, 0.3f, 0.35f), ArtKit.Shade(p.bush, -0.08f)));
+            d["Rock"] = ArtKit.PropPrefab("Rock", new MeshKit()
+                .Sphere(V(0, 0.2f, 0), V(0.6f, 0.35f, 0.5f), p.rock, null, 9, 6)
+                .Sphere(V(0.45f, 0.12f, 0.25f), V(0.3f, 0.2f, 0.28f), ArtKit.Shade(p.rock, 0.1f), null, 8, 5));
+            var flowers = new MeshKit();
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 2.4f, r = 0.15f + 0.5f * Mathf.Sqrt(i / 9f);
+                Vector3 pos = V(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                flowers.Cylinder(pos, 0.02f, 0.02f, 0.22f, p.grassDark, sides: 5, capBottom: false);
+                flowers.Sphere(pos + V(0, 0.25f, 0), 0.07f, p.toys[i % p.toys.Count], 8, 5);
+            }
+            d["Flowers"] = ArtKit.PropPrefab("Flowers", flowers);
+
+            d["Mountain"] = ArtKit.PropPrefab("Mountain", new MeshKit()
+                .Cylinder(V(0, -2f, 0), 16f, 1.5f, 20f, p.mountain, sides: 9)
+                .Cylinder(V(6f, -2f, -5f), 10f, 1f, 13f, p.mountainDark, sides: 8));
+            d["Volcano"] = ArtKit.PropPrefab("Volcano", new MeshKit()
+                .Cylinder(V(0, -2f, 0), 13f, 4.2f, 15f, p.volcano, sides: 12)
+                .Cylinder(V(0, 12.9f, 0), 3.6f, 3.6f, 0.15f, ArtKit.Shade(p.volcano, -0.45f), sides: 12));
+            d["Lava"] = ArtKit.PropPrefab("Lava", new MeshKit()
+                .Cylinder(V(0, 12.2f, 0), 4.45f, 4.25f, 0.95f, p.lava, sides: 12, capTop: false, capBottom: false), ArtKit.Glow);
+            d["SmokePuff"] = ArtKit.PropPrefab("SmokePuff", new MeshKit().Sphere(Vector3.zero, 1f, p.smoke, 14, 10), ArtKit.Smoke);
+            return d;
+        }
+    }
+}

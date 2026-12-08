@@ -1,8 +1,8 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TinyRex.Core;
 using TinyRex.Economy;
+using TinyRex.Town;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -12,9 +12,9 @@ namespace TinyRex.EditorTools
 {
     /// <summary>
     /// One button for everything: <b>Tiny Rex → Update Project</b>.
-    /// Creates folders, removes template content, applies Player Settings, creates missing data assets (existing
-    /// ones keep your tuning) and regenerates the scenes. Safe to run as often as you like; later phases add
-    /// their steps here instead of adding new menu items.
+    /// Folders, template cleanup, Player Settings, data assets (existing ones keep your tuning), rendering setup,
+    /// procedural art (prefabs you own are never overwritten), Boot + Town scenes, build list.
+    /// Safe to run as often as you like. Later phases add their steps here instead of new menu items.
     /// </summary>
     public static class TinyRexProjectSetup
     {
@@ -22,6 +22,7 @@ namespace TinyRex.EditorTools
         private const string BootScenePath = Root + "/Scenes/Boot.unity";
         private const string EconomyConfigPath = Root + "/Data/Economy/EconomyConfig.asset";
         private const string SaveConfigPath = Root + "/Data/Core/SaveConfig.asset";
+        public const string PalettePath = Root + "/Data/Palette/Palette.asset";
 
         // Player Settings. The Android package id can never change after the first Google Play upload.
         private const string CompanyName = "Plunkiva Studio";
@@ -31,7 +32,7 @@ namespace TinyRex.EditorTools
 
         private static readonly string[] Folders =
         {
-            "Art/Materials", "Art/Shaders", "Art/Meshes", "Art/VFX", "Art/UI", "Audio",
+            "Art/Materials", "Art/Shaders", "Art/Meshes/Generated", "Art/Rendering", "Art/VFX", "Art/UI", "Audio",
             "Data/Buildings", "Data/Dinos", "Data/Economy", "Data/Palette", "Data/Core",
             "Prefabs/Buildings", "Prefabs/Dinos", "Prefabs/Props", "Prefabs/UI", "Prefabs/VFX",
             "Scenes",
@@ -47,32 +48,70 @@ namespace TinyRex.EditorTools
         public static void UpdateProject()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-
-            EnsureFolders();
-            RemoveTemplateContent();
-            ApplyPlayerSettings();
-            EnsureDataAssets();
-            BuildBootScene();
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            if (VerifyBootScene())
-                Debug.Log("Tiny Rex: project updated. Open Assets/_Game/Scenes/Boot.unity and press Play.");
-        }
-
-        private static void EnsureFolders()
-        {
-            foreach (string folder in Folders)
+            // Work in a fresh empty scene so nothing touches the scene you had open.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            try
             {
-                string path = Root;
-                foreach (string part in folder.Split('/'))
+                Step("Folders", 0.05f);
+                foreach (string f in Folders) ArtKit.EnsureFolder($"{Root}/{f}");
+                RemoveTemplateContent();
+                ApplyPlayerSettings();
+
+                Step("Data assets", 0.1f);
+                CreateIfMissing<EconomyConfig>(EconomyConfigPath);
+                CreateIfMissing<SaveConfig>(SaveConfigPath);
+                CreateIfMissing<Palette>(PalettePath);
+                AssetDatabase.SaveAssets();
+
+                Step("Rendering (3D renderer, shadows, post-processing)", 0.2f);
+                if (!TinyRexRendering.Apply()) return;
+
+                Step("Art: materials", 0.3f);
+                var palette = AssetDatabase.LoadAssetAtPath<Palette>(PalettePath);
+                if (!ArtKit.EnsureMaterials(palette.shadowTint)) return;
+
+                Step("Art: props and environment", 0.4f);
+                var props = PropArt.Build(palette);
+                foreach (var kv in EnvironmentArt.Build(palette)) props[kv.Key] = kv.Value;
+
+                Step("Art: dinos", 0.55f);
+                DinoArt.Build(palette);
+
+                Step("Art: buildings", 0.65f);
+                BuildingArt.Build(palette, props);
+                AssetDatabase.SaveAssets();
+
+                Step("Boot scene", 0.75f);
+                BuildBootScene();
+
+                Step("Town scene", 0.85f);
+                TinyRexTownBuilder.Build();
+
+                Step("Build list", 0.95f);
+                EditorBuildSettings.scenes = new[]
                 {
-                    string next = path + "/" + part;
-                    if (!AssetDatabase.IsValidFolder(next)) AssetDatabase.CreateFolder(path, part);
-                    path = next;
+                    new EditorBuildSettingsScene(BootScenePath, true),
+                    new EditorBuildSettingsScene(TinyRexTownBuilder.ScenePath, true),
+                };
+                // Pressing Play in any scene starts from Boot (GameRoot), which then loads the Town.
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(BootScenePath);
+
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                if (VerifyBootScene())
+                {
+                    EditorSceneManager.OpenScene(TinyRexTownBuilder.ScenePath, OpenSceneMode.Single);
+                    Debug.Log("Tiny Rex: project updated. The Town scene is open; press Play to try it.");
                 }
             }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
         }
+
+        private static void Step(string label, float progress) =>
+            EditorUtility.DisplayProgressBar("Tiny Rex: Update Project", label, progress);
 
         private static void RemoveTemplateContent()
         {
@@ -94,13 +133,6 @@ namespace TinyRex.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
         }
 
-        private static void EnsureDataAssets()
-        {
-            CreateIfMissing<EconomyConfig>(EconomyConfigPath);
-            CreateIfMissing<SaveConfig>(SaveConfigPath);
-            AssetDatabase.SaveAssets();
-        }
-
         private static void BuildBootScene()
         {
             // Make the scene FIRST, then load the assets: opening a new scene unloads unreferenced assets, which
@@ -109,29 +141,30 @@ namespace TinyRex.EditorTools
             var economy = AssetDatabase.LoadAssetAtPath<EconomyConfig>(EconomyConfigPath);
             var save = AssetDatabase.LoadAssetAtPath<SaveConfig>(SaveConfigPath);
 
-            var root = new GameObject("GameRoot").AddComponent<GameRoot>();
+            var rootGo = new GameObject("GameRoot");
+            var root = rootGo.AddComponent<GameRoot>();
             var so = new SerializedObject(root);
             so.FindProperty("economyConfig").objectReferenceValue = economy;
             so.FindProperty("saveConfig").objectReferenceValue = save;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Placeholder camera until phase 2 adds the isometric town camera.
-            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var loader = rootGo.AddComponent<BootLoader>();
+            var lso = new SerializedObject(loader);
+            lso.FindProperty("firstScene").stringValue = Path.GetFileNameWithoutExtension(TinyRexTownBuilder.ScenePath);
+            lso.ApplyModifiedPropertiesWithoutUndo();
+
+            // Shown for a frame while the Town loads.
+            var camGo = new GameObject("Boot Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.56f, 0.87f, 0.82f);
-            camGo.AddComponent<AudioListener>();
+            cam.backgroundColor = new Color(0.62f, 0.89f, 0.83f);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, BootScenePath);
-
-            var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(BootScenePath, true) };
-            scenes.AddRange(EditorBuildSettings.scenes.Where(s => s.path != BootScenePath && File.Exists(s.path)));
-            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        /// <summary>Re-opens the saved scene and checks that GameRoot's slots really are filled.</summary>
+        /// <summary>Re-opens the saved Boot scene and checks that GameRoot's slots really are filled.</summary>
         private static bool VerifyBootScene()
         {
             EditorSceneManager.OpenScene(BootScenePath, OpenSceneMode.Single);

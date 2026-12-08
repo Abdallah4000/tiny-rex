@@ -1,0 +1,170 @@
+using Plunkiva.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace TinyRex.CameraControl
+{
+    /// <summary>
+    /// Orthographic isometric camera: one-finger / mouse drag to pan (with inertia), pinch / mouse wheel to zoom,
+    /// soft bounds that keep the island in view. Zooming in close fades the room walls (global shader value read by
+    /// the ToonWall material).
+    /// Input note: the kit's InputHelper has no multi-touch, so pinch reads the Input System directly.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    public sealed class IsoCameraController : MonoBehaviour
+    {
+        [Header("View")]
+        [Tooltip("Camera tilt in degrees (30 = classic isometric).")]
+        [SerializeField] private float pitch = 30f;
+
+        [Tooltip("Camera turn in degrees (45 = diamond island).")]
+        [SerializeField] private float yaw = 45f;
+
+        [Tooltip("Distance from the focus point; only matters for clipping and shadows.")]
+        [Min(5f)] [SerializeField] private float distance = 60f;
+
+        [Tooltip("Ground point the camera looks at when the game starts.")]
+        [SerializeField] private Vector3 startFocus = Vector3.zero;
+
+        [Header("Zoom (orthographic size)")]
+        [SerializeField] private float startZoom = 15f;
+        [SerializeField] private float minZoom = 6f;
+        [SerializeField] private float maxZoom = 26f;
+
+        [Tooltip("Zoom change per mouse-wheel notch, as a fraction of the current zoom.")]
+        [Range(0.01f, 0.5f)] [SerializeField] private float wheelStep = 0.12f;
+
+        [Tooltip("How quickly the zoom eases to its target.")]
+        [Min(1f)] [SerializeField] private float zoomSmoothing = 14f;
+
+        [Header("Pan")]
+        [Tooltip("Focus point limits on the ground (X/Z, world units).")]
+        [SerializeField] private Vector2 boundsMin = new Vector2(-16f, -16f);
+        [SerializeField] private Vector2 boundsMax = new Vector2(16f, 16f);
+
+        [Tooltip("How fast the glide after a flick slows down (higher = shorter glide).")]
+        [Min(0.1f)] [SerializeField] private float inertiaDamping = 5f;
+
+        [Tooltip("Pixels the pointer must move before a press becomes a drag (keeps taps as taps).")]
+        [Min(0f)] [SerializeField] private float dragThreshold = 8f;
+
+        [Header("Wall fade")]
+        [Tooltip("Zoom at which walls start fading.")]
+        [SerializeField] private float wallFadeStartZoom = 9f;
+
+        [Tooltip("Zoom at which walls reach their faded look.")]
+        [SerializeField] private float wallFadeFullZoom = 6.5f;
+
+        private static readonly int WallFadeId = Shader.PropertyToID("_TinyRexWallFade");
+
+        private Camera cam;
+        private Vector3 focus, velocity;
+        private float zoom, targetZoom;
+        private bool dragging, pressed;
+        private Vector2 pressPos, lastPointer;
+        private float lastPinchDistance;
+
+        /// <summary>True while the player is dragging the view (building taps should be ignored then).</summary>
+        public bool IsDragging => dragging;
+
+        private void Awake()
+        {
+            cam = GetComponent<Camera>();
+            cam.orthographic = true;
+            focus = startFocus;
+            zoom = targetZoom = Mathf.Clamp(startZoom, minZoom, maxZoom);
+            Apply();
+        }
+
+        private void OnDisable() => Shader.SetGlobalFloat(WallFadeId, 0f);
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (!HandlePinch()) HandlePointer(dt);
+
+            if (!pressed)
+            {
+                focus += velocity * dt;
+                velocity *= Mathf.Exp(-inertiaDamping * dt);
+            }
+            float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+            if (Mathf.Abs(wheel) > 0.01f) targetZoom *= 1f - Mathf.Sign(wheel) * wheelStep;
+            targetZoom = Mathf.Clamp(targetZoom, minZoom, maxZoom);
+            zoom = Mathf.Lerp(zoom, targetZoom, 1f - Mathf.Exp(-zoomSmoothing * dt));
+
+            focus.x = Mathf.Clamp(focus.x, boundsMin.x, boundsMax.x);
+            focus.z = Mathf.Clamp(focus.z, boundsMin.y, boundsMax.y);
+            Apply();
+        }
+
+        /// <summary>Smoothly moves the view to a point (used later for "tap a building to focus").</summary>
+        public void FocusOn(Vector3 worldPoint, float? newZoom = null)
+        {
+            velocity = (worldPoint - focus) * inertiaDamping;
+            if (newZoom.HasValue) targetZoom = newZoom.Value;
+        }
+
+        private void HandlePointer(float dt)
+        {
+            bool down = InputHelper.PointerHeld;
+            Vector2 pos = InputHelper.PointerPosition;
+
+            if (InputHelper.PointerDown)
+            {
+                pressed = !InputHelper.IsPointerOverUI();
+                dragging = false;
+                pressPos = lastPointer = pos;
+                if (pressed) velocity = Vector3.zero;
+            }
+            if (!down)
+            {
+                pressed = false;
+                dragging = false;
+                return;
+            }
+            if (!pressed) return;
+
+            if (!dragging && (pos - pressPos).magnitude > dragThreshold) dragging = true;
+            if (dragging && dt > 0f)
+            {
+                Vector3 delta = GroundPoint(lastPointer) - GroundPoint(pos);
+                focus += delta;
+                velocity = Vector3.Lerp(velocity, delta / dt, 0.5f);
+            }
+            lastPointer = pos;
+        }
+
+        private bool HandlePinch()
+        {
+            Touchscreen ts = Touchscreen.current;
+            if (ts == null || !ts.touches[0].isInProgress || !ts.touches[1].isInProgress)
+            {
+                lastPinchDistance = 0f;
+                return false;
+            }
+            Vector2 a = ts.touches[0].position.ReadValue(), b = ts.touches[1].position.ReadValue();
+            float d = Vector2.Distance(a, b);
+            if (lastPinchDistance > 0f && d > 1f) targetZoom *= lastPinchDistance / d;
+            lastPinchDistance = d;
+            pressed = dragging = true; // a pinch is never a tap
+            velocity = Vector3.zero;
+            return true;
+        }
+
+        private Vector3 GroundPoint(Vector2 screen)
+        {
+            Ray ray = cam.ScreenPointToRay(screen);
+            return new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter) ? ray.GetPoint(enter) : focus;
+        }
+
+        private void Apply()
+        {
+            transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+            transform.position = focus - transform.forward * distance;
+            cam.orthographicSize = zoom;
+            float fade = Mathf.InverseLerp(wallFadeStartZoom, wallFadeFullZoom, zoom);
+            Shader.SetGlobalFloat(WallFadeId, fade);
+        }
+    }
+}

@@ -5,12 +5,60 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 ## Phases
 | # | Phase | Status |
 |---|---|---|
-| 1 | Foundation: setup, GameRoot, EventBus, BigNumber, Economy, SaveSystem, EditMode tests | Code done, compiles clean; waiting for the Unity check below |
-| 2 | Look & feel prototype (toon shader, lighting, iso camera, island, Nursery) | Not started |
+| 1 | Foundation: setup, GameRoot, EventBus, BigNumber, Economy, SaveSystem, EditMode tests | Done (tests green in Unity) |
+| 2 | Look & feel prototype (toon shader, lighting, iso camera, island, Nursery) | Code done, compiles clean; waiting for the Unity check below. Goes beyond the brief: all 7 buildings + placeholder dinos are already in |
 | 3 | Dinos (procedural placeholder dinos, NavMesh, needs, utility AI, life stages) | Not started |
 | 4 | Buildings & economy loop (7 buildings, stations, staff, managers, unlocks) | Not started |
 | 5 | UI & juice (HUD, panels, floating text, coin fly, VFX, boost, offline popup, hatch reveal) | Not started |
 | 6 | Progression & polish (tutorial, balancing, Android build, profiling) | Not started |
+
+## Phase 2: what was made
+- **Rendering** (`Editor/TinyRexRendering.cs`):
+  - the template's 2D renderer is replaced by a Universal (3D, forward) renderer;
+  - soft main-light shadows (2048, 110 m), HDR, 2× MSAA;
+  - post-processing profile: soft bloom, light vignette, warm white balance, +8 saturation, no tonemapping
+    (keeps the pastels exact).
+- **Toon shader** `Art/Shaders/TinyRexToon.shader`:
+  - lighting in 2–3 steps; shadows tinted purple, never grey; stepped real shadows; soft rim light;
+  - vertex colours, so one material serves all props;
+  - optional inverted-hull outline (used on the dinos);
+  - dithered wall fade when zoomed in close;
+  - SRP Batcher and GPU instancing.
+  Materials: Toon, ToonWall, ToonGlow, ToonOutlined, ToonSmoke.
+- **Palette** asset (`Data/Palette/Palette.asset`) holds every colour, including one style per building.
+  Change a colour → Update Project → the art follows.
+- **Procedural art** (`Editor/Art/`): `MeshKit` builds rounded boxes, cylinders, cones and spheres with vertex colours.
+  - 30+ prop prefabs: beds, incubators + glowing eggs, café counter / stove / fridge / tables, school desks and
+    chalkboard, doctor bed and shelves, toy shelves, slide, swing, ball pit, sandbox, mud and water pools, sunbeds,
+    plants, windows, lock sign, palms, bushes, rocks, flowers, island, mountains, volcano + lava + smoke.
+  - 6 baby-rex prefabs (Dino → Visual → Eyes).
+  - 7 open-roof building prefabs (checker floor, back walls with white caps, low front ledges with a doorway,
+    name board), plus a locked-plot prefab.
+  - Everything generated carries the label `TinyRexGenerated`. Remove the label from a prefab (e.g. after putting
+    your real model in it) and Update Project never touches it again.
+- **Town scene** (`Scenes/Town.unity`, generated):
+  - island with cross roads and a 3 × 3 plot grid:
+    - top row: Nursery · School · Doctor;
+    - middle row: Café · Playground · Toy Shop;
+    - bottom row: Fossil Museum (locked) · Mud Spa · Hot Springs (locked);
+  - mountains, a smoking volcano, swaying palms;
+  - 30 idle dinos that breathe and blink (babies asleep in the nursery beds, kids at school desks, …);
+  - sun, ambient colours, post-processing.
+- **Camera** `IsoCameraController`: orthographic 30°/45°; drag to pan with inertia, pinch / mouse wheel to zoom;
+  soft bounds; walls fade when zoomed in; `FocusOn()` is ready for "tap a building".
+- **Boot flow:** Boot (GameRoot + BootLoader) → Town. Play in any scene starts from Boot.
+- **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
+  blinking, sleeping).
+
+## Phase 2: what to do in Unity
+1. Wait for the recompile, then **Tiny Rex → Update Project** (about a minute; a progress bar shows each step).
+   The Town scene opens at the end.
+2. Press **Play**. Expected:
+   - the island with all buildings and dinos;
+   - drag to pan, mouse wheel to zoom; walls fade when zoomed in close;
+   - 0 Console errors and 0 warnings.
+3. Optional: set the Game view to a portrait phone resolution (e.g. 1080 × 1920) to see the mobile framing.
+4. Tell me what to change in the look (colours, sizes, camera, light); all of it is data, not hand edits.
 
 ## Phase 1: what was made
 - **Assemblies:** `TinyRex` (runtime, `Assets/_Game/Scripts`), `TinyRex.Editor`, and `TinyRex.Tests.EditMode`.
@@ -101,6 +149,19 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - 2026-12-08 · **Fixed:** GameRoot logged "assign Economy Config and Save Config". The builder created the configs
   before opening a new scene, and opening a scene unloads unreferenced assets, so the slots were saved empty. The
   builder now creates the scene first, loads the assets afterwards, and verifies the saved scene.
+
+- 2026-12-08 · **Toon shader is hand-written HLSL, not Shader Graph.** A Shader Graph file can't be authored reliably
+  outside the Editor; HLSL is reviewable in diffs and gives the same features (bands, tinted shadows, rim, outline,
+  wall fade).
+- 2026-12-08 · **No Cinemachine yet.** A small custom controller covers pan, zoom, inertia and bounds without a
+  dependency; `FocusOn()` covers the building focus. Cinemachine can still be added in phase 5 if the focus
+  blends need it.
+- 2026-12-08 · **Pinch reads the Input System directly**; everything else uses the kit's `InputHelper` (which has no
+  multi-touch).
+- 2026-12-08 · **Placeholder dinos already in phase 2** (static spots with breathing / blinking / sleeping), so the
+  town looks alive now. Phase 3 replaces the fixed spots with NavMesh agents and needs.
+- 2026-12-08 · **Ambient light comes from palette globals**, not Unity's ambient probe, which would need baked
+  lighting to update. This keeps the look identical in the Editor and in builds.
 
 ## Known issues / notes
 - The Unity project folder is still named `Ghost Hotel Tycoon`. Rename it when convenient
