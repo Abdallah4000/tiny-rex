@@ -36,6 +36,10 @@ namespace TinyRex.UI
         public Sprite hand;
         public Sprite briefcase;
         public Sprite play;
+        [Tooltip("Pip the guide's portrait (dialogue box and quest tracker).")]
+        public Sprite guide;
+        [Tooltip("Outline ring for highlights and portraits.")]
+        public Sprite ring;
         [Tooltip("Need icons in NeedType order: Sleep, Food, Fun, Learning, Health, Hygiene.")]
         public Sprite[] needs = new Sprite[6];
 

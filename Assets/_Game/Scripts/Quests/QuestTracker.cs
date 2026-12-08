@@ -1,0 +1,85 @@
+using System;
+using TinyRex.Buildings;
+using TinyRex.Core;
+using TinyRex.Dinos;
+using TinyRex.Economy;
+using TinyRex.Town;
+
+namespace TinyRex.Quests
+{
+    /// <summary>Published when a quest reward is claimed and the next quest begins.</summary>
+    public readonly struct QuestAdvanced
+    {
+        public readonly int Index;
+        public QuestAdvanced(int index) => Index = index;
+    }
+
+    /// <summary>
+    /// Quest progress (plain C#, tested). Progress is read from the town's state every time, so it can't get out of
+    /// sync: e.g. "Nursery level 10" is simply the Nursery's level. Only "collect N times" uses a counter in the save.
+    /// </summary>
+    public sealed class QuestTracker
+    {
+        private readonly QuestChain chain;
+        private readonly TownModel town;
+        private readonly Func<SaveData> data;
+        private readonly EventBus bus;
+
+        public QuestTracker(QuestChain chain, TownModel town, Func<SaveData> data, EventBus bus)
+        {
+            this.chain = chain;
+            this.town = town;
+            this.data = data;
+            this.bus = bus;
+        }
+
+        public QuestChain Chain => chain;
+        public int Index => data().questIndex;
+        public QuestStep Current => chain != null && Index < chain.steps.Count ? chain.steps[Index] : null;
+        public bool AllDone => Current == null;
+        public bool IsComplete => Current != null && Progress(Current) >= Target(Current);
+
+        public static int Target(QuestStep q) => q.goal == QuestGoal.UnlockBuilding || q.goal == QuestGoal.HireManager ? 1 : Math.Max(1, q.target);
+
+        public int Progress(QuestStep q)
+        {
+            BuildingState b = string.IsNullOrEmpty(q.buildingId) ? null : town.Get(q.buildingId);
+            switch (q.goal)
+            {
+                case QuestGoal.HatchDinos: return data().nextDinoId - 1;
+                case QuestGoal.CollectTimes: return data().collects;
+                case QuestGoal.BuildingLevel: return b != null ? b.Level : 0;
+                case QuestGoal.UnlockBuilding: return b != null && b.Unlocked ? 1 : 0;
+                case QuestGoal.HireManager: return b != null && b.HasManager ? 1 : 0;
+                case QuestGoal.TownLevel: return town.TownLevel;
+                case QuestGoal.OwnDinos: return town.Dinos.Count;
+                case QuestGoal.AdultDinos: return Count(d => d.IsAdult);
+                case QuestGoal.WorkerDinos: return Count(d => d.HasJob);
+                default: return 0;
+            }
+        }
+
+        private int Count(Func<DinoState, bool> match)
+        {
+            int n = 0;
+            foreach (DinoState d in town.Dinos.All) if (match(d)) n++;
+            return n;
+        }
+
+        /// <summary>The building the current quest is about (or null).</summary>
+        public BuildingState FocusBuilding(QuestStep q) => q == null || string.IsNullOrEmpty(q.buildingId) ? null : town.Get(q.buildingId);
+
+        /// <summary>Gives the reward and starts the next quest. False if the quest isn't complete.</summary>
+        public bool Claim()
+        {
+            QuestStep q = Current;
+            if (q == null || !IsComplete) return false;
+            if (q.rewardCoins > 0) town.Wallet.Add(CurrencyType.Coins, q.rewardCoins);
+            if (q.rewardGems > 0) town.Wallet.Add(CurrencyType.Gems, q.rewardGems);
+            if (q.rewardEggs > 0) town.Wallet.Add(CurrencyType.Eggs, q.rewardEggs);
+            data().questIndex++;
+            bus?.Publish(new QuestAdvanced(data().questIndex));
+            return true;
+        }
+    }
+}

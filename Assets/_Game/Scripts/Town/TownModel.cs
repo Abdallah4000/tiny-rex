@@ -162,6 +162,7 @@ namespace TinyRex.Town
             if (b == null || b.Save.pending.IsZero) return BigNumber.Zero;
             BigNumber amount = b.Save.pending;
             b.Save.pending = BigNumber.Zero;
+            data().collects++;
             Wallet.Add(CurrencyType.Coins, amount);
             bus?.Publish(new CoinsCollected(id, amount));
             return amount;

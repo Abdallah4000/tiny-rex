@@ -125,6 +125,27 @@ namespace TinyRex.EditorTools
                 c.Fill(p => Sdf.RoundRect(p, V(64, 58), V(10, 9), 3), gold);
             });
 
+            skin.ring = Sprite("Ring", 128, 128, 0, c => c.Fill(p => Mathf.Abs(Sdf.Circle(p, V(64, 64), 56)) - 6f, Color.white));
+            var palette = AssetDatabase.LoadAssetAtPath<TinyRex.Town.Palette>(TinyRexProjectSetup.PalettePath);
+            Color body = palette.guideBody, light = ArtKit.Shade(body, 0.3f), hat = palette.guideHat, band = palette.guideHatBand;
+            skin.guide = Sprite("GuidePortrait", 128, 128, 0, c =>
+            {
+                c.Fill(p => Sdf.Circle(p, V(64, 54), 47), ArtKit.Shade(body, -0.2f));                 // head shade
+                c.Fill(p => Sdf.Circle(p, V(64, 57), 44), body);                                      // head
+                c.Fill(p => Sdf.Ellipse(p, V(64, 36), V(34, 20)), light);                             // snout
+                c.Fill(p => Sdf.Arc(p, V(64, 40), 14, 200f, 340f, 2.5f), ink);                      // smile
+                foreach (float x in new[] { 30f, 98f }) c.Fill(p => Sdf.Ellipse(p, V(x, 42), V(9, 6)), palette.dinoCheek);
+                foreach (float x in new[] { 46f, 82f })
+                {
+                    c.Fill(p => Sdf.Ellipse(p, V(x, 62), V(12, 14)), Color.white);
+                    c.Fill(p => Sdf.Ellipse(p, V(x + 1, 61), V(7.5f, 9)), ink);
+                    c.Fill(p => Sdf.Circle(p, V(x + 4, 66), 3f), Color.white);
+                }
+                c.Fill(p => Sdf.Ellipse(p, V(64, 92), V(60, 11)), ArtKit.Shade(hat, -0.15f));        // brim
+                c.Fill(p => Mathf.Max(Sdf.Ellipse(p, V(64, 96), V(36, 28)), 94f - p.y), hat);        // dome
+                c.Fill(p => Sdf.RoundRect(p, V(64, 98), V(36, 5), 3), band);                         // band
+            });
+
             skin.needs = new[]
             {
                 Sprite("NeedSleep", 128, 128, 0, c => { c.Fill(p => Sdf.Circle(p, V(64, 64), 50), Color.white); c.Fill(p => Sdf.Circle(p, V(88, 82), 42), Color.white, true); }),

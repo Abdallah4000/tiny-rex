@@ -86,7 +86,13 @@ namespace TinyRex.CameraControl
             float dt = Time.unscaledDeltaTime;
             if (!HandlePinch()) HandlePointer(dt);
 
-            if (!pressed)
+            if (dragging) flying = false;
+            if (flying)
+            {
+                focus = Vector3.Lerp(focus, flyTarget, 1f - Mathf.Exp(-flySpeed * dt));
+                if ((focus - flyTarget).sqrMagnitude < 0.01f) flying = false;
+            }
+            else if (!pressed)
             {
                 focus += velocity * dt;
                 velocity *= Mathf.Exp(-inertiaDamping * dt);
@@ -101,12 +107,24 @@ namespace TinyRex.CameraControl
             Apply();
         }
 
-        /// <summary>Smoothly moves the view to a point (used later for "tap a building to focus").</summary>
+        /// <summary>Smoothly flies the view to a point (building focus, Pip's guidance). A drag cancels the flight.</summary>
         public void FocusOn(Vector3 worldPoint, float? newZoom = null)
         {
-            velocity = (worldPoint - focus) * inertiaDamping;
+            flyTarget = new Vector3(worldPoint.x, 0f, worldPoint.z);
+            flying = true;
+            velocity = Vector3.zero;
             if (newZoom.HasValue) targetZoom = newZoom.Value;
         }
+
+        /// <summary>True while the camera is flying to a focus point.</summary>
+        public bool IsFlying => flying;
+
+        [Header("Focus flight")]
+        [Tooltip("How quickly the camera flies to a focus point (higher = faster).")]
+        [Min(0.5f)] [SerializeField] private float flySpeed = 4f;
+
+        private Vector3 flyTarget;
+        private bool flying;
 
         private void HandlePointer(float dt)
         {

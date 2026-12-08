@@ -1,0 +1,21 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TinyRex.Quests
+{
+    /// <summary>Pip's guided quest chain, in order. Asset: Data/Quests/QuestChain.asset.</summary>
+    [CreateAssetMenu(fileName = "QuestChain", menuName = "Tiny Rex/Quest Chain")]
+    public sealed class QuestChain : ScriptableObject
+    {
+        [Tooltip("Name of the guide dino.")]
+        public string guideName = "Pip";
+
+        [Tooltip("Pip's very first words on a new game.")]
+        [TextArea(1, 3)] public string[] welcome = new string[0];
+
+        [Tooltip("What Pip says after the last quest.")]
+        [TextArea(1, 3)] public string[] finished = new string[0];
+
+        public List<QuestStep> steps = new List<QuestStep>();
+    }
+}

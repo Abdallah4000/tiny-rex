@@ -167,6 +167,29 @@ namespace TinyRex.Tests
         }
 
         [Test]
+        public void Quests_TrackProgress_PayRewards_AndAdvance()
+        {
+            var chain = ScriptableObject.CreateInstance<TinyRex.Quests.QuestChain>();
+            chain.steps.Add(new TinyRex.Quests.QuestStep { title = "Hatch", goal = TinyRex.Quests.QuestGoal.HatchDinos, target = 1, rewardGems = 5 });
+            chain.steps.Add(new TinyRex.Quests.QuestStep { title = "Level", goal = TinyRex.Quests.QuestGoal.BuildingLevel, buildingId = "nursery", target = 2, rewardCoins = 50 });
+            var quests = new TinyRex.Quests.QuestTracker(chain, town, () => data, null);
+
+            Assert.IsFalse(quests.IsComplete);
+            Assert.IsFalse(quests.Claim(), "Can't claim before the goal is reached.");
+            town.Dinos.Hatch();
+            Assert.IsTrue(quests.IsComplete);
+            Assert.IsTrue(quests.Claim());
+            Assert.AreEqual(5, wallet.Get(CurrencyType.Gems).ToDouble(), 1e-9);
+            Assert.AreEqual("Level", quests.Current.title);
+            Assert.AreEqual(1, quests.Progress(quests.Current));
+
+            wallet.Add(CurrencyType.Coins, 10);
+            town.TryUpgrade("nursery", 1);
+            Assert.IsTrue(quests.Claim());
+            Assert.IsTrue(quests.AllDone);
+        }
+
+        [Test]
         public void EggPrice_RisesWithEachPurchase()
         {
             BigNumber first = town.Dinos.EggCoinPrice;

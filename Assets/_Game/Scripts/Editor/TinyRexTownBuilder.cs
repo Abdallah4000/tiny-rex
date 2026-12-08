@@ -167,6 +167,8 @@ namespace TinyRex.EditorTools
             tso.FindProperty("ui").objectReferenceValue = ui;
             tso.FindProperty("dinoRoot").objectReferenceValue = dinoRoot;
             tso.FindProperty("tapSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UISkin>(UiArt.SkinPath)?.click;
+            tso.FindProperty("questChain").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TinyRex.Quests.QuestChain>(GameDataBuilder.QuestChainPath);
+            tso.FindProperty("guidePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DinoArt.GuidePath);
             SerializedProperty list = tso.FindProperty("buildings");
             list.arraySize = views.Count;
             for (int i = 0; i < views.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = views[i];

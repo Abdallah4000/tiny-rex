@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TinyRex.Buildings;
 using TinyRex.Dinos;
+using TinyRex.Quests;
 using TinyRex.Town;
 using UnityEditor;
 using UnityEngine;
@@ -77,6 +78,93 @@ namespace TinyRex.EditorTools
             EditorUtility.SetDirty(catalog);
 
             BuildSpecies();
+            BuildQuests();
+        }
+
+        public const string QuestChainPath = "Assets/_Game/Data/Quests/QuestChain.asset";
+
+        private static QuestStep Q(string title, QuestGoal goal, string building, int target, string[] intro, string done,
+            double coins = 0, int gems = 0, int eggs = 0) => new QuestStep
+        {
+            title = title, goal = goal, buildingId = building, target = target, intro = intro, done = done,
+            rewardCoins = coins, rewardGems = gems, rewardEggs = eggs,
+        };
+
+        /// <summary>Pip's quest chain (created once; edit the asset to change words, order or rewards).</summary>
+        private static void BuildQuests()
+        {
+            ArtKit.EnsureFolder("Assets/_Game/Data/Quests");
+            var chain = LoadOrCreate<QuestChain>(QuestChainPath, out bool created);
+            if (!created) return;
+            chain.guideName = "Pip";
+            chain.welcome = new[]
+            {
+                "Hi there! I'm Pip, the keeper of Dino Town.",
+                "This sleepy little island could become the happiest dino town ever. Let me show you around!",
+            };
+            chain.finished = new[]
+            {
+                "You built an amazing Dino Town! I'm so proud of you.",
+                "New places are coming soon. Until then, keep growing your town!",
+            };
+            chain.steps = new List<QuestStep>
+            {
+                Q("Hatch your first egg", QuestGoal.HatchDinos, "nursery", 1,
+                    new[] { "Every great town starts with a tiny egg, and we have one waiting in the Nursery!", "Tap the egg button below to hatch it." },
+                    "A new friend! Welcome to Dino Town, little one!", coins: 50),
+                Q("Collect coins at the Nursery", QuestGoal.CollectTimes, "nursery", 1,
+                    new[] { "The Nursery earns coins all by itself. They pile up above it.", "Tap the Nursery to collect them!" },
+                    "Ka-ching! Coins pay for everything in town.", gems: 5),
+                Q("Upgrade the Nursery to level 3", QuestGoal.BuildingLevel, "nursery", 3,
+                    new[] { "Upgrades make a building earn more.", "Tap the Nursery, then press Upgrade." },
+                    "Look at those coins roll in!", coins: 100),
+                Q("Upgrade the Nursery to level 10", QuestGoal.BuildingLevel, "nursery", 10,
+                    new[] { "Let's keep going! At level 10 you can hire a manager.", "Tap the Nursery and keep upgrading." },
+                    "Level 10! You're a natural.", eggs: 1),
+                Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
+                    new[] { "I found you another egg! Hatch it in the egg menu.", "You can buy more eggs there with coins, too." },
+                    "Two dinos! It's getting lively.", coins: 200),
+                Q("Hire the Nursery manager", QuestGoal.HireManager, "nursery", 1,
+                    new[] { "Managers collect coins for you, even while you're away.", "Open the Nursery and hire one!" },
+                    "Now the Nursery earns while you sleep.", gems: 10),
+                Q("Open the Trike Café", QuestGoal.UnlockBuilding, "cafe", 1,
+                    new[] { "Our babies are getting hungry!", "Tap the empty plot next to the Nursery to build the Trike Café." },
+                    "Yum! Dinos will walk there when they're hungry.", eggs: 1),
+                Q("Upgrade the Café to level 5", QuestGoal.BuildingLevel, "cafe", 5,
+                    new[] { "More tables, more snacks, more coins!", "Tap the Café and upgrade it." },
+                    "Great food, happy dinos.", coins: 500),
+                Q("Reach town level 3", QuestGoal.TownLevel, "playground", 3,
+                    new[] { "Every 10 building levels raise the town level.", "At town level 3 we can build a Playground right here!" },
+                    "Town level 3! Time to play.", gems: 15),
+                Q("Open the Playground", QuestGoal.UnlockBuilding, "playground", 1,
+                    new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "Tap the plot in the middle of town to build the Playground." },
+                    "Wheee! Listen to them laugh.", eggs: 1),
+                Q("Raise a grown-up dino", QuestGoal.AdultDinos, "nursery", 1,
+                    new[] { "Babies grow up when they can sleep, eat and play.", "Keep the buildings open and they'll look after themselves. It takes a few minutes." },
+                    "Our first grown-up! So proud!", coins: 1000),
+                Q("Give a dino a job", QuestGoal.WorkerDinos, "", 1,
+                    new[] { "Grown-ups love to work. Each worker makes a building earn more.", "Tap Jobs and pick a building for them." },
+                    "Hard at work! Income is up.", gems: 20),
+                Q("Hire the Café manager", QuestGoal.HireManager, "cafe", 1,
+                    new[] { "Let's make the Café run by itself too.", "Upgrade it to level 10, then hire the manager." },
+                    "Two managers! You're a real town boss.", eggs: 2),
+                Q("Open Dino School", QuestGoal.UnlockBuilding, "school", 1,
+                    new[] { "Smart dinos are happy dinos.", "Let's build the School next to the Nursery." },
+                    "Class is in session!", gems: 25),
+                Q("Have 6 dinos", QuestGoal.OwnDinos, "nursery", 6,
+                    new[] { "The more dinos, the busier the town.", "Let's have six! Hatch eggs in the egg menu." },
+                    "Six friends! Dino Town is really growing.", coins: 3000),
+                Q("Open the Dino Doctor", QuestGoal.UnlockBuilding, "doctor", 1,
+                    new[] { "Even dinos need a check-up sometimes.", "The Doctor goes on the right side of town." },
+                    "Healthy and happy!", eggs: 2),
+                Q("Open the Toy Shop", QuestGoal.UnlockBuilding, "toyshop", 1,
+                    new[] { "Toys mean fun, and fun means coins!" },
+                    "So many toys!", gems: 30),
+                Q("Open the Mud Spa", QuestGoal.UnlockBuilding, "mudspa", 1,
+                    new[] { "After a long day, nothing beats a warm mud bath." },
+                    "Ahh. Everyone's relaxing.", eggs: 3),
+            };
+            EditorUtility.SetDirty(chain);
         }
 
         private static BuildingDefinition Def(string id, string name, string desc, int px, int pz, NeedType need, double unlockCost, int townLevel,

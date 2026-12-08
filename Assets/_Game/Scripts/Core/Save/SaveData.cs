@@ -36,6 +36,14 @@ namespace TinyRex.Core
         public long boostEndUtcTicks;
         public long lastFreeEggUtcTicks;
         public int tutorialStep;
+        /// <summary>Index of Pip's current quest.</summary>
+        public int questIndex;
+        /// <summary>Highest quest index whose intro dialogue was shown (−1 = none yet).</summary>
+        public int questIntroSeen = -1;
+        /// <summary>Pip's welcome was shown.</summary>
+        public bool welcomeSeen;
+        /// <summary>Times the player collected coins from a building (for quests).</summary>
+        public int collects;
         public bool starterGiftGiven;
         public SettingsSave settings = new SettingsSave();
     }

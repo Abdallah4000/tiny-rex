@@ -81,6 +81,12 @@ namespace TinyRex.Town
         public Color eyeWhite = Hex("#FFFFFF");
         public Color eyePupil = Hex("#2B2333");
 
+        [Header("Pip the guide")]
+        public Color guideBody = Hex("#5CC9A0");
+        public Color guideHat = Hex("#E3B96B");
+        public Color guideHatBand = Hex("#8A5A3A");
+        public Color guideScarf = Hex("#F2665A");
+
         [Header("Buildings")]
         public List<BuildingStyle> buildings = new List<BuildingStyle>
         {

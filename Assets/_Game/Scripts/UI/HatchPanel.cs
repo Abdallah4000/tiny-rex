@@ -19,6 +19,8 @@ namespace TinyRex.UI
         private DinoState pending;
         private float wobble = -1f;
 
+        public RectTransform HatchButton => (RectTransform)hatch.transform;
+
         public HatchPanel(UIRoot root) : base(root, "Hatch", true)
         {
             RectTransform body = MakeCard("Hatch an egg", 1180f, false, out _);

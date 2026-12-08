@@ -5,6 +5,7 @@ using TinyRex.CameraControl;
 using TinyRex.Core;
 using TinyRex.Dinos;
 using TinyRex.Economy;
+using TinyRex.Quests;
 using TinyRex.UI;
 using UnityEngine;
 
@@ -29,6 +30,13 @@ namespace TinyRex.Town
         [Tooltip("Optional one-shot sound when a building is tapped.")]
         [SerializeField] private AudioClip tapSound;
 
+        [Header("Guide")]
+        [Tooltip("Pip's quest chain.")]
+        [SerializeField] private QuestChain questChain;
+
+        [Tooltip("Pip's 3D model (Prefabs/Dinos/Dino_Guide).")]
+        [SerializeField] private GameObject guidePrefab;
+
         private readonly Dictionary<string, bool[]> stationBusy = new Dictionary<string, bool[]>();
         private readonly Dictionary<string, DinoAgent> agents = new Dictionary<string, DinoAgent>();
         private SaveService saveService;
@@ -42,6 +50,9 @@ namespace TinyRex.Town
         public SaveData SaveData => saveService.Data;
         public IReadOnlyCollection<DinoAgent> Agents => agents.Values;
         public IReadOnlyList<BuildingView> BuildingViews => buildings;
+        public QuestTracker Quests { get; private set; }
+        public GuideAgent Guide { get; private set; }
+        public IsoCameraController CameraController => cameraController;
 
         private void Start()
         {
@@ -59,6 +70,13 @@ namespace TinyRex.Town
 
             foreach (BuildingView v in buildings) v.Refresh(Model.Get(v.Id));
             foreach (DinoState d in Model.Dinos.All) Spawn(d);
+
+            Quests = new QuestTracker(questChain, Model, () => saveService.Data, Bus);
+            var guideGo = new GameObject("Pip (guide)");
+            guideGo.transform.SetParent(dinoRoot != null ? dinoRoot : transform, false);
+            Guide = guideGo.AddComponent<GuideAgent>();
+            BuildingState home = Quests.FocusBuilding(Quests.Current) ?? FindNursery();
+            Guide.Init(this, guidePrefab, home != null ? layout.OutsideDoor(home.Def) + Vector3.right * 1.2f : Vector3.zero);
 
             Bus.Subscribe<DinoHatched>(OnHatched);
             Bus.Subscribe<DinoGrewUp>(OnGrew);

@@ -50,6 +50,11 @@ namespace TinyRex.UI
 
         public HudPanel Hud => hud;
         public BuildingPanel BuildingPanel => building;
+        public bool HatchPanelOpen => hatch != null && hatch.IsOpen;
+        public RectTransform HatchActionButton => hatch.HatchButton;
+        public bool UnlockPanelOpen => unlock != null && unlock.IsOpen;
+        public RectTransform UnlockBuildButton => unlock.BuildButton;
+        private GuideDialog guideDialog;
 
         /// <summary>True while a modal window covers the town (taps don't reach buildings).</summary>
         public bool BlocksWorld
@@ -91,8 +96,9 @@ namespace TinyRex.UI
             settings = Add(new SettingsPanel(this));
             boost = Add(new BoostPopup(this));
             offline = Add(new OfflinePopup(this));
+            guideDialog = Add(new GuideDialog(this));
             fx = new FxLayer(this);
-            tutorial = new Tutorial(this);
+            tutorial = new Tutorial(this, guideDialog);
 
             toast = Ui.Label(TopLayer, "", 44, Color.white, TextAnchor.MiddleCenter, true, true);
             toast.rectTransform.At(0.5f, 1f, new Vector2(0f, -330f), new Vector2(980f, 90f));
@@ -138,9 +144,10 @@ namespace TinyRex.UI
         }
 
         // ---------- opening things ----------
+        /// <summary>Closes every window except Pip's dialogue (which closes itself when finished).</summary>
         public void CloseAll()
         {
-            foreach (Panel p in panels) if (p.Modal && p.IsOpen) p.Close();
+            foreach (Panel p in panels) if (p.Modal && p.IsOpen && p != guideDialog) p.Close();
         }
 
         public void ShowBuilding(BuildingState b)

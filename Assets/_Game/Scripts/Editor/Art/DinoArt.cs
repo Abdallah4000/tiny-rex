@@ -54,12 +54,51 @@ namespace TinyRex.EditorTools
             const string gold = "Dino_GoldenRex", goldPath = Folder + "/" + gold + ".prefab";
             made.Add(goldPath);
             if (!ArtKit.IsUserOwned(goldPath)) BuildOne(p, "Rex", gold, goldPath, p.eggGlow);
+
+            // Pip the guide: teal rex with an explorer hat, a red scarf and a little backpack.
+            made.Add(GuidePath);
+            ArtKit.Overrides.EnsureRow("Dino_Guide");
+            if (!ArtKit.IsUserOwned(GuidePath)) BuildGuide(p);
             // Remove old generated dino prefabs that are no longer produced (e.g. the earlier Dino_0 … Dino_5).
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { Folder }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!made.Contains(path) && !ArtKit.IsUserOwned(path)) AssetDatabase.DeleteAsset(path);
             }
+        }
+
+        public const string GuidePath = Folder + "/Dino_Guide.prefab";
+
+        private static void BuildGuide(Palette p)
+        {
+            ModelOverride ov = ArtKit.Overrides.Find("Dino_Guide");
+            MeshKit kit = Body("Rex", p, p.guideBody, out Vector3 eyePos);
+            if (ov != null && ov.model != null)
+            {
+                Mesh probe = kit.ToMesh("probe");
+                GameObject custom = ArtKit.FittedModel("Dino_Guide", ov, probe.bounds);
+                Object.DestroyImmediate(probe);
+                custom.transform.GetChild(0).name = "Visual";
+                Wire(custom, custom.transform.GetChild(0), null);
+                ArtKit.SavePrefab(custom, GuidePath);
+                return;
+            }
+            kit.Cylinder(V(0, 1.8f, 0.12f), 0.62f, 0.6f, 0.05f, p.guideHat, sides: 24)              // hat brim
+               .Sphere(V(0, 1.86f, 0.12f), V(0.38f, 0.3f, 0.38f), p.guideHat)                       // hat dome
+               .Cylinder(V(0, 1.82f, 0.12f), 0.385f, 0.385f, 0.1f, p.guideHatBand, sides: 24)        // band
+               .Cylinder(V(0, 1.0f, 0.02f), 0.47f, 0.43f, 0.16f, p.guideScarf, sides: 20)            // scarf
+               .RoundedBox(V(0.22f, 0.86f, 0.4f), V(0.14f, 0.3f, 0.06f), 0.03f, p.guideScarf, Quaternion.Euler(0, 0, 12f), 2)
+               .RoundedBox(V(0, 0.86f, -0.5f), V(0.5f, 0.52f, 0.28f), 0.1f, p.guideHatBand)         // backpack
+               .RoundedBox(V(0, 0.98f, -0.62f), V(0.42f, 0.12f, 0.08f), 0.03f, p.guideHat, segments: 2);
+            Mesh mesh = ArtKit.SaveMesh(kit.ToMesh("Dino_Guide"), "Dino_Guide");
+            Mesh eyes = ArtKit.SaveMesh(Eyes(p, 1f).ToMesh("DinoEyes_Rex"), "DinoEyes_Rex");
+            var root = new GameObject("Dino_Guide");
+            GameObject visual = ArtKit.MeshObject("Visual", mesh, ArtKit.Outlined, root.transform);
+            GameObject eyeGo = ArtKit.MeshObject("Eyes", eyes, ArtKit.Flat, visual.transform);
+            eyeGo.transform.localPosition = eyePos;
+            Wire(root, visual.transform, eyeGo.transform);
+            root.transform.localScale = Vector3.one * 1.1f;
+            ArtKit.SavePrefab(root, GuidePath);
         }
 
         private static void BuildOne(Palette p, string species, string name, string path, Color body)

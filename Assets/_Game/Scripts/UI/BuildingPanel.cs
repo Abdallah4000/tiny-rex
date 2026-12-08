@@ -22,6 +22,7 @@ namespace TinyRex.UI
         private int amountIndex;
 
         public Button UpgradeButton => upgrade;
+        public Button HireButton => hire;
         public BuildingState Current => b;
 
         public BuildingPanel(UIRoot root) : base(root, "Building", true)

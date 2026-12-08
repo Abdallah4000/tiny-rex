@@ -14,6 +14,8 @@ namespace TinyRex.UI
         private readonly Button build;
         private BuildingState b;
 
+        public RectTransform BuildButton => (RectTransform)build.transform;
+
         public UnlockPanel(UIRoot root) : base(root, "Unlock", true)
         {
             RectTransform body = MakeCard("", 640f, false, out title);
