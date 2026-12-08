@@ -144,6 +144,72 @@ namespace TinyRex.UI
             return body;
         }
 
+        /// <summary>
+        /// Full-screen page (Dinos, Jobs, Shop, Settings): soft background over the whole screen, a white header bar
+        /// with the title and a close button, and the body below it. Returns the body.
+        /// </summary>
+        protected RectTransform MakeScreen(string title, out Text titleLabel, Sprite icon = null, Color? iconColor = null)
+        {
+            Rt.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            card = Ui.Node("Screen", Rt).Stretch();
+            Image page = Ui.Img(card, null, new Color(0.95f, 0.94f, 0.99f, 1f), "Page");
+            page.rectTransform.Stretch();
+            page.raycastTarget = true;
+            page.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // taps on the page don't close it
+            SetCardHome(false);
+
+            RectTransform header = Ui.Node("Header", card);
+            header.anchorMin = new Vector2(0f, 1f);
+            header.anchorMax = new Vector2(1f, 1f);
+            header.pivot = new Vector2(0.5f, 1f);
+            header.offsetMin = new Vector2(0f, -190f);
+            header.offsetMax = Vector2.zero;
+            Ui.SoftShadow(header, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.12f), 18f, 6f);
+            Ui.Img(header, null, Color.white, "Bar").rectTransform.Stretch();
+            if (icon != null)
+            {
+                Image disc = Ui.Img(header, skin.circle, iconColor ?? skin.blue, "Icon");
+                disc.rectTransform.At(0f, 0f, new Vector2(34f, 30f), new Vector2(96f, 96f));
+                Ui.Img(disc.rectTransform, icon, Color.white, "Glyph").rectTransform.Stretch(18f, 18f, 18f, 18f);
+            }
+            titleLabel = Ui.Label(header, title, 52, skin.ink, icon != null ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
+            titleLabel.rectTransform.Stretch(icon != null ? 150f : 140f, 140f, 60f, 20f);
+            Button close = Ui.Btn(header, null, skin.close, skin.grey, Close, 30);
+            ((RectTransform)close.transform).At(1f, 0f, new Vector2(-28f, 30f), new Vector2(96f, 96f));
+
+            return Ui.Node("Body", card).Stretch(28f, 28f, 214f, 30f);
+        }
+
+        /// <summary>A section title inside a vertical list (e.g. "Beds & spots", "Decorations").</summary>
+        protected Text SectionTitle(RectTransform list, string text)
+        {
+            RectTransform row = Ui.Node("Section", list);
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 74f;
+            Text t = Ui.Label(row, text, 34, skin.ink, TextAnchor.LowerLeft);
+            t.rectTransform.Stretch(12f, 12f, 4f, 10f);
+            Image line = Ui.Img(row, null, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.08f), "Line");
+            line.rectTransform.anchorMin = new Vector2(0f, 0f);
+            line.rectTransform.anchorMax = new Vector2(1f, 0f);
+            line.rectTransform.offsetMin = new Vector2(12f, 0f);
+            line.rectTransform.offsetMax = new Vector2(-12f, 4f);
+            return t;
+        }
+
+        /// <summary>A 2-column grid block inside a vertical list, sized for its number of cards.</summary>
+        protected RectTransform GridBlock(RectTransform list, int count, Vector2 cell, float spacing = 20f)
+        {
+            RectTransform grid = Ui.Node("Grid", list);
+            var g = grid.gameObject.AddComponent<GridLayoutGroup>();
+            g.cellSize = cell;
+            g.spacing = new Vector2(spacing, spacing);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 2;
+            g.childAlignment = TextAnchor.UpperCenter;
+            int rows = (count + 1) / 2;
+            grid.gameObject.AddComponent<LayoutElement>().preferredHeight = rows * cell.y + Mathf.Max(0, rows - 1) * spacing + 6f;
+            return grid;
+        }
+
         /// <summary>A text row inside a body, from the top (y = distance from the top).</summary>
         protected Text Row(RectTransform body, float y, int size, Color color, float height = 70f, TextAnchor align = TextAnchor.MiddleLeft, bool bold = false)
         {

@@ -50,6 +50,36 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Play-test 4 fixes (2026-12-09)
+- **Rooms:**
+  - A **building badge** (icon + level + a green arrow when you can afford an upgrade) floats over each open
+    room's back corner and opens the building window.
+  - Tapping inside a room opens the **Room window** on the item you touched.
+- **Room window:** sections "Beds & dino spots", "Decorations", "Walls & floor", each cheapest first.
+  A **Building Lv X** button in its header.
+- **Quest bar:** slim and full width.
+  - A finished quest celebrates **inside the bar** (green, the reward bounces, Pip wiggles) and pays out after
+    ~2.3 s, or on tap. The separate banner was removed.
+  - No more Pip "well done" dialogue interrupting play.
+- **Tutorial flow:**
+  - When the next step is about the place whose window is open, it starts quietly in place: no flight and no
+    talk, so the player never has to go away and back.
+  - "Raise a grown-up dino" is removed (growing happens by itself; Pip says so when the Playground opens).
+  - "Give a dino a job" moved later. Quest chain v5.
+- **Pointer:** building steps point at the building badge; the town shows only the bouncing arrow (no ring).
+- **Fog:**
+  - Two fluffy cumulus banks per plot with shaded undersides; they drift slightly while resting.
+  - When a place becomes reachable, the two banks part sideways and float away (2.2 s).
+- **Hatching:** fallbacks so the screen is never white when its art is missing (run Update Project to get the
+  sky and nest).
+- **Full-screen pages** (`Panel.MakeScreen`, `SectionTitle`, `GridBlock`):
+  - **Dinos / Jobs:** portraits centred on their discs.
+  - **Shop:** Eggs / Boosts / Gems sections with picture cards and your gem balance.
+  - **Settings:** Pip + the game name, on/off switches, link rows, a red reset row.
+- **Smaller UI** (`UIRoot.uiScaleDown` 1.1).
+- **Toast:** white pill with a coloured icon that bounces in under the quest bar; red for errors.
+- **Smaller coin bubbles.** Birds removed (14 butterflies instead).
+
 ## Play-test 3 fixes + town life (2026-12-08)
 - **Taps:** tapping a room opens the building window; only an empty dashed slot opens the room window.
   The pointer arrow stands on the ground ring, below the coin bubble.

@@ -34,7 +34,7 @@ namespace TinyRex.UI
 
         public DinosPanel(UIRoot root) : base(root, "Dinos", true)
         {
-            RectTransform body = MakeCard("Dinos", 1500f, false, out title);
+            RectTransform body = MakeScreen("Dinos", out title, skin.dino, skin.blue);
             RectTransform viewport = Ui.Node("Viewport", body).Stretch();
             viewport.gameObject.AddComponent<RectMask2D>();
             var vpImg = viewport.gameObject.AddComponent<Image>();
@@ -87,7 +87,7 @@ namespace TinyRex.UI
                 return;
             }
 
-            SetText(title, assignTo != null ? $"Hire for {assignTo.Def.displayName}" : jobsOnly ? "Jobs" : "Dinos");
+            SetText(title, assignTo != null ? $"Hire for {assignTo.Def.displayName}" : jobsOnly ? "Jobs" : $"Dinos ({model.Dinos.Count})");
             var list = new List<DinoState>(model.Dinos.All);
             list.Sort((a, b) => Score(b).CompareTo(Score(a)));
             foreach (DinoState d in list)
@@ -112,8 +112,9 @@ namespace TinyRex.UI
             Image disc = Ui.Img(parent, skin.circle, new Color(tint.r, tint.g, tint.b, 0.28f), "Disc");
             disc.rectTransform.At(0f, 0.5f, pos, new Vector2(size, size));
             Sprite portrait = d.Species != null ? d.Species.Portrait(d.Save.variant) : null;
-            Image icon = Ui.Img(parent, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Portrait");
-            icon.rectTransform.At(0f, 0.5f, pos + new Vector2(-12f, 6f), new Vector2(size + 24f, size + 24f));
+            // the portrait sits centred on its disc, a little bigger so the head pops out of the circle
+            Image icon = Ui.Img(disc.rectTransform, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Portrait");
+            icon.rectTransform.At(0.5f, 0.5f, new Vector2(0f, 8f), new Vector2(size * 1.12f, size * 1.12f));
         }
 
         private RowView MakeRow(DinoState d)

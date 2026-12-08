@@ -32,10 +32,9 @@ namespace TinyRex.UI
 
         private readonly UIRoot root;
         private readonly GuideDialog dialog;
-        private readonly QuestRewardPanel reward;
         private readonly QuestHud hud;
         private readonly Highlighter pointer;
-        private bool cheeredForCurrent, rewardShown, finishedSaid;
+        private bool rewardShown, finishedSaid;
         private float completeTimer;
 
         private TownView Town => root.Town;
@@ -44,12 +43,11 @@ namespace TinyRex.UI
         private QuestTracker Quests => root.Town.Quests;
         private string GuideName => Quests.Chain != null ? Quests.Chain.guideName : "Pip";
 
-        public Tutorial(UIRoot root, GuideDialog dialog, QuestRewardPanel reward)
+        public Tutorial(UIRoot root, GuideDialog dialog)
         {
             this.root = root;
             this.dialog = dialog;
-            this.reward = reward;
-            hud = new QuestHud(root, Help, Help, OpenReward);
+            hud = new QuestHud(root, Help);
             pointer = new Highlighter(root);
         }
 
@@ -58,14 +56,15 @@ namespace TinyRex.UI
         public void Tick(float dt)
         {
             if (Town.Model == null || Quests == null) return;
+            if (hud.Celebrating)
+            {
+                pointer.Hide(); // the quest bar is celebrating and pays the reward by itself
+                hud.TickCelebrate(dt);
+                return;
+            }
             if (dialog.Busy)
             {
                 pointer.Hide();
-                return;
-            }
-            if (reward.IsOpen)
-            {
-                pointer.Hide(); // the banner collects itself; nothing to point at
                 return;
             }
             bool canTalk = !root.BlocksWorld; // never interrupt another window (e.g. welcome back)
@@ -94,22 +93,28 @@ namespace TinyRex.UI
 
             if (Data.questIntroSeen < Quests.Index)
             {
-                if (!canTalk) return;
+                // Same place as the window that's already open (e.g. "level 3" → "level 10" in the Nursery):
+                // just carry on there, no flight and no talk, so the player never has to go away and come back.
+                bool samePlace = IsWorkingOn(q);
+                if (!canTalk && !samePlace) return;
                 Data.questIntroSeen = Quests.Index;
-                cheeredForCurrent = rewardShown = false;
+                rewardShown = false;
                 completeTimer = 0f;
                 Town.SaveNow();
-                FlyTo(q);
-                Say(q.intro);
-                return;
+                if (!samePlace)
+                {
+                    FlyTo(q);
+                    Say(q.intro);
+                    return;
+                }
             }
 
             bool complete = Quests.IsComplete;
-            hud.Show(q, Quests.Progress(q), QuestTracker.Target(q), complete, q.free && !complete, dt);
+            hud.Show(q, Quests.Progress(q), QuestTracker.Target(q), q.free && !complete, dt);
 
-            if (complete && q.guided)
+            if (complete)
             {
-                // Guided: wait a moment (sparkle / hatch reveal), then the reward banner slides in on top.
+                // wait a moment (upgrade sparkle / hatch reveal), then the quest bar celebrates and pays out
                 pointer.Hide();
                 if (rewardShown) return;
                 completeTimer += dt;
@@ -117,16 +122,7 @@ namespace TinyRex.UI
                 OpenReward();
                 return;
             }
-
-            if (complete && !cheeredForCurrent && canTalk)
-            {
-                cheeredForCurrent = true;
-                Town.Guide?.Celebrate();
-                root.Sparkle(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero, 30);
-                Say(new[] { q.done });
-                return;
-            }
-            Point(q, complete, dt);
+            Point(q, false, dt);
         }
 
         private void Say(string[] lines)
@@ -162,11 +158,20 @@ namespace TinyRex.UI
         private void OpenReward()
         {
             QuestStep q = Quests.Current;
-            if (q == null || !Quests.IsComplete || reward.IsOpen) return;
-            rewardShown = true; // (no CloseAll: the banner never interrupts what the player is doing)
+            if (q == null || !Quests.IsComplete || hud.Celebrating) return;
+            rewardShown = true; // the quest bar celebrates in place; nothing else is interrupted
             Town.Guide?.Celebrate();
             root.Sparkle(Town.Guide != null ? Town.Guide.HeadWorld : Vector3.zero, 30);
-            reward.Show(q, WhatHappened(q), () => Claim(q));
+            hud.Celebrate(q, () => Claim(q));
+        }
+
+        /// <summary>True when the window for this quest's place is already open (building, room or hatching).</summary>
+        private bool IsWorkingOn(QuestStep q)
+        {
+            BuildingState b = Quests.FocusBuilding(q);
+            if (q.goal == QuestGoal.HatchDinos || q.goal == QuestGoal.OwnDinos) return root.HatchPanelOpen;
+            if (b == null) return false;
+            return (root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b) || (root.RoomPanel.IsOpen && root.RoomPanel.Current == b);
         }
 
         private void Claim(QuestStep q)
@@ -312,11 +317,17 @@ namespace TinyRex.UI
         {
             if (complete)
             {
-                if (root.BlocksWorld) pointer.Hide();
-                else pointer.PointAtUi(hud.ClaimRect, dt);
+                pointer.Hide(); // the quest bar celebrates by itself
                 return;
             }
             BuildingState b = TargetBuilding(q);
+            // building upgrades / manager: the floating badge over the room's corner opens that window
+            bool buildingGoal = q.goal == QuestGoal.BuildingLevel || q.goal == QuestGoal.TownLevel || q.goal == QuestGoal.HireManager;
+            if (buildingGoal && b != null && !root.BlocksWorld && b.Unlocked)
+            {
+                RectTransform badge = root.BuildingBadge(b.Id);
+                if (badge != null) { pointer.PointAtUi(badge, dt); return; }
+            }
             HudPanel hudPanel = root.Hud;
             bool panelOnB = b != null && root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b;
             switch (q.goal)
@@ -328,8 +339,10 @@ namespace TinyRex.UI
                     else pointer.Hide();
                     return;
                 case QuestGoal.WorkerDinos:
-                    if (!root.BlocksWorld) pointer.PointAtUi((RectTransform)hudPanel.JobsButton.transform, dt);
-                    else pointer.Hide();
+                    bool anyAdult = false;
+                    foreach (Dinos.DinoState d in Model.Dinos.All) if (d.IsAdult) anyAdult = true;
+                    if (anyAdult && !root.BlocksWorld) pointer.PointAtUi((RectTransform)hudPanel.JobsButton.transform, dt);
+                    else pointer.Hide(); // nothing to tap until a baby has grown up (it happens by itself)
                     return;
                 case QuestGoal.CollectTimes:
                     if (b != null && b.Pending.IsZero && !root.BlocksWorld) { pointer.Hide(); return; } // wait for coins
@@ -355,7 +368,7 @@ namespace TinyRex.UI
                         return;
                     }
                     if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.RoomButton.transform, dt); return; }
-                    break;
+                    break; // otherwise: tap the room itself (it opens the room window)
                 case QuestGoal.UnlockBuilding:
                     if (panelOnB) { pointer.PointAtUi((RectTransform)root.BuildingPanel.UpgradeButton.transform, dt); return; }
                     if (root.UnlockPanelOpen) { pointer.PointAtUi(root.UnlockBuildButton, dt); return; }

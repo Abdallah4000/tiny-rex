@@ -7,115 +7,159 @@ using UnityEngine.UI;
 namespace TinyRex.UI
 {
     /// <summary>
-    /// Quest tracker card under the top bar. Layout (left → right): Pip's face | "QUEST" + reward chip on one row,
-    /// the goal (up to two lines) below, then the progress bar + "3 / 10" and the button.
-    /// Tapping the card asks Pip how to do it; "Go" flies there; "Claim" (glowing) appears when the goal is reached.
+    /// Slim quest bar across the full width under the top bar: Pip's face | goal + thin progress | reward chip | Go.
+    /// Tapping it asks Pip for help. When the goal is reached the bar itself celebrates ("Quest complete!" turns it
+    /// green, the reward chip bounces) and pays the reward after a moment: no popup, nothing else is interrupted.
     /// </summary>
     public sealed class QuestHud
     {
-        private const float Width = 660f, Height = 250f, TextLeft = 168f;
+        private const float Height = 132f, CelebrateSeconds = 2.3f;
         private readonly UIRoot root;
-        private readonly RectTransform card;
-        private readonly Text title, progress, reward, header;
-        private readonly Image bar, rewardIcon, glow;
-        private readonly Button go, claim;
-        private float pulse;
+        private readonly RectTransform card, chip;
+        private readonly Text title, progress, reward;
+        private readonly Image bar, rewardIcon, glow, bg, face;
+        private readonly Button go;
+        private float pulse, celebrate = -1f;
+        private Action onCelebrated;
 
-        public RectTransform ClaimRect => (RectTransform)claim.transform;
         public RectTransform GoRect => (RectTransform)go.transform;
         public RectTransform CardRect => card;
+        public bool Celebrating => celebrate >= 0f;
 
-        public QuestHud(UIRoot root, Action onHelp, Action onGo, Action onClaim)
+        public QuestHud(UIRoot root, Action onHelp)
         {
             this.root = root;
             UISkin skin = root.Skin;
             card = Ui.Card(root.HudLayer, skin.card, "Quest");
-            card.At(0f, 1f, new Vector2(24f, -180f), new Vector2(Width, Height));
+            card.anchorMin = new Vector2(0f, 1f);
+            card.anchorMax = new Vector2(1f, 1f);
+            card.pivot = new Vector2(0.5f, 1f);
+            card.offsetMin = new Vector2(24f, -172f - Height);
+            card.offsetMax = new Vector2(-24f, -172f);
+            bg = card.Find("Bg").GetComponent<Image>();
             var tap = card.gameObject.AddComponent<Button>();
             tap.transition = Selectable.Transition.None;
-            tap.onClick.AddListener(() => onHelp?.Invoke());
-            card.gameObject.AddComponent<Plunkiva.Core.UIPressSquish>();
+            tap.onClick.AddListener(() =>
+            {
+                if (Celebrating) celebrate = CelebrateSeconds; // tap to collect right away
+                else onHelp?.Invoke();
+            });
 
-            glow = Ui.Img(card, skin.softGlow, new Color(skin.yellow.r, skin.yellow.g, skin.yellow.b, 0f), "Glow");
-            glow.rectTransform.Stretch(-80f, -80f, -80f, -80f);
+            glow = Ui.Img(card, skin.softGlow, new Color(skin.green.r, skin.green.g, skin.green.b, 0f), "Glow");
+            glow.rectTransform.Stretch(-70f, -70f, -70f, -70f);
             glow.transform.SetAsFirstSibling();
 
-            Image face = Ui.Img(card, skin.circle, skin.yellow, "Pip");
-            face.rectTransform.At(0f, 0.5f, new Vector2(18f, 0f), new Vector2(132f, 132f));
-            Image faceImg = Ui.Img(face.rectTransform, skin.guide, Color.white, "Face");
-            faceImg.rectTransform.Stretch(6f, 6f, 4f, 8f);
+            face = Ui.Img(card, skin.circle, skin.yellow, "Pip");
+            face.rectTransform.At(0f, 0.5f, new Vector2(14f, 0f), new Vector2(104f, 104f));
+            Ui.Img(face.rectTransform, skin.guide, Color.white, "Face").rectTransform.Stretch(5f, 5f, 3f, 7f);
             Image help = Ui.Img(face.rectTransform, skin.circle, skin.blue, "Help");
-            help.rectTransform.At(1f, 0f, new Vector2(10f, -6f), new Vector2(48f, 48f));
-            Text q = Ui.Label(help.rectTransform, "?", 34, Color.white);
-            q.rectTransform.Stretch(0f, 0f, 2f, 4f);
+            help.rectTransform.At(1f, 0f, new Vector2(8f, -4f), new Vector2(38f, 38f));
+            Ui.Label(help.rectTransform, "?", 26, Color.white).rectTransform.Stretch(0f, 0f, 2f, 3f);
 
-            // row 1: QUEST ........ [reward]
-            header = Ui.Label(card, "QUEST", 26, skin.orange, TextAnchor.MiddleLeft);
-            header.rectTransform.At(0f, 1f, new Vector2(TextLeft, -16f), new Vector2(200f, 36f));
-            RectTransform chip = Ui.Node("Reward", card);
-            chip.At(1f, 1f, new Vector2(-18f, -12f), new Vector2(170f, 48f));
+            title = Ui.Label(card, "", 32, skin.ink, TextAnchor.MiddleLeft);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(1f, 1f);
+            title.rectTransform.pivot = new Vector2(0f, 1f);
+            title.rectTransform.offsetMin = new Vector2(134f, -70f);
+            title.rectTransform.offsetMax = new Vector2(-370f, -12f);
+
+            bar = Ui.Bar(card, new Color(0f, 0f, 0f, 0.07f), skin.green);
+            var barRt = (RectTransform)bar.transform.parent;
+            barRt.anchorMin = new Vector2(0f, 0f);
+            barRt.anchorMax = new Vector2(1f, 0f);
+            barRt.pivot = new Vector2(0f, 0f);
+            barRt.offsetMin = new Vector2(134f, 26f);
+            barRt.offsetMax = new Vector2(-530f, 44f);
+            progress = Ui.Label(card, "", 24, skin.soft, TextAnchor.MiddleLeft, false);
+            progress.rectTransform.anchorMin = new Vector2(1f, 0f);
+            progress.rectTransform.anchorMax = new Vector2(1f, 0f);
+            progress.rectTransform.pivot = new Vector2(0f, 0f);
+            progress.rectTransform.anchoredPosition = new Vector2(-516f, 16f);
+            progress.rectTransform.sizeDelta = new Vector2(150f, 38f);
+
+            chip = Ui.Node("Reward", card);
+            chip.At(1f, 0.5f, new Vector2(-196f, 0f), new Vector2(150f, 56f));
             Ui.Background(chip, skin.pill, new Color(1f, 0.95f, 0.82f, 1f)).raycastTarget = false;
             rewardIcon = Ui.Img(chip, skin.coin, Color.white, "Icon");
-            rewardIcon.rectTransform.At(0f, 0.5f, new Vector2(6f, 0f), new Vector2(42f, 42f));
-            reward = Ui.Label(chip, "", 28, skin.ink, TextAnchor.MiddleCenter);
-            reward.rectTransform.Stretch(48f, 10f, 4f, 6f);
+            rewardIcon.rectTransform.At(0f, 0.5f, new Vector2(6f, 0f), new Vector2(44f, 44f));
+            reward = Ui.Label(chip, "", 26, skin.ink, TextAnchor.MiddleCenter);
+            reward.rectTransform.Stretch(48f, 8f, 4f, 6f);
 
-            // row 2: the goal
-            title = Ui.Label(card, "", 36, skin.ink, TextAnchor.UpperLeft);
-            title.lineSpacing = 0.95f;
-            title.rectTransform.At(0f, 1f, new Vector2(TextLeft, -56f), new Vector2(Width - TextLeft - 20f, 84f));
-
-            // row 3: progress + button
-            bar = Ui.Bar(card, new Color(0f, 0f, 0f, 0.08f), skin.green);
-            ((RectTransform)bar.transform.parent).At(0f, 0f, new Vector2(TextLeft, 62f), new Vector2(250f, 26f));
-            progress = Ui.Label(card, "", 26, skin.soft, TextAnchor.MiddleLeft);
-            progress.rectTransform.At(0f, 0f, new Vector2(TextLeft, 18f), new Vector2(250f, 40f));
-
-            go = Ui.Btn(card, "Go", skin.play, skin.blue, onGo, 32);
-            ((RectTransform)go.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(190f, 92f));
-            claim = Ui.Btn(card, "Claim", skin.check, skin.green, onClaim, 32);
-            ((RectTransform)claim.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(190f, 92f));
+            go = Ui.Btn(card, "Go", skin.play, skin.blue, onHelp, 28);
+            ((RectTransform)go.transform).At(1f, 0.5f, new Vector2(-16f, 0f), new Vector2(160f, 84f));
 
             card.gameObject.SetActive(false); // shown once the first quest has been introduced
         }
 
-        public void Show(QuestStep q, int current, int target, bool complete, bool free, float dt)
+        public void Show(QuestStep q, int current, int target, bool free, float dt)
         {
             card.gameObject.SetActive(true);
+            if (Celebrating) return;
             if (title.text != q.title) title.text = q.title;
             Ui.SetFill(bar, Mathf.Clamp01(current / (float)target));
-            string p = complete ? "Done!" : target > 1 ? $"{Mathf.Min(current, target)} / {target}" : "Tap me for help";
+            string p = target > 1 ? $"{Mathf.Min(current, target)} / {target}" : free ? "Free!" : "Tap for help";
             if (progress.text != p) progress.text = p;
-            progress.color = complete ? root.Skin.green : root.Skin.soft;
-            string h = free && !complete ? "QUEST  ·  FREE" : "QUEST";
-            if (header.text != h) header.text = h;
+            progress.color = free ? root.Skin.green : root.Skin.soft;
+            SetReward(q);
+            go.gameObject.SetActive(true);
+            bg.color = root.Skin.card;
+            glow.color = new Color(1f, 1f, 1f, 0f);
+            chip.localScale = Vector3.one;
+            pulse += dt;
+        }
 
+        private void SetReward(QuestStep q)
+        {
             rewardIcon.enabled = true;
             rewardIcon.sprite = q.rewardEggs > 0 ? root.Skin.egg : q.rewardGems > 0 ? root.Skin.gem : root.Skin.coin;
             string amount = q.rewardEggs > 0 ? "+" + q.rewardEggs : q.rewardGems > 0 ? "+" + q.rewardGems : "+" + BigNumberFormat.Format(q.rewardCoins);
             if (reward.text != amount) reward.text = amount;
+        }
 
-            go.gameObject.SetActive(!complete);
-            claim.gameObject.SetActive(complete);
-            pulse += dt;
-            float s = complete ? 1f + Mathf.Abs(Mathf.Sin(pulse * 4f)) * 0.08f : 1f;
-            claim.transform.localScale = new Vector3(s, s, 1f);
-            Color g = glow.color;
-            g.a = complete ? 0.45f + Mathf.Sin(pulse * 4f) * 0.25f : 0f;
-            glow.color = g;
+        /// <summary>The bar turns into "Quest complete!" for a moment, then calls done (which pays the reward).</summary>
+        public void Celebrate(QuestStep q, Action done)
+        {
+            card.gameObject.SetActive(true);
+            celebrate = 0f;
+            onCelebrated = done;
+            title.text = "Quest complete!  " + (string.IsNullOrEmpty(q.done) ? "" : q.done);
+            title.color = Color.white;
+            progress.text = "";
+            Ui.SetFill(bar, 1f);
+            SetReward(q);
+            go.gameObject.SetActive(false);
+            Plunkiva.Core.AudioManager.PlaySound(root.Skin.unlock);
+            Plunkiva.Core.Haptics.Medium();
+        }
+
+        /// <summary>Animates the celebration; returns true once it's over (reward paid).</summary>
+        public void TickCelebrate(float dt)
+        {
+            if (!Celebrating) return;
+            celebrate += dt;
+            float k = Mathf.Clamp01(celebrate / 0.25f);
+            bg.color = Color.Lerp(root.Skin.card, root.Skin.green, k);
+            glow.color = new Color(root.Skin.green.r, root.Skin.green.g, root.Skin.green.b, 0.5f + Mathf.Sin(celebrate * 8f) * 0.2f);
+            chip.localScale = Vector3.one * (1f + Mathf.Abs(Mathf.Sin(celebrate * 7f)) * 0.15f);
+            face.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(celebrate * 14f) * 8f);
+            if (celebrate < CelebrateSeconds) return;
+            celebrate = -1f;
+            title.color = root.Skin.ink;
+            face.rectTransform.localRotation = Quaternion.identity;
+            Action done = onCelebrated;
+            onCelebrated = null;
+            done?.Invoke();
         }
 
         public void ShowFinished()
         {
             card.gameObject.SetActive(true);
             if (title.text != "All quests done!") title.text = "All quests done!";
-            progress.text = "More adventures soon";
+            progress.text = "More soon";
             Ui.SetFill(bar, 1f);
             reward.text = "";
             rewardIcon.enabled = false;
             go.gameObject.SetActive(false);
-            claim.gameObject.SetActive(false);
-            glow.color = new Color(1f, 1f, 1f, 0f);
         }
 
         public void Hide() => card.gameObject.SetActive(false);

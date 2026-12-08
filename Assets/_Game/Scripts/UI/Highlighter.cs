@@ -67,8 +67,8 @@ namespace TinyRex.UI
             frame.gameObject.SetActive(false);
             ripple.gameObject.SetActive(false);
             hand.gameObject.SetActive(false);
-            ring.gameObject.SetActive(onScreen);
-            ringRipple.gameObject.SetActive(onScreen);
+            ring.gameObject.SetActive(false); // no ring on the town any more: just the bouncing arrow
+            ringRipple.gameObject.SetActive(false);
             arrow.gameObject.SetActive(onScreen);
             edge.gameObject.SetActive(!onScreen);
             if (onScreen)

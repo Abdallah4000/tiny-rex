@@ -37,10 +37,66 @@ namespace TinyRex.UI
                 {
                     BuildingState s = root.Town.Model.Get(view.Id);
                     if (s != null) root.Town.CollectAt(s);
-                }, 34, root.Skin.ink);
+                }, 26, root.Skin.ink);
                 var rt = (RectTransform)b.transform;
-                rt.sizeDelta = new Vector2(250f, 90f);
+                rt.sizeDelta = new Vector2(176f, 64f);
                 coins.Add(new CoinBubble { View = view, Rt = rt, Amount = b.GetComponentInChildren<Text>() });
+
+                // building badge over the room's back corner: icon + level (+ green arrow when an upgrade is affordable)
+                BuildingState state = root.Town.Model.Get(view.Id);
+                if (state == null) continue;
+                var badge = new Badge { View = view };
+                Button bb = Ui.Btn(root.WorldLayer, "Lv 1", root.Skin.needs[(int)state.Def.need], Color.white, () =>
+                {
+                    BuildingState s = root.Town.Model.Get(view.Id);
+                    if (s != null) root.ShowBuilding(s);
+                }, 26, root.Skin.ink);
+                badge.Rt = (RectTransform)bb.transform;
+                badge.Rt.sizeDelta = new Vector2(180f, 70f);
+                Image icon = badge.Rt.Find("Icon")?.GetComponent<Image>();
+                if (icon != null) icon.color = root.Skin.needColors[(int)state.Def.need];
+                badge.Level = bb.GetComponentInChildren<Text>();
+                Image up = Ui.Img(badge.Rt, root.Skin.circle, root.Skin.green, "Can Upgrade");
+                up.rectTransform.At(1f, 1f, new Vector2(14f, 14f), new Vector2(46f, 46f));
+                Ui.Img(up.rectTransform, root.Skin.up, Color.white, "Arrow").rectTransform.Stretch(9f, 9f, 9f, 9f);
+                badge.Up = up;
+                buildingBadges.Add(badge);
+            }
+        }
+
+        private sealed class Badge
+        {
+            public BuildingView View;
+            public RectTransform Rt;
+            public Text Level;
+            public Image Up;
+        }
+
+        private readonly List<Badge> buildingBadges = new List<Badge>();
+
+        /// <summary>The badge button of a building (for Pip's pointer), or null.</summary>
+        public RectTransform BadgeOf(string id)
+        {
+            foreach (Badge b in buildingBadges) if (b.View.Id == id && b.Rt.gameObject.activeInHierarchy) return b.Rt;
+            return null;
+        }
+
+        private void TickBadges(Camera cam, bool refresh)
+        {
+            var model = root.Town.Model;
+            foreach (Badge b in buildingBadges)
+            {
+                BuildingState s = model.Get(b.View.Id);
+                Vector3 corner = b.View.Center + new Vector3(-4.6f, 4.1f, 4.6f);
+                bool show = s != null && s.Unlocked && Visible(cam, corner);
+                b.Rt.gameObject.SetActive(show);
+                if (!show) continue;
+                b.Rt.anchoredPosition = root.ScreenOf(corner);
+                if (!refresh) continue;
+                Ui.SetText(b.Level.GetComponentInParent<Button>(), $"Lv {s.Level}");
+                bool can = model.LevelsLeft(s) > 0 && model.Wallet.CanAfford(Economy.CurrencyType.Coins, model.UpgradeCost(s, 1));
+                b.Up.gameObject.SetActive(can);
+                if (can) b.Up.rectTransform.localScale = Vector3.one * (1f + Mathf.Abs(Mathf.Sin(Time.time * 3f)) * 0.12f);
             }
         }
 
@@ -66,6 +122,7 @@ namespace TinyRex.UI
                 }
             }
 
+            TickBadges(cam, refresh);
             int used = 0;
             foreach (DinoAgent a in root.Town.Agents)
             {

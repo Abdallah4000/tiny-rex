@@ -121,8 +121,11 @@ namespace TinyRex.Buildings
             if (on || first)
             {
                 fog.gameObject.SetActive(on);
-                fog.localScale = Vector3.one;
-                fog.localPosition = Vector3.zero;
+                foreach (Transform half in fog)
+                {
+                    half.localScale = Vector3.one;
+                    half.localPosition = Vector3.zero;
+                }
                 fogClear = -1f;
             }
             else fogClear = 0f;
@@ -132,16 +135,26 @@ namespace TinyRex.Buildings
         {
             if (fogClear >= 0f && fog != null)
             {
-                // the clouds puff up, rise and shrink away
+                // the two cloud banks part to the sides and drift up and away, shrinking at the end
                 fogClear += Time.deltaTime;
-                float f = Mathf.Clamp01(fogClear / 1.4f);
-                fog.localScale = Vector3.one * (f < 0.25f ? 1f + f * 0.6f : Mathf.Lerp(1.15f, 0f, (f - 0.25f) / 0.75f));
-                fog.localPosition = Vector3.up * (f * f * 3f);
+                float f = Mathf.Clamp01(fogClear / 2.2f), ease = f * f * (3f - 2f * f);
+                Transform a = fog.Find("A"), b = fog.Find("B");
+                float shrink = f < 0.6f ? 1f : Mathf.Lerp(1f, 0f, (f - 0.6f) / 0.4f);
+                if (a != null) { a.localPosition = new Vector3(-9f * ease, 3f * ease, 2f * ease); a.localScale = Vector3.one * shrink; }
+                if (b != null) { b.localPosition = new Vector3(9f * ease, 3.5f * ease, -2f * ease); b.localScale = Vector3.one * shrink; }
                 if (f >= 1f)
                 {
                     fog.gameObject.SetActive(false);
                     fogClear = -1f;
                 }
+            }
+            else if (Fogged && fog != null)
+            {
+                // resting clouds breathe and drift a little
+                float drift = Time.time * 0.35f + transform.position.x;
+                Transform a = fog.Find("A"), b = fog.Find("B");
+                if (a != null) a.localPosition = new Vector3(Mathf.Sin(drift) * 0.25f, Mathf.Sin(drift * 1.3f) * 0.12f, 0f);
+                if (b != null) b.localPosition = new Vector3(Mathf.Sin(drift + 2f) * 0.25f, Mathf.Sin(drift * 1.1f + 1f) * 0.12f, 0f);
             }
             if (pop == null || popT < 0f) return;
             popT += Time.deltaTime;

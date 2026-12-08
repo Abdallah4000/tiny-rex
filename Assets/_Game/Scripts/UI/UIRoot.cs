@@ -22,6 +22,10 @@ namespace TinyRex.UI
         [Tooltip("Canvas reference resolution (portrait phone).")]
         [SerializeField] private Vector2 referenceResolution = new Vector2(1080f, 1920f);
 
+        [Tooltip("Makes the whole UI smaller (1.1 = 10% smaller) without changing any layout numbers.")]
+        [SerializeField] private float uiScaleDown = 1.1f;
+        private float UiScaleDown => Mathf.Max(0.5f, uiScaleDown);
+
         public TownView Town { get; private set; }
         public UISkin Skin => skin;
         public RectTransform CanvasRect { get; private set; }
@@ -48,18 +52,21 @@ namespace TinyRex.UI
         private Text toast;
         private RectTransform toastBox;
         private CanvasGroup toastGroup;
+        private Image toastIcon, toastGlyph;
+        private float toastAge;
         private float toastTime;
         private ParticleSystem burst;
 
         public HudPanel Hud => hud;
         public BuildingPanel BuildingPanel => building;
         public RoomPanel RoomPanel => room;
+        /// <summary>The floating badge button of a building (opens its upgrade window), or null when hidden.</summary>
+        public RectTransform BuildingBadge(string id) => bubbles?.BadgeOf(id);
         public bool HatchPanelOpen => hatch != null && hatch.IsOpen;
         public RectTransform HatchActionButton => hatch.HatchButton;
         public bool UnlockPanelOpen => unlock != null && unlock.IsOpen;
         public RectTransform UnlockBuildButton => unlock.BuildButton;
         private GuideDialog guideDialog;
-        private QuestRewardPanel questReward;
 
         /// <summary>True while a modal window covers the town (taps don't reach buildings).</summary>
         public bool BlocksWorld
@@ -80,7 +87,7 @@ namespace TinyRex.UI
             canvas.sortingOrder = 10;
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = referenceResolution;
+            scaler.referenceResolution = referenceResolution * UiScaleDown; // everything ~10% smaller on screen
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)transform;
@@ -102,19 +109,23 @@ namespace TinyRex.UI
             settings = Add(new SettingsPanel(this));
             boost = Add(new BoostPopup(this));
             offline = Add(new OfflinePopup(this));
-            questReward = Add(new QuestRewardPanel(this));
             guideDialog = Add(new GuideDialog(this));
             fx = new FxLayer(this);
-            tutorial = new Tutorial(this, guideDialog, questReward);
+            tutorial = new Tutorial(this, guideDialog);
 
+            // message chip: white pill with a coloured icon disc, slides in under the quest bar
             toastBox = Ui.Node("Toast", TopLayer);
-            toastBox.At(0.5f, 1f, new Vector2(0f, -480f), new Vector2(860f, 104f));
-            Ui.SoftShadow(toastBox, new Color(0f, 0f, 0f, 0.2f), 16f, 8f);
-            Ui.Background(toastBox, skin.pill, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.92f)).raycastTarget = false;
+            toastBox.At(0.5f, 1f, new Vector2(0f, -330f), new Vector2(760f, 96f));
+            Ui.SoftShadow(toastBox, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.2f), 16f, 8f);
+            Ui.Background(toastBox, skin.pill, Color.white).raycastTarget = false;
+            toastIcon = Ui.Img(toastBox, skin.circle, skin.green, "Icon");
+            toastIcon.rectTransform.At(0f, 0.5f, new Vector2(12f, 0f), new Vector2(72f, 72f));
+            toastGlyph = Ui.Img(toastIcon.rectTransform, skin.check, Color.white, "Glyph");
+            toastGlyph.rectTransform.Stretch(16f, 16f, 16f, 16f);
             toastGroup = toastBox.gameObject.AddComponent<CanvasGroup>();
             toastGroup.blocksRaycasts = false;
-            toast = Ui.Label(toastBox, "", 40, Color.white, TextAnchor.MiddleCenter, true);
-            toast.rectTransform.Stretch(30f, 30f, 6f, 8f);
+            toast = Ui.Label(toastBox, "", 34, skin.ink, TextAnchor.MiddleLeft, true);
+            toast.rectTransform.Stretch(100f, 30f, 6f, 8f);
             toastBox.gameObject.SetActive(false);
             burst = CreateBurst();
 
@@ -150,7 +161,10 @@ namespace TinyRex.UI
             if (toastBox.gameObject.activeSelf)
             {
                 toastTime -= dt;
-                toastGroup.alpha = Mathf.Clamp01(toastTime * 3f);
+                toastAge += dt;
+                float k = Mathf.Clamp01(toastAge / 0.3f), x = k - 1f, ease = 1f + 2.6f * x * x * x + 1.6f * x * x; // slide in with a bounce
+                toastBox.anchoredPosition = new Vector2(0f, -330f + (1f - ease) * 120f);
+                toastGroup.alpha = Mathf.Clamp01(toastTime * 3f) * Mathf.Clamp01(toastAge * 6f);
                 if (toastTime <= 0f) toastBox.gameObject.SetActive(false);
             }
         }
@@ -159,7 +173,7 @@ namespace TinyRex.UI
         /// <summary>Closes every window except Pip's dialogue and the quest reward (they close themselves).</summary>
         public void CloseAll()
         {
-            foreach (Panel p in panels) if (p.Modal && p.IsOpen && p != guideDialog && p != questReward) p.Close();
+            foreach (Panel p in panels) if (p.Modal && p.IsOpen && p != guideDialog) p.Close();
         }
 
         public void ShowBuilding(BuildingState b)
@@ -197,11 +211,16 @@ namespace TinyRex.UI
         public bool IsOpen(Panel p) => p != null && p.IsOpen;
 
         // ---------- feedback ----------
-        public void Toast(string message, float seconds = 2.2f)
+        public void Toast(string message, float seconds = 2.2f) => ShowToast(message, seconds, skin.green, skin.check);
+
+        private void ShowToast(string message, float seconds, Color color, Sprite glyph)
         {
             toast.text = message;
             toastTime = seconds;
-            toastGroup.alpha = 1f;
+            toastAge = 0f;
+            toastIcon.color = color;
+            toastGlyph.sprite = glyph;
+            toastGroup.alpha = 0f;
             toastBox.gameObject.SetActive(true);
             toastBox.SetAsLastSibling();
         }
@@ -210,7 +229,7 @@ namespace TinyRex.UI
         {
             AudioManager.PlaySound(skin.error);
             Haptics.Medium();
-            Toast(message);
+            ShowToast(message, 2.2f, skin.red, skin.close);
         }
 
         /// <summary>Rewarded ad; reward runs only if the player watched to the end.</summary>

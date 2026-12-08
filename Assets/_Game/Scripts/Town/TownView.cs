@@ -231,18 +231,16 @@ namespace TinyRex.Town
             RaycastHit[] hits = Physics.RaycastAll(cam.ScreenPointToRay(InputHelper.PointerPosition), 500f);
             if (hits.Length == 0) return;
             System.Array.Sort(hits, (a, c) => a.distance.CompareTo(c.distance));
-            // an empty item slot (dashed "+") opens the room window on it; anything else opens the building window
+            // Tapping inside a room opens the room window on the item you touched (or the whole room);
+            // the building's own upgrades open from the floating badge over its corner (WorldBubbles).
             RaycastHit hit = hits[0];
             RoomItemTag tag = null;
-            BuildingView view = null;
             foreach (RaycastHit h in hits)
             {
                 RoomItemTag t = h.collider.GetComponent<RoomItemTag>();
-                BuildingView v = h.collider.GetComponentInParent<BuildingView>();
-                BuildingState s = v != null ? Model.Get(v.Id) : null;
-                if (t != null && s != null && s.Unlocked && s.ItemLevel(t.Index) == 0) { tag = t; hit = h; break; }
+                if (t != null) { tag = t; hit = h; break; }
             }
-            view = hit.collider.GetComponentInParent<BuildingView>();
+            BuildingView view = hit.collider.GetComponentInParent<BuildingView>();
             if (view == null) return;
             BuildingState b = Model.Get(view.Id);
             if (b == null) return;
@@ -259,8 +257,7 @@ namespace TinyRex.Town
                 return;
             }
             CollectAt(b);
-            if (tag != null) ui?.ShowRoom(b, tag.Index);
-            else ui?.ShowBuilding(b);
+            ui?.ShowRoom(b, tag != null ? tag.Index : -1);
         }
 
         /// <summary>Collects a building's coin pile with the coin-fly effect. Returns the amount.</summary>

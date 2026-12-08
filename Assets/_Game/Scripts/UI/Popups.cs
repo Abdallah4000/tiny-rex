@@ -162,48 +162,105 @@ namespace TinyRex.UI
         });
     }
 
-    /// <summary>Sound, music, vibration, privacy and reset.</summary>
+    /// <summary>Full-screen settings: Pip + game name, switches for sound / music / vibration, privacy, reset.</summary>
     public sealed class SettingsPanel : Panel
     {
-        private readonly Button sound, music, vibration, reset;
+        private sealed class Switch
+        {
+            public Image Track;
+            public RectTransform Knob;
+            public System.Func<bool> Get;
+        }
+
+        private readonly Switch[] switches;
+        private readonly Text resetLabel;
         private float resetArmedUntil;
 
         public SettingsPanel(UIRoot root) : base(root, "Settings", true)
         {
-            RectTransform body = MakeCard("Settings", 980f, false, out _);
-            sound = Toggle(body, 0f, () => AudioManager.SoundOn = !AudioManager.SoundOn);
-            music = Toggle(body, 150f, () => AudioManager.MusicOn = !AudioManager.MusicOn);
-            vibration = Toggle(body, 300f, () => Haptics.Enabled = !Haptics.Enabled);
+            RectTransform body = MakeScreen("Settings", out _, skin.gear, skin.soft);
+
+            // who we are
+            Image pip = Ui.Img(body, skin.circle, skin.yellow, "Pip");
+            pip.rectTransform.At(0.5f, 1f, new Vector2(0f, -10f), new Vector2(190f, 190f));
+            Ui.Img(pip.rectTransform, skin.guide, Color.white, "Face").rectTransform.Stretch(8f, 8f, 6f, 12f);
+            pip.gameObject.AddComponent<UIBob>();
+            Text name = Ui.Label(body, "Tiny Rex: Dino Town", 46, skin.ink);
+            name.rectTransform.At(0.5f, 1f, new Vector2(0f, -212f), new Vector2(900f, 64f));
+
+            switches = new[]
+            {
+                Row(body, 320f, "Sound", skin.needs[1], skin.orange, () => AudioManager.SoundOn, () => AudioManager.SoundOn = !AudioManager.SoundOn),
+                Row(body, 470f, "Music", skin.star, skin.purple, () => AudioManager.MusicOn, () => AudioManager.MusicOn = !AudioManager.MusicOn),
+                Row(body, 620f, "Vibration", skin.bolt, skin.blue, () => Haptics.Enabled, () => Haptics.Enabled = !Haptics.Enabled),
+            };
+
+            float y = 800f;
             if (!string.IsNullOrEmpty(skin.privacyUrl))
             {
-                Button privacy = Ui.Btn(body, "Privacy policy", null, skin.soft, () => Application.OpenURL(skin.privacyUrl), 38);
-                ((RectTransform)privacy.transform).At(0.5f, 1f, new Vector2(0f, -470f), new Vector2(700f, 120f));
+                LinkRow(body, y, "Privacy policy", skin.check, skin.green, () => Application.OpenURL(skin.privacyUrl), skin.ink);
+                y += 150f;
             }
-            reset = Ui.Btn(body, "Reset progress", null, skin.red, Reset, 38);
-            ((RectTransform)reset.transform).At(0.5f, 1f, new Vector2(0f, -620f), new Vector2(700f, 120f));
-            Text version = Row(body, 770f, 28, skin.soft, 40f, TextAnchor.MiddleCenter);
-            version.text = $"{Application.productName} {Application.version} · Plunkiva Studio";
+            resetLabel = LinkRow(body, y, "Reset progress", skin.close, skin.red, Reset, skin.red);
+            Text version = Ui.Label(body, $"{Application.productName} {Application.version} · Plunkiva Studio", 26, skin.soft, TextAnchor.MiddleCenter, false);
+            version.rectTransform.At(0.5f, 0f, new Vector2(0f, 10f), new Vector2(900f, 40f));
         }
 
-        private Button Toggle(RectTransform body, float y, System.Action flip)
+        private RectTransform RowCard(RectTransform body, float y, string label, Sprite icon, Color color, out Text text)
         {
-            Button b = Ui.Btn(body, "Setting", null, skin.green, () => { flip(); Refresh(); }, 40);
-            ((RectTransform)b.transform).At(0.5f, 1f, new Vector2(0f, -y), new Vector2(700f, 120f));
-            return b;
+            RectTransform row = Ui.Card(body, Color.white, label);
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.pivot = new Vector2(0.5f, 1f);
+            row.offsetMin = new Vector2(0f, -y - 128f);
+            row.offsetMax = new Vector2(0f, -y);
+            Image disc = Ui.Img(row, skin.circle, color, "Icon");
+            disc.rectTransform.At(0f, 0.5f, new Vector2(24f, 0f), new Vector2(84f, 84f));
+            Ui.Img(disc.rectTransform, icon, Color.white, "Glyph").rectTransform.Stretch(18f, 18f, 18f, 18f);
+            text = Ui.Label(row, label, 38, skin.ink, TextAnchor.MiddleLeft);
+            text.rectTransform.Stretch(130f, 220f, 10f, 10f);
+            return row;
+        }
+
+        private Switch Row(RectTransform body, float y, string label, Sprite icon, Color color, System.Func<bool> get, System.Action flip)
+        {
+            RectTransform row = RowCard(body, y, label, icon, color, out _);
+            var tap = row.gameObject.AddComponent<Button>();
+            tap.transition = Selectable.Transition.None;
+            tap.onClick.AddListener(() => { flip(); AudioManager.PlaySound(skin.click); Haptics.Light(); Refresh(); });
+            RectTransform track = Ui.Node("Switch", row);
+            track.At(1f, 0.5f, new Vector2(-28f, 0f), new Vector2(150f, 76f));
+            var s = new Switch { Track = Ui.Background(track, skin.pill, skin.grey), Get = get };
+            s.Track.raycastTarget = false;
+            Image knob = Ui.Img(track, skin.circle, Color.white, "Knob");
+            s.Knob = knob.rectTransform;
+            s.Knob.At(0f, 0.5f, new Vector2(6f, 0f), new Vector2(64f, 64f));
+            Ui.SoftShadow(s.Knob, new Color(0f, 0f, 0f, 0.2f), 6f, 3f);
+            return s;
+        }
+
+        private Text LinkRow(RectTransform body, float y, string label, Sprite icon, Color color, System.Action onTap, Color textColor)
+        {
+            RectTransform row = RowCard(body, y, label, icon, color, out Text text);
+            text.color = textColor;
+            var tap = row.gameObject.AddComponent<Button>();
+            tap.transition = Selectable.Transition.None;
+            tap.onClick.AddListener(() => { AudioManager.PlaySound(skin.click); onTap(); });
+            row.gameObject.AddComponent<UIPressSquish>();
+            Image chevron = Ui.Img(row, skin.play, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.3f), "Go");
+            chevron.rectTransform.At(1f, 0.5f, new Vector2(-34f, 0f), new Vector2(40f, 40f));
+            return text;
         }
 
         protected override void Refresh()
         {
-            Set(sound, "Sound", AudioManager.SoundOn);
-            Set(music, "Music", AudioManager.MusicOn);
-            Set(vibration, "Vibration", Haptics.Enabled);
-            Ui.SetText(reset, Time.unscaledTime < resetArmedUntil ? "Tap again to delete everything" : "Reset progress");
-        }
-
-        private void Set(Button b, string name, bool on)
-        {
-            Ui.SetText(b, $"{name}: {(on ? "On" : "Off")}");
-            ((Image)b.targetGraphic).color = on ? skin.green : skin.grey;
+            foreach (Switch s in switches)
+            {
+                bool on = s.Get();
+                s.Track.color = on ? skin.green : skin.grey;
+                s.Knob.anchoredPosition = new Vector2(on ? 80f : 6f, 0f);
+            }
+            SetText(resetLabel, Time.unscaledTime < resetArmedUntil ? "Tap again to delete everything" : "Reset progress");
         }
 
         private void Reset()
@@ -219,40 +276,81 @@ namespace TinyRex.UI
     {
         private const string Gems80 = "com.plunkivastudio.tinyrex.gems_80";
         private const string Gems500 = "com.plunkivastudio.tinyrex.gems_500";
+        private static readonly Vector2 Cell = new Vector2(480f, 470f);
         private readonly Button freeEgg;
-        private readonly RectTransform iapRow;
+        private readonly Button[] iapButtons = new Button[2];
+        private readonly Text gemsLabel;
 
         public ShopPanel(UIRoot root) : base(root, "Shop", true)
         {
-            RectTransform body = MakeCard("Shop", 1280f, false, out _);
+            RectTransform body = MakeScreen("Shop", out _, skin.bag, skin.orange);
             var dinos = root.Town.Model.Dinos;
-            freeEgg = Item(body, 0, "Free egg", skin.play, skin.green, () => root.WatchAd(() =>
+            var model = root.Town.Model;
+
+            // your gems, always visible at the top of the shop
+            RectTransform wallet = Ui.Node("Gems", body);
+            wallet.At(0.5f, 1f, Vector2.zero, new Vector2(420f, 90f));
+            Ui.Background(wallet, skin.pill, Color.white).raycastTarget = false;
+            Ui.Img(wallet, skin.gem, Color.white, "Icon").rectTransform.At(0f, 0.5f, new Vector2(10f, 0f), new Vector2(76f, 76f));
+            gemsLabel = Ui.Label(wallet, "0", 40, skin.ink, TextAnchor.MiddleLeft);
+            gemsLabel.rectTransform.Stretch(100f, 20f, 4f, 6f);
+
+            RectTransform listArea = Ui.Node("List", body).Stretch(0f, 0f, 110f, 0f);
+            RectTransform list = Ui.ScrollList(listArea, out _, 1, default, 14f);
+
+            SectionTitle(list, "Eggs");
+            RectTransform eggs = GridBlock(list, 3, Cell);
+            freeEgg = Card(eggs, skin.egg, 1, skin.green, "Free egg", "Watch a short video", "Free", skin.play, () => root.WatchAd(() =>
             {
-                root.Town.Model.Wallet.Add(CurrencyType.Eggs, 1);
+                model.Wallet.Add(CurrencyType.Eggs, 1);
                 root.Town.SaveData.lastFreeEggUtcTicks = System.DateTime.UtcNow.Ticks;
                 root.Toast("+1 egg");
             }));
-            Item(body, 1, $"1 egg   {dinos.Config.eggGemPrice}", skin.gem, skin.purple, () => Buy(dinos.TryBuyEggsWithGems(1), "+1 egg"));
-            Item(body, 2, $"5 eggs   {dinos.Config.eggGemPrice * 9 / 2}", skin.gem, skin.purple, () =>
-                Buy(root.Town.Model.Wallet.TrySpend(CurrencyType.Gems, dinos.Config.eggGemPrice * 9 / 2) && Give(CurrencyType.Eggs, 5), "+5 eggs"));
-            Item(body, 3, "10 min of income   30", skin.gem, skin.yellow, () =>
-                Buy(root.Town.Model.Wallet.TrySpend(CurrencyType.Gems, 30) && Give(CurrencyType.Coins, root.Town.Model.TotalIncomePerSecond(false, false) * 600), "Coins added!"));
-            Item(body, 4, "x2 boost 30 min   50", skin.gem, skin.orange, () =>
+            Card(eggs, skin.egg, 1, skin.purple, "1 egg", "Hatch a new friend", $"{dinos.Config.eggGemPrice}", skin.gem,
+                () => Buy(dinos.TryBuyEggsWithGems(1), "+1 egg"));
+            Card(eggs, skin.egg, 3, skin.purple, "5 eggs", "Best value: 10% off", $"{dinos.Config.eggGemPrice * 9 / 2}", skin.gem,
+                () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, dinos.Config.eggGemPrice * 9 / 2) && Give(CurrencyType.Eggs, 5), "+5 eggs"));
+
+            SectionTitle(list, "Boosts");
+            RectTransform boosts = GridBlock(list, 2, Cell);
+            Card(boosts, skin.bolt, 1, skin.orange, "x2 for 30 min", "Every building earns double", "50", skin.gem, () =>
             {
-                if (!root.Town.Model.Wallet.TrySpend(CurrencyType.Gems, 50)) { root.Error("Not enough gems"); return; }
-                root.Town.Model.AddBoost(1800);
+                if (!model.Wallet.TrySpend(CurrencyType.Gems, 50)) { root.Error("Not enough gems"); return; }
+                model.AddBoost(1800);
                 root.Toast("Income x2!");
             });
-            iapRow = Ui.Node("Gem packs", body).Stretch();
-            Item(iapRow, 5, "80 gems", skin.gem, skin.blue, () => BuyIap(Gems80, 80));
-            Item(iapRow, 6, "500 gems", skin.gem, skin.blue, () => BuyIap(Gems500, 500));
+            Card(boosts, skin.coin, 3, skin.yellow, "Coin pile", "10 minutes of income now", "30", skin.gem,
+                () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, 30) && Give(CurrencyType.Coins, model.TotalIncomePerSecond(false, false) * 600), "Coins added!"));
+
+            SectionTitle(list, "Gems");
+            RectTransform gems = GridBlock(list, 2, Cell);
+            iapButtons[0] = Card(gems, skin.gem, 2, skin.blue, "80 gems", "A handful of gems", "Buy", null, () => BuyIap(Gems80, 80));
+            iapButtons[1] = Card(gems, skin.gem, 3, skin.blue, "500 gems", "A big chest of gems", "Buy", null, () => BuyIap(Gems500, 500));
             StoreService.EnsureInitialised(new[] { Gems80, Gems500 }, new string[0]);
         }
 
-        private Button Item(RectTransform body, int row, string label, Sprite icon, Color color, System.Action onClick)
+        /// <summary>Shop card: soft coloured picture tile (icon × count), title, line, price button.</summary>
+        private Button Card(RectTransform grid, Sprite icon, int count, Color color, string title, string line, string price, Sprite priceIcon, System.Action onClick)
         {
-            Button b = Ui.Btn(body, label, icon, color, onClick, 40);
-            ((RectTransform)b.transform).At(0.5f, 1f, new Vector2(0f, -row * 150f), new Vector2(860f, 130f));
+            RectTransform card = Ui.Card(grid, Color.white, title);
+            RectTransform tile = Ui.Node("Tile", card);
+            tile.At(0.5f, 1f, new Vector2(0f, -14f), new Vector2(452f, 210f));
+            Ui.Background(tile, skin.panel, new Color(color.r, color.g, color.b, 0.16f)).raycastTarget = false;
+            Image glow = Ui.Img(tile, skin.softGlow, new Color(color.r, color.g, color.b, 0.5f), "Glow");
+            glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(300f, 300f));
+            for (int i = 0; i < count; i++) // a little pile: 1, 2 or 3 icons
+            {
+                float x = count == 1 ? 0f : (i - (count - 1) * 0.5f) * 92f;
+                float y = count == 3 && i == 1 ? 26f : 0f;
+                Image ic = Ui.Img(tile, icon, Color.white, "Icon");
+                ic.rectTransform.At(0.5f, 0.5f, new Vector2(x, y - 6f), new Vector2(count == 1 ? 160f : 128f, count == 1 ? 160f : 128f));
+            }
+            Text t = Ui.Label(card, title, 36, skin.ink);
+            t.rectTransform.At(0.5f, 1f, new Vector2(0f, -232f), new Vector2(440f, 50f));
+            Text l = Ui.Label(card, line, 26, skin.soft, TextAnchor.MiddleCenter, false);
+            l.rectTransform.At(0.5f, 1f, new Vector2(0f, -284f), new Vector2(440f, 40f));
+            Button b = Ui.Btn(card, price, priceIcon, color, onClick, 32);
+            ((RectTransform)b.transform).At(0.5f, 0f, new Vector2(0f, 18f), new Vector2(400f, 96f));
             return b;
         }
 
@@ -288,8 +386,14 @@ namespace TinyRex.UI
             double since = (System.DateTime.UtcNow.Ticks - root.Town.SaveData.lastFreeEggUtcTicks) / (double)System.TimeSpan.TicksPerSecond;
             double wait = root.Town.Model.Dinos.Config.freeEggCooldownSeconds - since;
             freeEgg.interactable = wait <= 0;
-            Ui.SetText(freeEgg, wait <= 0 ? "Free egg" : "Free egg in " + Duration(wait));
-            iapRow.gameObject.SetActive(StoreService.Provider != null && StoreService.Provider.IsReady);
+            Ui.SetText(freeEgg, wait <= 0 ? "Free" : "In " + Duration(wait));
+            bool store = StoreService.Provider != null && StoreService.Provider.IsReady;
+            foreach (Button b in iapButtons)
+            {
+                b.interactable = store;
+                Ui.SetText(b, store ? "Buy" : "Soon");
+            }
+            SetText(gemsLabel, BigNumberFormat.Format(root.Town.Model.Wallet.Get(CurrencyType.Gems)));
         }
     }
 }

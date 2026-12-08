@@ -55,6 +55,7 @@ namespace TinyRex.UI
             sky.preserveAspect = false;
             sky.rectTransform.Stretch(-4f, -4f, -4f, -4f);
             sky.raycastTarget = true;
+            if (skin.hatchBg == null) sky.color = new Color(0.33f, 0.26f, 0.58f); // art not generated yet: plain night purple
             sky.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // taps on the sky don't close
             for (int i = 0; i < 14; i++) // twinkling stars
             {
@@ -95,6 +96,8 @@ namespace TinyRex.UI
             dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(600f, 600f));
             nestFront = Ui.Img(stageRt, skin.nestFront, Color.white, "Nest Front");
             nestFront.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -250f), new Vector2(600f, 300f));
+            nestBack.enabled = skin.nestBack != null;   // never a white box if the art is missing
+            nestFront.enabled = skin.nestFront != null;
             // the real 3D dino, turning slowly (filmed by a small offscreen camera)
             stage3d = new ModelStage(512);
             live = new GameObject("Live Dino", typeof(RectTransform)).AddComponent<RawImage>();

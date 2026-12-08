@@ -564,8 +564,12 @@ namespace TinyRex.EditorTools
             NamedPoint(board, "PictureAnchor", V(0, 2.62f, -0.12f));
             NameAnchor(board, V(0, 1.6f, -0.12f), Quaternion.identity);
             NamedPoint(board, "PriceAnchor", V(-0.32f, 1.13f, -0.12f));
-            // fog: soft cloud banks over places the player can't reach yet (BuildingView clears them)
-            ArtKit.MeshObject("Fog", ArtKit.SaveMesh(FogMesh().ToMesh("PlotFog"), "PlotFog"), ArtKit.Smoke, root.transform).SetActive(false);
+            // fog: two fluffy cloud banks over places the player can't reach yet; BuildingView parts them
+            var fog = new GameObject("Fog").transform;
+            fog.SetParent(root.transform, false);
+            ArtKit.MeshObject("A", ArtKit.SaveMesh(FogMesh(0).ToMesh("PlotFogA"), "PlotFogA"), ArtKit.Smoke, fog);
+            ArtKit.MeshObject("B", ArtKit.SaveMesh(FogMesh(1).ToMesh("PlotFogB"), "PlotFogB"), ArtKit.Smoke, fog);
+            fog.gameObject.SetActive(false);
 
             var col = root.AddComponent<BoxCollider>();
             col.center = V(0, 0.5f, 0);
@@ -574,21 +578,34 @@ namespace TinyRex.EditorTools
             return ArtKit.SavePrefab(root, path);
         }
 
-        private static MeshKit FogMesh()
+/// <summary>
+        /// Half of the cloud cover (side 0 = −X half, 1 = +X half): a fluffy cumulus bank like the sky clouds, with
+        /// big round puffs on top and a flat, slightly shaded underside.
+        /// </summary>
+        private static MeshKit FogMesh(int side)
         {
-            var rng = new System.Random(5);
+            var rng = new System.Random(5 + side * 11);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             var k = new MeshKit();
-            Color white = new Color(0.97f, 0.97f, 1f), lilac = new Color(0.9f, 0.9f, 0.98f);
-            for (int i = 0; i < 26; i++)
+            Color top = new Color(1f, 1f, 1f), mid = new Color(0.95f, 0.95f, 1f), under = new Color(0.82f, 0.84f, 0.95f);
+            float x0 = side == 0 ? -Half : 0f, x1 = side == 0 ? 0f : Half;
+            // flat base layer
+            for (int i = 0; i < 9; i++)
             {
-                float x = R(-Half + 0.6f, Half - 0.6f), z = R(-Half + 0.6f, Half - 0.6f), r = R(1.3f, 2.2f);
-                k.Sphere(V(x, R(0.4f, 1.4f), z), V(r, r * 0.62f, r), i % 3 == 0 ? lilac : white, null, 14, 9);
+                float x = R(x0 + 0.8f, x1 - 0.8f), z = R(-Half + 1f, Half - 1f), r = R(1.6f, 2.3f);
+                k.Sphere(V(x, 0.9f, z), V(r, 0.55f, r), under, null, 14, 8);
             }
-            for (int i = 0; i < 9; i++) // a few puffs on top for a fluffy silhouette
+            // round puffs
+            for (int i = 0; i < 12; i++)
             {
-                float x = R(-Half + 1.5f, Half - 1.5f), z = R(-Half + 1.5f, Half - 1.5f), r = R(0.9f, 1.5f);
-                k.Sphere(V(x, R(1.8f, 2.6f), z), V(r, r * 0.75f, r), white, null, 12, 8);
+                float x = R(x0 + 0.9f, x1 - 0.9f), z = R(-Half + 1.2f, Half - 1.2f), r = R(1.0f, 1.7f);
+                k.Sphere(V(x, R(1.5f, 2.2f), z), V(r, r * 0.85f, r), i % 2 == 0 ? mid : top, null, 14, 10);
+            }
+            // a few tall heads for a cumulus silhouette
+            for (int i = 0; i < 4; i++)
+            {
+                float x = R(x0 + 1.4f, x1 - 1.4f), z = R(-Half + 1.8f, Half - 1.8f), r = R(0.9f, 1.3f);
+                k.Sphere(V(x, R(2.7f, 3.3f), z), V(r, r, r), top, null, 12, 9);
             }
             return k;
         }

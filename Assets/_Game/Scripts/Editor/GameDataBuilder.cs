@@ -151,7 +151,7 @@ namespace TinyRex.EditorTools
         };
 
         /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
-        private const int QuestChainVersion = 4;
+        private const int QuestChainVersion = 5;
 
         /// <summary>
         /// Pip's quest chain. Created once, and rebuilt once when this builder has a newer version (to keep your
@@ -210,13 +210,7 @@ namespace TinyRex.EditorTools
                     "Town level 3! Time to play.", gems: 10, guided: true, free: true),
                 Q("Open the Playground", QuestGoal.UnlockBuilding, "playground", 1,
                     new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "The Playground is free. Tap the plot in the middle of town and press Build." },
-                    "Wheee! Listen to them laugh.", eggs: 1, guided: true, free: true),
-                Q("Raise a grown-up dino", QuestGoal.AdultDinos, "nursery", 1,
-                    new[] { "Babies grow up when they can sleep, eat and play.", "Keep the buildings open and they'll look after themselves. It takes a few minutes." },
-                    "Our first grown-up! So proud!", coins: 1000),
-                Q("Give a dino a job", QuestGoal.WorkerDinos, "", 1,
-                    new[] { "Grown-ups love to work. Each worker makes a building earn more.", "Tap Jobs and pick a building for them." },
-                    "Hard at work! Income is up.", gems: 20),
+                    "Wheee! Babies grow up by themselves when they sleep, eat and play.", eggs: 1, guided: true, free: true),
                 Q("Upgrade the Café to level 10", QuestGoal.BuildingLevel, "cafe", 10,
                     new[] { "The Café needs level 10 for a manager.", "Tap the Café and upgrade it." },
                     "The Café is ready for a manager!", coins: 1500),
@@ -226,6 +220,9 @@ namespace TinyRex.EditorTools
                 Q("Hire the Café manager", QuestGoal.HireManager, "cafe", 1,
                     new[] { "Let's make the Café run by itself too.", "Open the Café and hire the manager." },
                     "Two managers! You're a real town boss.", eggs: 2),
+                Q("Give a dino a job", QuestGoal.WorkerDinos, "", 1,
+                    new[] { "Your babies have been growing up all by themselves!", "Grown-ups love to work: tap Jobs and pick a building. Each worker makes it earn more." },
+                    "Hard at work! Income is up.", gems: 20),
                 Q("Open Dino School", QuestGoal.UnlockBuilding, "school", 1,
                     new[] { "Smart dinos are happy dinos.", "Let's build the School next to the Nursery." },
                     "Class is in session!", gems: 25),

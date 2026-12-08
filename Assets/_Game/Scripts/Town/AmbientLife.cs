@@ -18,10 +18,10 @@ namespace TinyRex.Town
         }
 
         [Tooltip("Butterflies in town.")]
-        [SerializeField] private int butterflies = 10;
+        [SerializeField] private int butterflies = 14;
 
-        [Tooltip("Birds circling above the island.")]
-        [SerializeField] private int birds = 5;
+        [Tooltip("Birds circling above the island (0 = none; they read as dark specks on phones).")]
+        [SerializeField] private int birds = 0;
 
         private static readonly Color[] WingColors =
         {

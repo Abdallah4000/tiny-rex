@@ -49,7 +49,9 @@ namespace TinyRex.UI
         {
             RectTransform body = MakeCard("Room", 1420f, true, out title);
             RectTransform head = Ui.Node("Bonus", body);
-            head.At(0.5f, 1f, new Vector2(0f, 4f), new Vector2(960f, 76f));
+            head.At(0f, 1f, new Vector2(0f, 4f), new Vector2(640f, 76f));
+            buildingButton = Ui.Btn(body, "Building", skin.up, skin.green, () => { if (b != null) root.ShowBuilding(b); }, 28);
+            ((RectTransform)buildingButton.transform).At(1f, 1f, new Vector2(0f, 6f), new Vector2(300f, 76f));
             Ui.Background(head, skin.pill, new Color(skin.green.r, skin.green.g, skin.green.b, 0.14f)).raycastTarget = false;
             Image up = Ui.Img(head, skin.up, skin.green, "Icon");
             up.rectTransform.At(0f, 0.5f, new Vector2(22f, 0f), new Vector2(46f, 46f));
@@ -57,8 +59,11 @@ namespace TinyRex.UI
             bonus.rectTransform.Stretch(84f, 20f, 4f, 6f);
 
             RectTransform listArea = Ui.Node("List", body).Stretch(0f, 0f, 96f, 0f);
-            content = Ui.ScrollList(listArea, out scroll, 2, new Vector2(466f, 430f), 20f);
+            content = Ui.ScrollList(listArea, out scroll, 1, default, 8f);
         }
+
+        private static readonly Vector2 Cell = new Vector2(466f, 430f);
+        private readonly Button buildingButton;
 
         public void Show(BuildingState state, int focusItem = -1)
         {
@@ -72,19 +77,46 @@ namespace TinyRex.UI
             else root.Town.FocusOn(state);
         }
 
+        /// <summary>Sections: things dinos use (beds, tables…), then decorations, then walls and floor; cheapest first.</summary>
         private void Rebuild()
         {
             cards.Clear();
             for (int i = content.childCount - 1; i >= 0; i--) Object.Destroy(content.GetChild(i).gameObject);
-            for (int i = 0; i < b.Def.items.Count; i++) cards.Add(MakeCard(i));
+            var main = new List<int>();
+            var deco = new List<int>();
+            var shell = new List<int>();
+            for (int i = 0; i < b.Def.items.Count; i++)
+            {
+                RoomItem it = b.Def.items[i];
+                if (it.art == "Walls" || it.art == "Floor") shell.Add(i);
+                else if (it.station >= 0) main.Add(i);
+                else deco.Add(i);
+            }
+            System.Comparison<int> byCost = (x, y) => b.Def.items[x].buyCost.CompareTo(b.Def.items[y].buyCost);
+            main.Sort(byCost);
+            deco.Sort(byCost);
+            shell.Sort(byCost);
+            Section(b.Def.need == Dinos.NeedType.Sleep ? "Beds & dino spots" : "Dino spots", main);
+            Section("Decorations", deco);
+            Section(b.Def.items.Exists(x => x.art == "Walls") ? "Walls & floor" : "Grounds", shell);
             scroll.verticalNormalizedPosition = 1f;
         }
 
-        private Card MakeCard(int index)
+        private void Section(string name, List<int> indices)
+        {
+            if (indices.Count == 0) return;
+            SectionTitle(content, name);
+            RectTransform grid = GridBlock(content, indices.Count, Cell);
+            foreach (int i in indices) cards.Add(MakeCard(i, grid));
+        }
+
+        private Card CardOf(int index) => cards.Find(c => c.Index == index);
+
+        private Card MakeCard(int index, RectTransform grid)
         {
             RoomItem item = b.Def.items[index];
             var c = new Card { Index = index };
-            c.Rt = Ui.Card(content, Color.white, item.displayName);
+            c.Rt = Ui.Card(grid, Color.white, item.displayName);
             var tap = c.Rt.gameObject.AddComponent<Button>();
             tap.transition = Selectable.Transition.None;
             tap.onClick.AddListener(() => FocusItem(index, false));
@@ -127,6 +159,7 @@ namespace TinyRex.UI
             if (b == null) return;
             var model = root.Town.Model;
             SetText(title, $"{b.Def.displayName} · Room");
+            Ui.SetText(buildingButton, $"Building Lv {b.Level}");
             double pct = (model.ItemsFactor(b) - 1.0) * 100.0;
             SetText(bonus, $"Room bonus +{pct:0}% income   ·   {b.OwnedItems}/{b.Def.items.Count} things");
             foreach (Card c in cards)
@@ -160,11 +193,17 @@ namespace TinyRex.UI
             selected = index;
             BuildingView v = root.Town.ViewOf(b.Id);
             if (v != null && root.Town.CameraController != null) root.Town.CameraController.FocusOn(v.ItemWorld(index), 9f);
-            if (scrollTo && index < cards.Count)
+            Card card = CardOf(index);
+            if (scrollTo && card != null)
             {
+                // scroll so the tapped item's card is in view
                 Canvas.ForceUpdateCanvases();
-                int row = index / 2, rows = Mathf.Max(1, (cards.Count + 1) / 2);
-                scroll.verticalNormalizedPosition = rows <= 2 ? 1f : 1f - Mathf.Clamp01(row / (float)(rows - 1));
+                float viewH = scroll.viewport.rect.height, contentH = content.rect.height;
+                if (contentH > viewH)
+                {
+                    float y = -content.InverseTransformPoint(card.Rt.position).y - Cell.y * 0.5f;
+                    scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01((y - 40f) / (contentH - viewH));
+                }
             }
             Refresh();
         }
@@ -178,7 +217,8 @@ namespace TinyRex.UI
                 root.Toast(level == 1 ? $"New {b.Def.items[index].displayName}!" : $"{b.Def.items[index].displayName}: {RoomItem.LevelName(level)}!");
                 Plunkiva.Core.AudioManager.PlaySound(skin.upgrade);
                 Plunkiva.Core.Haptics.Medium();
-                cards[index].Rt.localScale = Vector3.one * 1.08f;
+                Card bought = CardOf(index);
+                if (bought != null) bought.Rt.localScale = Vector3.one * 1.08f;
                 FocusItem(index, false);
             }
             else if (!model.CanBuyItem(b, index, out string why)) root.Error(why);
