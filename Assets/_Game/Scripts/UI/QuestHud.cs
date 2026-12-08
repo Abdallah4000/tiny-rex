@@ -30,7 +30,7 @@ namespace TinyRex.UI
             this.root = root;
             UISkin skin = root.Skin;
             card = Ui.Card(root.HudLayer, skin.card, "Quest");
-            card.At(0f, 1f, new Vector2(24f, -250f), new Vector2(Width, Height));
+            card.At(0f, 1f, new Vector2(24f, -180f), new Vector2(Width, Height));
             var tap = card.gameObject.AddComponent<Button>();
             tap.transition = Selectable.Transition.None;
             tap.onClick.AddListener(() => onHelp?.Invoke());

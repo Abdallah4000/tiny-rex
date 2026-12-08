@@ -12,18 +12,23 @@ namespace TinyRex.EditorTools
     /// </summary>
     public static class DinoPortraits
     {
-        private const string Folder = "Assets/_Game/Art/UI/Dinos";
         private const int Size = 384;
         private const int Layer = 31; // temporary, only the portrait camera sees it
 
-        public static Sprite Get(GameObject prefab)
+        /// <summary>Dino portrait: a friendly 3/4 view of its face (dinos look along +Z).</summary>
+        public static Sprite Get(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Dinos", Quaternion.Euler(10f, 152f, 0f), 1.08f);
+
+        /// <summary>Building picture: the same iso view as the town camera (from the front-left, above).</summary>
+        public static Sprite Building(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Buildings", Quaternion.Euler(32f, 45f, 0f), 1.45f); // the plot's diagonal must fit
+
+        private static Sprite Snapshot(GameObject prefab, string folder, Quaternion view, float zoom)
         {
             if (prefab == null) return null;
-            ArtKit.EnsureFolder(Folder);
-            string path = $"{Folder}/{prefab.name}.png";
+            ArtKit.EnsureFolder(folder);
+            string path = $"{folder}/{prefab.name}.png";
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             bool generated = existing == null || AssetDatabase.GetLabels(existing).Contains(ArtKit.GeneratedLabel);
-            if (generated && Render(prefab, path))
+            if (generated && Render(prefab, path, view, zoom))
             {
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -40,7 +45,7 @@ namespace TinyRex.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static bool Render(GameObject prefab, string path)
+        private static bool Render(GameObject prefab, string path, Quaternion view, float zoom)
         {
             var root = new GameObject("PortraitRig") { hideFlags = HideFlags.HideAndDontSave };
             var rt = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
@@ -85,12 +90,11 @@ namespace TinyRex.EditorTools
                 cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
                 cam.targetTexture = rt;
                 cam.aspect = 1f;
-                // a friendly 3/4 view from the front-right, a little above
-                Vector3 look = Quaternion.Euler(12f, -28f, 0f) * Vector3.forward;
+                Vector3 look = view * Vector3.forward;
                 Vector3 center = b.center + Vector3.up * b.extents.y * 0.06f;
                 cam.transform.position = center - look * 20f;
                 cam.transform.rotation = Quaternion.LookRotation(look);
-                cam.orthographicSize = Mathf.Max(b.extents.y, b.extents.x, b.extents.z) * 1.08f;
+                cam.orthographicSize = Mathf.Max(b.extents.y, b.extents.x, b.extents.z) * zoom;
                 cam.nearClipPlane = 0.1f;
                 cam.farClipPlane = 60f;
 

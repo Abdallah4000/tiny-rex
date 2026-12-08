@@ -7,10 +7,11 @@ using UnityEngine.UI;
 
 namespace TinyRex.UI
 {
-    /// <summary>Locked plot: what it is, what it needs, Build button.</summary>
+    /// <summary>Locked plot: a picture of the finished building, what it is, what it needs, Build button.</summary>
     public sealed class UnlockPanel : Panel
     {
         private readonly Text title, desc, need;
+        private readonly Image picture, lockBadge;
         private readonly Button build;
         private BuildingState b;
 
@@ -18,11 +19,18 @@ namespace TinyRex.UI
 
         public UnlockPanel(UIRoot root) : base(root, "Unlock", true)
         {
-            RectTransform body = MakeCard("", 640f, false, out title);
-            desc = Row(body, 0f, 38, skin.ink, 120f, TextAnchor.MiddleCenter);
-            need = Row(body, 140f, 36, skin.soft, 60f, TextAnchor.MiddleCenter, true);
+            RectTransform body = MakeCard("", 1040f, false, out title);
+            RectTransform tile = Ui.Node("Picture", body);
+            tile.At(0.5f, 1f, new Vector2(0f, 0f), new Vector2(880f, 420f));
+            Ui.Background(tile, skin.panel, new Color(skin.blue.r, skin.blue.g, skin.blue.b, 0.1f)).raycastTarget = false;
+            picture = Ui.Img(tile, null, Color.white, "Building");
+            picture.rectTransform.Stretch(20f, 20f, 0f, 0f);
+            lockBadge = Ui.Img(tile, skin.lockIcon, Color.white, "Lock");
+            lockBadge.rectTransform.At(1f, 1f, new Vector2(-16f, -16f), new Vector2(96f, 96f));
+            desc = Row(body, 440f, 38, skin.ink, 110f, TextAnchor.MiddleCenter);
+            need = Row(body, 556f, 34, skin.soft, 56f, TextAnchor.MiddleCenter, true);
             build = Ui.Btn(body, "Build", skin.coin, skin.green, Build, 46);
-            ((RectTransform)build.transform).At(0.5f, 0f, new Vector2(0f, 20f), new Vector2(620f, 150f));
+            ((RectTransform)build.transform).At(0.5f, 0f, new Vector2(0f, 20f), new Vector2(640f, 150f));
         }
 
         public void Show(BuildingState state)
@@ -37,6 +45,10 @@ namespace TinyRex.UI
             var model = root.Town.Model;
             SetText(title, b.Def.displayName);
             SetText(desc, b.Def.description);
+            picture.sprite = b.Def.picture != null ? b.Def.picture : skin.lockIcon;
+            picture.rectTransform.localScale = Vector3.one * (b.Def.picture != null ? 1f : 0.5f);
+            picture.color = b.Def.comingSoon ? new Color(1f, 1f, 1f, 0.55f) : Color.white;
+            lockBadge.enabled = b.Def.picture != null;
             if (b.Def.comingSoon)
             {
                 SetText(need, "Coming soon in an update!");

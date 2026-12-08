@@ -15,7 +15,7 @@ namespace TinyRex.UI
     {
         private static readonly int[] Amounts = { 1, 10, -1 }; // -1 = MAX
         private readonly Text title, info, income, pending, milestone, staffTitle, managerText;
-        private readonly Image cycle, needIcon;
+        private readonly Image cycle, needIcon, picture;
         private readonly Button collect, upgrade, amount, hire;
         private readonly List<Button> slots = new List<Button>();
         private BuildingState b;
@@ -28,6 +28,12 @@ namespace TinyRex.UI
         public BuildingPanel(UIRoot root) : base(root, "Building", true)
         {
             RectTransform body = MakeCard("", 1060f, true, out title);
+            // picture badge of the building, sitting on the card's top-left corner
+            Image badge = Ui.Img(card, skin.circle, Color.white, "Picture Badge");
+            badge.rectTransform.At(0f, 1f, new Vector2(26f, 70f), new Vector2(190f, 190f));
+            Ui.SoftShadow(badge.rectTransform, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.18f), 16f, 8f);
+            picture = Ui.Img(badge.rectTransform, null, Color.white, "Picture");
+            picture.rectTransform.Stretch(-12f, -12f, -6f, 6f);
             info = Row(body, 0f, 34, skin.soft, 56f);
             needIcon = Ui.Img(body, null, Color.white, "Need");
             needIcon.rectTransform.At(1f, 1f, new Vector2(0f, 0f), new Vector2(64f, 64f));
@@ -74,6 +80,8 @@ namespace TinyRex.UI
             if (b == null) return;
             var model = root.Town.Model;
             SetText(title, $"{b.Def.displayName}   Lv {b.Level}");
+            picture.sprite = b.Def.picture != null ? b.Def.picture : skin.needs[(int)b.Def.need];
+            picture.color = b.Def.picture != null ? Color.white : skin.needColors[(int)b.Def.need];
             SetText(info, $"{b.Def.description}  Refills: {DinoText.NeedNames[(int)b.Def.need]}");
             needIcon.sprite = skin.needs[(int)b.Def.need];
             needIcon.color = skin.needColors[(int)b.Def.need];

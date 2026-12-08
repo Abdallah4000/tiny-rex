@@ -77,6 +77,15 @@ namespace TinyRex.EditorTools
             else foreach (BuildingDefinition d in defs) if (catalog.Find(d.id) == null) catalog.buildings.Add(d);
             EditorUtility.SetDirty(catalog);
 
+            // pictures of the 3D buildings for the UI (refreshed every run)
+            foreach (BuildingDefinition d in catalog.buildings)
+            {
+                if (d == null) continue;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Buildings/{d.id}.prefab");
+                d.picture = prefab != null ? DinoPortraits.Building(prefab) : null;
+                EditorUtility.SetDirty(d);
+            }
+
             BuildSpecies();
             BuildQuests();
         }

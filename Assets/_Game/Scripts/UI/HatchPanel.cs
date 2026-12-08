@@ -30,8 +30,11 @@ namespace TinyRex.UI
 
         private readonly RectTransform stageRt, eggRt, dinoRt, flashRt;
         private readonly Image glow, rays, egg, cracks, shellTop, shellBottom, dino, flash, rarityPill;
-        private readonly Text count, reason, revealName, rarityText;
+        private readonly Text count, reason, revealName, rarityText, info;
         private readonly Button hatch, buy, shop, done;
+        private readonly RawImage live;
+        private readonly Image podium;
+        private readonly ModelStage stage3d;
         private readonly List<Piece> confetti = new List<Piece>();
         private Stage stage;
         private DinoState pending;
@@ -59,9 +62,19 @@ namespace TinyRex.UI
             shellTop = Ui.Img(stageRt, skin.eggTop, Color.white, "Shell Top");
             shellBottom = Ui.Img(stageRt, skin.eggBottom, Color.white, "Shell Bottom");
             foreach (Image s in new[] { shellTop, shellBottom }) s.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(330f, 330f));
+            podium = Ui.Img(stageRt, skin.shadow, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.3f), "Podium");
+            podium.type = Image.Type.Simple;
+            podium.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -185f), new Vector2(340f, 90f));
             dino = Ui.Img(stageRt, skin.dino, Color.white, "Dino");
             dinoRt = dino.rectTransform;
-            dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(400f, 400f));
+            dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(440f, 440f));
+            // the real 3D dino, turning slowly (filmed by a small offscreen camera)
+            stage3d = new ModelStage(512);
+            live = new GameObject("Live Dino", typeof(RectTransform)).AddComponent<RawImage>();
+            live.transform.SetParent(dinoRt, false);
+            live.rectTransform.Stretch();
+            live.texture = stage3d.Texture;
+            live.raycastTarget = false;
 
             for (int i = 0; i < ConfettiCount; i++)
             {
@@ -81,6 +94,7 @@ namespace TinyRex.UI
             rarityPill.raycastTarget = false;
             rarityText = Ui.Label(pill, "", 34, Color.white, TextAnchor.MiddleCenter, true, true);
             rarityText.rectTransform.Stretch(16f, 16f, 4f, 6f);
+            info = Row(body, 652f, 32, skin.soft, 60f, TextAnchor.MiddleCenter);
 
             hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 50);
             ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -660f), new Vector2(640f, 150f));
@@ -104,6 +118,14 @@ namespace TinyRex.UI
             base.Open();
         }
 
+        public override void Close()
+        {
+            base.Close();
+            stage3d.Clear();
+        }
+
+        public void Dispose() => stage3d.Dispose();
+
         private void SetStage(Stage s)
         {
             stage = s;
@@ -116,6 +138,9 @@ namespace TinyRex.UI
             shellTop.gameObject.SetActive(reveal);
             shellBottom.gameObject.SetActive(reveal);
             dino.gameObject.SetActive(reveal);
+            podium.gameObject.SetActive(reveal);
+            info.gameObject.SetActive(reveal);
+            if (!reveal) stage3d.Clear();
             rays.color = Color.clear;
             if (idle) glow.color = Color.clear;
             count.gameObject.SetActive(!reveal);
@@ -126,7 +151,7 @@ namespace TinyRex.UI
             buy.gameObject.SetActive(!reveal);
             shop.gameObject.SetActive(!reveal);
             done.gameObject.SetActive(reveal);
-            ((RectTransform)hatch.transform).anchoredPosition = new Vector2(0f, reveal ? -990f : -660f);
+            ((RectTransform)hatch.transform).At(0.5f, 1f, reveal ? new Vector2(170f, -760f) : new Vector2(0f, -660f), reveal ? new Vector2(320f, 130f) : new Vector2(640f, 150f));
             flash.color = new Color(1f, 1f, 1f, 0f);
             flashRt.SetAsLastSibling();
             foreach (Piece p in confetti) p.Img.gameObject.SetActive(false);
@@ -140,8 +165,13 @@ namespace TinyRex.UI
             bool can = model.Dinos.CanHatch(out string why);
             SetText(reason, can ? $"Dinos in town: {model.Dinos.Count}/{model.Dinos.Config.maxDinos}" : why);
             hatch.interactable = can && stage != Stage.Wobble;
-            Ui.SetText(hatch, stage == Stage.Reveal ? $"Hatch another ({eggs})" : "Hatch!");
-            if (stage == Stage.Reveal) hatch.gameObject.SetActive(eggs > 0);
+            Ui.SetText(hatch, stage == Stage.Reveal ? $"Again ({eggs})" : "Hatch!");
+            if (stage == Stage.Reveal)
+            {
+                // "Yay!" alone in the middle, or next to "Again" when there are more eggs
+                hatch.gameObject.SetActive(eggs > 0);
+                ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(eggs > 0 ? -170f : 0f, -760f), new Vector2(eggs > 0 ? 320f : 640f, 130f));
+            }
             BigNumber price = model.Dinos.EggCoinPrice;
             Ui.SetText(buy, "Buy egg  " + BigNumberFormat.Format(price));
             buy.interactable = model.Wallet.CanAfford(CurrencyType.Coins, price);
@@ -195,7 +225,8 @@ namespace TinyRex.UI
                     float d = Mathf.Clamp01(t / 0.55f);
                     float pop = d < 1f ? Back(d) : 1f + Mathf.Sin((t - 0.55f) * 3f) * 0.025f;
                     dinoRt.localScale = new Vector3(pop, pop, 1f);
-                    dinoRt.anchoredPosition = new Vector2(0f, -10f + Mathf.Sin(t * 2.4f) * 6f);
+                    podium.rectTransform.localScale = new Vector3(pop, pop, 1f);
+                    stage3d.Tick(dt, t < 0.6f ? 0f : 38f); // face the player first, then turn slowly
 
                     float b = Mathf.Clamp01((t - 0.25f) / 0.35f);
                     var pillRt = (RectTransform)rarityPill.transform.parent;
@@ -232,12 +263,27 @@ namespace TinyRex.UI
             SetStage(Stage.Reveal);
             AudioManager.PlaySound(skin.hatch);
             Haptics.Heavy();
-            Sprite portrait = pending.Species != null ? pending.Species.Portrait(pending.Save.variant) : null;
-            dino.sprite = portrait != null ? portrait : skin.dino;
-            dino.color = portrait != null ? Color.white : (pending.Species != null ? pending.Species.uiColor : Color.white);
+            DinoSpecies sp = pending.Species;
+            GameObject prefab = sp != null && sp.variants.Count > 0 ? sp.variants[Mathf.Clamp(pending.Save.variant, 0, sp.variants.Count - 1)] : null;
+            if (prefab != null)
+            {
+                stage3d.Show(prefab); // live 3D model
+                dino.enabled = false;
+                live.enabled = true;
+            }
+            else
+            {
+                Sprite portrait = sp != null ? sp.Portrait(pending.Save.variant) : null;
+                dino.enabled = true;
+                live.enabled = false;
+                dino.sprite = portrait != null ? portrait : skin.dino;
+                dino.color = portrait != null ? Color.white : (sp != null ? sp.uiColor : Color.white);
+            }
             dinoRt.localScale = Vector3.zero;
             SetText(revealName, $"Say hi to {pending.DisplayName}!");
-            Rarity rarity = pending.Species != null ? pending.Species.rarity : Rarity.Common;
+            Rarity rarity = sp != null ? sp.rarity : Rarity.Common;
+            double worker = sp != null ? sp.staffMultiplier * root.Town.Economy.StaffBonusPerWorker * 100.0 : 0.0;
+            SetText(info, $"{(sp != null ? sp.displayName : "Dino")}  ·  grows up with sleep, food & fun  ·  +{worker:0}% as a worker");
             rarityPill.color = rarityColor;
             SetText(rarityText, DinoText.RarityNames[(int)rarity]);
             ((RectTransform)rarityPill.transform.parent).localScale = Vector3.zero;

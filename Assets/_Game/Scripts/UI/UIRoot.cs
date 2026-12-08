@@ -127,6 +127,7 @@ namespace TinyRex.UI
             Town.Bus.Unsubscribe<TownLevelUp>(OnTownLevel);
             Town.Bus.Unsubscribe<BuildingIncome>(OnIncome);
             tutorial?.Dispose();
+            hatch?.Dispose();
         }
 
         private T Add<T>(T panel) where T : Panel

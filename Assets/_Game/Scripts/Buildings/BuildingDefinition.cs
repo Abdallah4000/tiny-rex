@@ -87,5 +87,9 @@ namespace TinyRex.Buildings
 
         [Header("Inside")]
         public List<StationSpot> stations = new List<StationSpot>();
+
+        [Header("UI")]
+        [Tooltip("Picture of the building for its windows (rendered from the 3D building by Update Project).")]
+        public Sprite picture;
     }
 }
