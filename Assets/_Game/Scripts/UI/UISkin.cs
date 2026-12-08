@@ -48,6 +48,14 @@ namespace TinyRex.UI
         [Tooltip("Need icons in NeedType order: Sleep, Food, Fun, Learning, Health, Hygiene.")]
         public Sprite[] needs = new Sprite[6];
 
+        [Header("Tutorial pointer")]
+        [Tooltip("Glowing rounded outline fitted around a button (sliced).")]
+        public Sprite focusFrame;
+        [Tooltip("Glowing ring laid on the ground under a building.")]
+        public Sprite focusRing;
+        [Tooltip("Chunky bouncing arrow (points down) with a white border.")]
+        public Sprite chevron;
+
         [Header("Hatching show")]
         [Tooltip("Light rays that spin behind a new dino.")]
         public Sprite rays;
@@ -92,6 +100,8 @@ namespace TinyRex.UI
         public Material particleMaterial;
         [Tooltip("Material for text in the 3D town (TinyRex/WorldText); the font texture is set at runtime.")]
         public Material worldText;
+        [Tooltip("Material for pictures in the 3D town (TinyRex/WorldSprite), e.g. on locked plots' billboards.")]
+        public Material worldSprite;
 
         [Header("Links")]
         [Tooltip("Privacy policy page opened from Settings.")]

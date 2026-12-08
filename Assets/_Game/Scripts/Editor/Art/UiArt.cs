@@ -112,11 +112,42 @@ namespace TinyRex.EditorTools
             skin.check = Sprite("IconCheck", 128, 128, 0, c =>
                 c.Fill(p => Mathf.Min(Sdf.Segment(p, V(22, 66), V(52, 34), 12), Sdf.Segment(p, V(52, 34), V(106, 96), 12)), Color.white));
             skin.play = Sprite("IconPlay", 128, 128, 0, c => c.Fill(p => Sdf.Polygon(p, new[] { V(36, 16), V(112, 64), V(36, 112) }), Color.white));
+            // pointing glove: index finger up, curled fingers, thumb, blue cuff; ink outline and a soft drop shadow
             skin.hand = Sprite("IconHand", 128, 128, 0, c =>
             {
-                Func<Vector2, float> hand = p => Mathf.Min(Sdf.RoundRect(p, V(48, 92), V(12, 30), 12), Sdf.RoundRect(p, V(66, 46), V(38, 34), 18));
-                c.Fill(p => hand(p) - 6f, ink);
-                c.Fill(hand, Color.white);
+                Func<Vector2, float> glove = p => Mathf.Min(Mathf.Min(
+                        Sdf.RoundRect(p, V(52, 92), V(11, 28), 11),                       // index finger
+                        Sdf.RoundRect(p, V(66, 54), V(30, 24), 16)),                       // palm + curled fingers
+                    Mathf.Min(Sdf.RoundRect(p, V(34, 58), V(9, 16), 9),                    // thumb
+                        Sdf.RoundRect(p, V(70, 70), V(24, 10), 10)));                      // knuckles
+                Func<Vector2, float> cuff = p => Sdf.RoundRect(p, V(70, 24), V(26, 11), 8);
+                c.FillSoft(p => Mathf.Min(glove(p - V(5, -5)), cuff(p - V(5, -5))), new Color(0f, 0f, 0f, 0.25f), 6f); // shadow
+                c.Fill(p => Mathf.Min(glove(p), cuff(p)) - 5f, ink);                                                   // outline
+                c.Fill(glove, Color.white);
+                c.Fill(cuff, new Color32(0x5B, 0x8D, 0xEF, 0xFF));
+                c.Fill(p => Sdf.Segment(p, V(58, 62), V(84, 62), 1.6f), new Color32(0xD6, 0xDA, 0xE6, 0xFF));          // finger crease
+                c.Fill(p => Sdf.Ellipse(p, V(48, 106), V(4, 7)), new Color(1f, 1f, 1f, 0.9f));
+            });
+            // glowing outline for buttons (sliced; corners kept round by RoundedCorners)
+            skin.focusFrame = Sprite("FocusFrame", 128, 128, 48, c =>
+            {
+                c.FillSoft(p => Mathf.Abs(Sdf.RoundRect(p, V(64, 64), V(50, 50), 36)) - 3f, Color.white, 9f);
+                c.Fill(p => Mathf.Abs(Sdf.RoundRect(p, V(64, 64), V(50, 50), 36)) - 4f, Color.white);
+            });
+            skin.focusRing = Sprite("FocusRing", 128, 128, 0, c =>
+            {
+                c.FillSoft(p => Mathf.Abs(Sdf.Circle(p, V(64, 64), 50)) - 4f, Color.white, 10f);
+                c.Fill(p => Mathf.Abs(Sdf.Circle(p, V(64, 64), 50)) - 5f, Color.white);
+                c.Fill(p => Sdf.Circle(p, V(64, 64), 44), new Color(1f, 1f, 1f, 0.18f));
+            });
+            skin.chevron = Sprite("Chevron", 128, 128, 0, c =>
+            {
+                Vector2[] arrow = { V(64, 8), V(116, 64), V(86, 64), V(86, 120), V(42, 120), V(42, 64), V(12, 64) };
+                Func<Vector2, float> shape = p => Sdf.Polygon(p, arrow) - 2f;
+                c.FillSoft(p => shape(p - V(0, -6)), new Color(0f, 0f, 0f, 0.22f), 6f);
+                c.Fill(p => shape(p) - 7f, Color.white);
+                c.Fill(shape, p => Color.Lerp(new Color32(0xFF, 0x8A, 0x3D, 0xFF), new Color32(0xFF, 0xD0, 0x4D, 0xFF), Mathf.Clamp01(p.y / 120f)));
+                c.Fill(p => Sdf.RoundRect(p, V(56, 100), V(6, 14), 5), new Color(1f, 1f, 1f, 0.55f));
             });
             skin.briefcase = Sprite("IconBriefcase", 128, 128, 0, c =>
             {
@@ -206,16 +237,17 @@ namespace TinyRex.EditorTools
             skin.confetti = Sprite("Confetti", 128, 128, 0, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(44, 24), 10), Color.white));
 
             skin.particleMaterial = ArtKit.Glow;
-            skin.worldText = WorldTextMaterial();
+            skin.worldText = WorldMaterial("WorldText", "TinyRexWorldText");
+            skin.worldSprite = WorldMaterial("WorldSprite", "TinyRexWorldSprite");
             EditorUtility.SetDirty(skin);
             return skin;
         }
 
-        /// <summary>Material for 3D text in the town (building names); the font texture is plugged in at runtime.</summary>
-        private static Material WorldTextMaterial()
+        /// <summary>Material for text / pictures in the 3D town (textures are plugged in at runtime).</summary>
+        private static Material WorldMaterial(string name, string shaderFile)
         {
-            const string path = "Assets/_Game/Art/Materials/WorldText.mat";
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Game/Art/Shaders/TinyRexWorldText.shader");
+            string path = $"Assets/_Game/Art/Materials/{name}.mat";
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>($"Assets/_Game/Art/Shaders/{shaderFile}.shader");
             if (shader == null) return null;
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)

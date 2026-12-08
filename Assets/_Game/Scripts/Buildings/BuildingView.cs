@@ -23,11 +23,15 @@ namespace TinyRex.Buildings
         [Tooltip("Where the coin bubble floats, relative to the plot centre.")]
         [SerializeField] private Vector3 bubbleOffset = new Vector3(0f, 4.4f, 0f);
 
-        [Tooltip("Largest size of the name text (width, height) in units, on the building and on a locked plot.")]
+        [Tooltip("Largest size of the texts (width, height) in units: name on the building, name and price on the locked billboard.")]
         [SerializeField] private Vector2 builtLabelSize = new Vector2(2.2f, 0.42f);
-        [SerializeField] private Vector2 lockedLabelSize = new Vector2(5.6f, 1.6f);
+        [SerializeField] private Vector2 lockedLabelSize = new Vector2(3.0f, 0.46f);
+        [SerializeField] private Vector2 priceLabelSize = new Vector2(1.9f, 0.4f);
+        [Tooltip("Space for the building's picture on the locked billboard (units).")]
+        [SerializeField] private Vector2 pictureSize = new Vector2(3.0f, 1.5f);
 
-        private TextMesh builtLabel, lockedLabel;
+        private TextMesh builtLabel, lockedLabel, priceLabel;
+        private SpriteRenderer picture;
         private int fitFrames;
 
         public string Id => buildingId;
@@ -46,10 +50,36 @@ namespace TinyRex.Buildings
         public void SetLabels(Font font, Material material, string builtText, string lockedText, Color builtColor, Color lockedColor)
         {
             if (font == null || material == null) return;
-            builtLabel ??= MakeLabel(builtRoot, font, material);
-            lockedLabel ??= MakeLabel(lockedRoot, font, material);
+            builtLabel ??= MakeLabel(builtRoot, "NameAnchor", font, material, TextAnchor.MiddleCenter);
+            lockedLabel ??= MakeLabel(lockedRoot, "NameAnchor", font, material, TextAnchor.MiddleCenter);
             Apply(builtLabel, builtText, builtColor);
             Apply(lockedLabel, lockedText, lockedColor);
+        }
+
+        /// <summary>The locked billboard: the price next to its coin, and the picture of the finished building.</summary>
+        public void SetBillboard(Font font, Material textMaterial, Material spriteMaterial, string price, Color color, Sprite image)
+        {
+            if (font != null && textMaterial != null)
+            {
+                priceLabel ??= MakeLabel(lockedRoot, "PriceAnchor", font, textMaterial, TextAnchor.MiddleLeft);
+                Apply(priceLabel, price, color);
+            }
+            if (spriteMaterial == null || lockedRoot == null) return;
+            if (picture == null)
+            {
+                Transform anchor = Find(lockedRoot.transform, "PictureAnchor");
+                if (anchor == null) return;
+                var go = new GameObject("Picture");
+                go.transform.SetParent(anchor, false);
+                picture = go.AddComponent<SpriteRenderer>();
+                picture.sharedMaterial = spriteMaterial;
+            }
+            if (picture.sprite == image) return;
+            picture.sprite = image;
+            if (image == null) return;
+            Vector2 size = image.bounds.size;
+            float s = Mathf.Min(pictureSize.x / Mathf.Max(0.01f, size.x), pictureSize.y / Mathf.Max(0.01f, size.y));
+            picture.transform.localScale = new Vector3(s, s, 1f);
         }
 
         private void Apply(TextMesh label, string text, Color color)
@@ -63,18 +93,18 @@ namespace TinyRex.Buildings
             label.color = color;
         }
 
-        private static TextMesh MakeLabel(GameObject root, Font font, Material material)
+        private static TextMesh MakeLabel(GameObject root, string anchorName, Font font, Material material, TextAnchor align)
         {
-            Transform anchor = root != null ? Find(root.transform, "NameAnchor") : null;
+            Transform anchor = root != null ? Find(root.transform, anchorName) : null;
             if (anchor == null) return null;
-            var go = new GameObject("Name");
+            var go = new GameObject("Text");
             go.transform.SetParent(anchor, false);
             var t = go.AddComponent<TextMesh>();
             t.font = font;
             t.fontSize = 64;
             t.characterSize = 0.1f;
-            t.anchor = TextAnchor.MiddleCenter;
-            t.alignment = TextAlignment.Center;
+            t.anchor = align;
+            t.alignment = align == TextAnchor.MiddleLeft ? TextAlignment.Left : TextAlignment.Center;
             t.lineSpacing = 0.9f;
             go.GetComponent<MeshRenderer>().sharedMaterial = material;
             return t;
@@ -96,6 +126,7 @@ namespace TinyRex.Buildings
             if (fitFrames <= 0 || --fitFrames > 0) return;
             Fit(builtLabel, builtLabelSize);
             Fit(lockedLabel, lockedLabelSize);
+            Fit(priceLabel, priceLabelSize);
         }
 
         /// <summary>Scales the text so it fills its space without overflowing (long names get smaller).</summary>

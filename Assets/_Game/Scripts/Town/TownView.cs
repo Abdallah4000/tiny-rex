@@ -137,11 +137,21 @@ namespace TinyRex.Town
                 if (s == null) continue;
                 string name = s.Def.displayName;
                 BigNumber cost = Model.UnlockCost(s);
-                string locked = s.Def.comingSoon ? $"{name}\nComing soon"
-                    : Model.TownLevel < s.Def.unlockTownLevel ? $"{name}\nTown level {s.Def.unlockTownLevel}"
-                    : cost.IsZero ? $"{name}\nFree to build" : $"{name}\n{BigNumberFormat.Format(cost)} coins";
-                v.SetLabels(labelFont, labelMaterial, name, locked, ink, faded);
+                string price = s.Def.comingSoon ? "Coming soon"
+                    : Model.TownLevel < s.Def.unlockTownLevel ? $"Town level {s.Def.unlockTownLevel}"
+                    : cost.IsZero ? "Free!" : BigNumberFormat.Format(cost);
+                v.SetLabels(labelFont, labelMaterial, name, name, ink, ink);
+                v.SetBillboard(labelFont, labelMaterial, SpriteMaterial(), price, faded, s.Def.picture != null ? s.Def.picture : ui.Skin.lockIcon);
             }
+        }
+
+        private Material spriteMaterial;
+
+        private Material SpriteMaterial()
+        {
+            if (spriteMaterial == null && ui != null && ui.Skin.worldSprite != null)
+                spriteMaterial = new Material(ui.Skin.worldSprite) { renderQueue = 3100 };
+            return spriteMaterial;
         }
 
         private void OnFontRebuilt(Font f)

@@ -231,6 +231,58 @@ namespace TinyRex.EditorTools
 
         private static Vector3 NameBoardCenter => V(-1.0f, FloorTop + WallHeight + 0.06f + 0.55f, Half - WallThick * 0.5f);
 
+        private static void NamedPoint(Transform parent, string name, Vector3 pos)
+        {
+            var a = new GameObject(name).transform;
+            a.SetParent(parent, false);
+            a.localPosition = pos;
+        }
+
+        /// <summary>A construction site waiting to be built: crates, planks, cones, rubble, a broken fence, dirt.</summary>
+        private static MeshKit ConstructionJunk(Palette p)
+        {
+            Color wood = new Color32(0xC8, 0x92, 0x5F, 0xFF), woodDark = new Color32(0x9A, 0x68, 0x40, 0xFF), plank = new Color32(0xE0, 0xB2, 0x7A, 0xFF);
+            Color cone = new Color32(0xFF, 0x8A, 0x3D, 0xFF), stone = new Color32(0xB6, 0xB2, 0xAA, 0xFF), stoneDark = new Color32(0x96, 0x91, 0x88, 0xFF);
+            Color dirt = new Color32(0xC9, 0xA9, 0x7E, 0xFF), red = new Color32(0xF0, 0x6A, 0x6A, 0xFF);
+            const float g = 0.16f; // plot surface
+            var k = new MeshKit();
+            // dirt patches
+            k.Sphere(V(-1.2f, g, -0.6f), V(1.5f, 0.03f, 1.1f), dirt).Sphere(V(1.6f, g, -2.0f), V(1.0f, 0.03f, 0.8f), dirt);
+            // crates (one stacked, one tilted)
+            k.RoundedBox(V(-2.5f, g + 0.36f, 2.3f), V(0.72f, 0.72f, 0.72f), 0.05f, wood)
+             .RoundedBox(V(-2.5f, g + 0.36f, 2.3f), V(0.76f, 0.12f, 0.76f), 0.03f, woodDark, segments: 2)
+             .RoundedBox(V(-2.45f, g + 0.98f, 2.35f), V(0.52f, 0.52f, 0.52f), 0.04f, wood, Quaternion.Euler(0, 18f, 0))
+             .RoundedBox(V(-1.6f, g + 0.26f, 2.75f), V(0.52f, 0.52f, 0.52f), 0.04f, wood, Quaternion.Euler(0, -12f, 8f));
+            // plank pile
+            for (int i = 0; i < 4; i++)
+                k.RoundedBox(V(2.5f + (i % 2) * 0.08f, g + 0.06f + i * 0.1f, -0.3f), V(0.3f, 0.08f, 2.0f), 0.02f, i % 2 == 0 ? plank : wood, Quaternion.Euler(0, 8f * (i - 1.5f), 0), 2);
+            // traffic cones with a white stripe
+            foreach (Vector3 c in new[] { V(-2.9f, g, -2.6f), V(-0.4f, g, -3.0f), V(2.9f, g, -2.9f) })
+            {
+                k.RoundedBox(c + V(0, 0.03f, 0), V(0.5f, 0.06f, 0.5f), 0.02f, cone, segments: 2)
+                 .Cylinder(c + V(0, 0.06f, 0), 0.2f, 0.04f, 0.6f, cone, null, 14)
+                 .Cylinder(c + V(0, 0.3f, 0), 0.125f, 0.105f, 0.1f, p.white, null, 14);
+            }
+            // rubble
+            foreach (Vector4 r in new[] { new Vector4(2.6f, 0, 1.6f, 0.32f), new Vector4(2.95f, 0, 1.25f, 0.22f), new Vector4(2.3f, 0, 1.15f, 0.18f), new Vector4(-1.0f, 0, -1.9f, 0.24f), new Vector4(-0.7f, 0, -2.15f, 0.15f) })
+                k.Sphere(V(r.x, g + r.w * 0.5f, r.z), V(r.w, r.w * 0.75f, r.w * 0.9f), r.w > 0.2f ? stone : stoneDark, null, 10, 7);
+            // broken fence along the front: some posts leaning, one fallen rail
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -3.2f + i * 1.28f;
+                float lean = i == 2 ? 24f : i == 4 ? -14f : 0f;
+                if (i == 3) continue; // missing post
+                k.RoundedBox(V(x, g + 0.35f, -3.55f), V(0.14f, 0.7f, 0.14f), 0.04f, p.white, Quaternion.Euler(lean * 0.4f, 0, lean), 2);
+            }
+            k.RoundedBox(V(-2.6f, g + 0.5f, -3.55f), V(1.3f, 0.1f, 0.08f), 0.03f, p.white, null, 2)
+             .RoundedBox(V(1.0f, g + 0.07f, -3.2f), V(1.3f, 0.1f, 0.08f), 0.03f, p.white, Quaternion.Euler(0, 20f, 0), 2);
+            // striped barrier
+            foreach (float x in new[] { 0.6f, 2.0f }) k.RoundedBox(V(x, g + 0.32f, -2.4f), V(0.08f, 0.64f, 0.3f), 0.02f, woodDark, null, 2);
+            for (int i = 0; i < 4; i++)
+                k.Box(V(0.78f + i * 0.35f, g + 0.56f, -2.4f), V(0.35f, 0.16f, 0.06f), i % 2 == 0 ? red : p.white);
+            return k;
+        }
+
         /// <summary>Empty marker where BuildingView writes the name (text faces −Z / up, centred on it).</summary>
         private static void NameAnchor(Transform parent, Vector3 pos, Quaternion rot)
         {
@@ -282,13 +334,28 @@ namespace TinyRex.EditorTools
             }
             var root = new GameObject("locked");
             ArtKit.MeshObject("Plot", ArtKit.SaveMesh(k.ToMesh("LockedPlot"), "LockedPlot"), ArtKit.Flat, root.transform);
-            if (props.TryGetValue("LockSign", out GameObject sign) && sign != null)
-            {
-                var s = (GameObject)PrefabUtility.InstantiatePrefab(sign, root.transform);
-                s.transform.localPosition = V(0, 0.16f, 0.6f);
-                s.transform.localRotation = Quaternion.Euler(0, 45f, 0);
-            }
-            NameAnchor(root.transform, V(0, 0.2f, -1.7f), Quaternion.Euler(90f, 0, 0)); // name + price painted on the plot
+            ArtKit.MeshObject("Junk", ArtKit.SaveMesh(ConstructionJunk(p).ToMesh("LockedJunk"), "LockedJunk"), ArtKit.Toon, root.transform);
+
+            // the billboard: picture of the finished building, its name, a coin + price, a padlock (faces the camera)
+            var board = new GameObject("Billboard").transform;
+            board.SetParent(root.transform, false);
+            board.localPosition = V(0.9f, 0.16f, 0.9f);
+            board.localRotation = Quaternion.Euler(0, 45f, 0);
+            Color wood = new Color32(0xB9, 0x82, 0x55, 0xFF), woodDark = new Color32(0x8E, 0x5E, 0x3B, 0xFF), cream = new Color32(0xFF, 0xF6, 0xE4, 0xFF);
+            Color gold = new Color32(0xFF, 0xC9, 0x3D, 0xFF), goldDark = new Color32(0xE0, 0x92, 0x1E, 0xFF);
+            var bk = new MeshKit();
+            foreach (float x in new[] { -1.45f, 1.45f }) bk.Cylinder(V(x, 0, 0.05f), 0.1f, 0.09f, 2.4f, woodDark, null, 10);
+            bk.RoundedBox(V(0, 2.25f, 0), V(3.7f, 2.9f, 0.16f), 0.12f, wood)
+              .RoundedBox(V(0, 2.25f, -0.09f), V(3.4f, 2.6f, 0.03f), 0.08f, cream, segments: 2)
+              .Cylinder(V(-0.62f, 1.13f, -0.1f), 0.2f, 0.2f, 0.06f, goldDark, Quaternion.Euler(-90f, 0, 0), 20)      // coin
+              .Cylinder(V(-0.62f, 1.13f, -0.15f), 0.17f, 0.17f, 0.02f, gold, Quaternion.Euler(-90f, 0, 0), 20)
+              .RoundedBox(V(1.55f, 3.45f, -0.14f), V(0.44f, 0.36f, 0.14f), 0.06f, gold, segments: 2)              // padlock body
+              .Cylinder(V(1.55f, 3.62f, -0.14f), 0.15f, 0.15f, 0.05f, new Color32(0x9A, 0x9E, 0xAD, 0xFF), Quaternion.Euler(-90f, 0, 0), 14)
+              .Sphere(V(1.55f, 3.43f, -0.22f), 0.05f, goldDark, 8, 6);
+            ArtKit.MeshObject("Board", ArtKit.SaveMesh(bk.ToMesh("LockedBillboard"), "LockedBillboard"), ArtKit.Toon, board);
+            NamedPoint(board, "PictureAnchor", V(0, 2.62f, -0.12f));
+            NameAnchor(board, V(0, 1.6f, -0.12f), Quaternion.identity);
+            NamedPoint(board, "PriceAnchor", V(-0.32f, 1.13f, -0.12f));
             var col = root.AddComponent<BoxCollider>();
             col.center = V(0, 0.5f, 0);
             col.size = V(Half * 2f, 1f, Half * 2f);
