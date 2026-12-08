@@ -98,18 +98,19 @@ namespace TinyRex.EditorTools
                 AssetDatabase.CreateAsset(profile, VolumePath);
             }
             Bloom bloom = Get<Bloom>(profile);
-            bloom.intensity.Override(0.35f);
-            bloom.threshold.Override(0.95f);
-            bloom.scatter.Override(0.65f);
+            // Only truly glowing things (eggs, lava) go above 1.0, so only they bloom.
+            bloom.intensity.Override(0.25f);
+            bloom.threshold.Override(1.05f);
+            bloom.scatter.Override(0.6f);
             Vignette vignette = Get<Vignette>(profile);
-            vignette.intensity.Override(0.18f);
+            vignette.intensity.Override(0.16f);
             vignette.smoothness.Override(0.5f);
             ColorAdjustments color = Get<ColorAdjustments>(profile);
-            color.saturation.Override(8f);
-            color.contrast.Override(4f);
-            color.postExposure.Override(0.05f);
+            color.saturation.Override(6f);
+            color.contrast.Override(6f);
+            color.postExposure.Override(-0.05f);
             WhiteBalance wb = Get<WhiteBalance>(profile);
-            wb.temperature.Override(8f);
+            wb.temperature.Override(6f);
             Tonemapping tone = Get<Tonemapping>(profile);
             tone.mode.Override(TonemappingMode.None); // keep the pastel palette exact
             EditorUtility.SetDirty(profile);

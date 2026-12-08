@@ -18,7 +18,7 @@ Shader "Tiny Rex/Toon"
         _Softness ("Band Softness", Range(0.001, 0.5)) = 0.05
         _AmbientStrength ("Ambient Strength", Range(0, 2)) = 0.35
         _RimColor ("Rim Color", Color) = (1, 0.96, 0.88, 1)
-        _RimStrength ("Rim Strength", Range(0, 1)) = 0.22
+        _RimStrength ("Rim Strength", Range(0, 1)) = 0.12
         _RimPower ("Rim Power", Range(0.5, 8)) = 3.5
         _EmissionStrength ("Emission Strength", Range(0, 4)) = 0
         _OutlineColor ("Outline Color", Color) = (0.24, 0.18, 0.30, 1)
@@ -120,7 +120,13 @@ Shader "Tiny Rex/Toon"
             #if defined(_WALL_FADE)
                 clip((1.0 - _TinyRexWallFade * _WallFadeAmount) - Bayer4(i.positionCS.xy));
             #endif
-                half3 albedo = _BaseColor.rgb * i.color.rgb;
+                // Vertex colours are authored in sRGB (palette hex values) but Unity does not convert them in
+                // Linear colour space, so convert here; otherwise every colour looks washed out.
+                half3 vertexColor = i.color.rgb;
+            #if !defined(UNITY_COLORSPACE_GAMMA)
+                vertexColor = SRGBToLinear(vertexColor);
+            #endif
+                half3 albedo = _BaseColor.rgb * vertexColor;
                 float3 n = normalize(i.normalWS);
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
@@ -130,12 +136,11 @@ Shader "Tiny Rex/Toon"
                 float lit = bandLit * bandShadow;
                 float mid = smoothstep(_MidThreshold - _Softness, _MidThreshold + _Softness, ndl);
 
-                half3 shadowCol = albedo * _ShadowTint.rgb;
+                // Ambient only fills the shadow side, so lit surfaces never go past their palette colour.
+                half3 ambient = lerp(_TinyRexAmbientGround.rgb, _TinyRexAmbientSky.rgb, n.y * 0.5 + 0.5);
+                half3 shadowCol = albedo * saturate(_ShadowTint.rgb + ambient * _AmbientStrength);
                 half3 litCol = albedo * light.color * (1.0 - _MidStrength * (1.0 - mid));
                 half3 col = lerp(shadowCol, litCol, lit);
-
-                half3 ambient = lerp(_TinyRexAmbientGround.rgb, _TinyRexAmbientSky.rgb, n.y * 0.5 + 0.5);
-                col += albedo * ambient * _AmbientStrength;
 
                 float3 viewDir = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 float rim = pow(1.0 - saturate(dot(viewDir, n)), _RimPower) * _RimStrength * lit;

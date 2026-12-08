@@ -25,8 +25,9 @@ namespace TinyRex.Town
         public void Apply()
         {
             if (palette == null) return;
-            Shader.SetGlobalColor(AmbientSkyId, palette.ambientSky);
-            Shader.SetGlobalColor(AmbientGroundId, palette.ambientGround);
+            // Passed as vectors in linear space (the shader works in linear; palette colours are sRGB).
+            Shader.SetGlobalVector(AmbientSkyId, palette.ambientSky.linear);
+            Shader.SetGlobalVector(AmbientGroundId, palette.ambientGround.linear);
             if (targetCamera != null) targetCamera.backgroundColor = palette.sky;
         }
     }

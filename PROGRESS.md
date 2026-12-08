@@ -163,6 +163,13 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - 2026-12-08 · **Ambient light comes from palette globals**, not Unity's ambient probe, which would need baked
   lighting to update. This keeps the look identical in the Editor and in builds.
 
+- 2026-12-08 · **Fixed: colours too bright / washed out.**
+  - Cause 1: the project renders in Linear colour space, where vertex colours (all procedural art) are not
+    converted from sRGB, so every colour came out lighter. The ambient globals had the same problem.
+  - Cause 2: sun 1.15 + ambient + rim pushed lit surfaces past white, and bloom (threshold 0.95) made everything glow.
+  - Fix: the shader converts vertex colours sRGB → linear; ambient is passed in linear and now only fills the
+    shadow side; sun 1.0; rim 0.12; bloom threshold 1.05 (only eggs and lava glow); exposure −0.05.
+
 ## Known issues / notes
 - The Unity project folder is still named `Ghost Hotel Tycoon`. Rename it when convenient
   (close Unity first; the Core Kit path is absolute, so nothing breaks).

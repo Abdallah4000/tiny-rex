@@ -53,7 +53,7 @@ namespace TinyRex.EditorTools
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = palette.sun;
-            sun.intensity = 1.15f;
+            sun.intensity = 1f; // lit surfaces = palette colour; above 1 they wash out and trigger bloom
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 1f;
             sunGo.transform.rotation = Quaternion.Euler(52f, 22f, 0f);

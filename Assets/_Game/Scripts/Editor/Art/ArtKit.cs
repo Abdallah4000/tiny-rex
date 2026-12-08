@@ -49,6 +49,10 @@ namespace TinyRex.EditorTools
             m.shader = shader;
             m.enableInstancing = true;
             m.SetColor("_ShadowTint", shadowTint);
+            // Reset the look values every run, so shader default changes reach existing materials too.
+            m.SetFloat("_RimStrength", 0.12f);
+            m.SetFloat("_AmbientStrength", 0.35f);
+            m.SetFloat("_EmissionStrength", 0f);
             m.SetShaderPassEnabled("SRPDefaultUnlit", false); // outline off unless the setup turns it on
             m.DisableKeyword("_WALL_FADE");
             m.SetFloat("_WallFade", 0f);
