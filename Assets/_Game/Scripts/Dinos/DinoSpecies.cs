@@ -26,5 +26,12 @@ namespace TinyRex.Dinos
 
         [Tooltip("Colour of the species in lists and the hatch reveal.")]
         public Color uiColor = Color.white;
+
+        [Tooltip("Picture of each colour variant (same order as Variants), rendered from the 3D model by Update Project.")]
+        public List<Sprite> portraits = new List<Sprite>();
+
+        /// <summary>Portrait for a variant (or null).</summary>
+        public Sprite Portrait(int variant) =>
+            portraits.Count == 0 ? null : portraits[Mathf.Clamp(variant, 0, portraits.Count - 1)];
     }
 }

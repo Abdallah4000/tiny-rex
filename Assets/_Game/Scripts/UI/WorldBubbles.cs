@@ -9,7 +9,8 @@ namespace TinyRex.UI
 {
     /// <summary>
     /// Screen-space bubbles that follow the 3D town: a coin pill over each building with coins waiting (tap to
-    /// collect), a "Zzz" or need icon over dinos (what they're walking to fix), and the price over locked plots.
+    /// collect), a "Zzz" or need icon over dinos (what they're walking to fix) and a badge over managers.
+    /// Names and prices are written on the buildings themselves (BuildingView), not floating over the town.
     /// </summary>
     public sealed class WorldBubbles
     {
@@ -22,7 +23,6 @@ namespace TinyRex.UI
 
         private readonly UIRoot root;
         private readonly List<CoinBubble> coins = new List<CoinBubble>();
-        private readonly Dictionary<BuildingView, Text> lockLabels = new Dictionary<BuildingView, Text>();
         private readonly List<Image> thoughts = new List<Image>();
         private readonly List<Image> badges = new List<Image>();
         private float labelRefresh;
@@ -41,16 +41,6 @@ namespace TinyRex.UI
                 var rt = (RectTransform)b.transform;
                 rt.sizeDelta = new Vector2(250f, 90f);
                 coins.Add(new CoinBubble { View = view, Rt = rt, Amount = b.GetComponentInChildren<Text>() });
-
-                RectTransform tag = Ui.Node("Lock Tag", root.WorldLayer);
-                tag.sizeDelta = new Vector2(330f, 116f);
-                Ui.SoftShadow(tag, new Color(0f, 0f, 0f, 0.15f), 14f, 8f);
-                Ui.Background(tag, root.Skin.panel, new Color(1f, 1f, 1f, 0.94f)).raycastTarget = false;
-                Image lockIcon = Ui.Img(tag, root.Skin.lockIcon, Color.white, "Lock");
-                lockIcon.rectTransform.At(0f, 0.5f, new Vector2(14f, 0f), new Vector2(64f, 64f));
-                Text label = Ui.Label(tag, "", 30, root.Skin.ink, TextAnchor.MiddleLeft, true);
-                label.rectTransform.Stretch(90f, 16f, 8f, 8f);
-                lockLabels[view] = label;
             }
         }
 
@@ -74,22 +64,6 @@ namespace TinyRex.UI
                     string text = BigNumberFormat.Format(s.Pending);
                     if (c.Amount.text != text) c.Amount.text = text;
                 }
-            }
-
-            foreach (KeyValuePair<BuildingView, Text> kv in lockLabels)
-            {
-                BuildingState s = model.Get(kv.Key.Id);
-                bool show = s != null && !s.Unlocked && Visible(cam, kv.Key.Center);
-                var tagRt = (RectTransform)kv.Value.transform.parent;
-                tagRt.gameObject.SetActive(show);
-                if (!show) continue;
-                tagRt.anchoredPosition = root.ScreenOf(kv.Key.Center + Vector3.up * 2.6f);
-                if (!refresh) continue;
-                string price = s.Def.comingSoon ? "Coming soon"
-                    : model.TownLevel < s.Def.unlockTownLevel ? $"Town level {s.Def.unlockTownLevel}"
-                    : BigNumberFormat.Format(s.Def.unlockCost);
-                string text = $"{s.Def.displayName}\n{price}";
-                if (kv.Value.text != text) kv.Value.text = text;
             }
 
             int used = 0;

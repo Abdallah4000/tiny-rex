@@ -28,7 +28,7 @@ namespace TinyRex.UI
         /// <summary>Seconds after a guided goal is reached before the reward shows (lets the upgrade sparkle play).</summary>
         private const float GuidedDelay = 1.1f;
         /// <summary>Longer delay after hatching, so the egg can crack and the new dino is revealed first.</summary>
-        private const float HatchDelay = 2.8f;
+        private const float HatchDelay = 3.6f; // wobble 1.5 s + time to enjoy the reveal
 
         private readonly UIRoot root;
         private readonly GuideDialog dialog;

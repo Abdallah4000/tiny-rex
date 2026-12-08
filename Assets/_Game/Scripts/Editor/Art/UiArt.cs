@@ -35,9 +35,10 @@ namespace TinyRex.EditorTools
             }
 
             ApplySoftPremium(skin);
-            skin.panel = Sprite("Panel", 128, 128, 52, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 48), Color.white));
+            // Borders equal the corner radius, so RoundedCorners can keep corners perfectly round at any size.
+            skin.panel = Sprite("Panel", 128, 128, 48, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 48), Color.white));
             // Pill button: no outline, gentle top-to-bottom gradient (tinted by the button colour at runtime).
-            skin.button = Sprite("Button", 128, 128, 60, c =>
+            skin.button = Sprite("Button", 128, 128, 62, c =>
                 c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(63, 63), 62), p => Color.Lerp(new Color(0.84f, 0.85f, 0.88f), Color.white, Mathf.Clamp01(p.y / 128f) * 1.15f)));
             skin.pill = Sprite("Pill", 128, 64, 31, c => c.Fill(p => Sdf.RoundRect(p, V(64, 32), V(63, 31), 31), Color.white));
             skin.shadow = Sprite("Shadow", 128, 128, 56, c => c.FillSoft(p => Sdf.RoundRect(p, V(64, 64), V(36, 36), 30), Color.white, 44f));
@@ -169,9 +170,63 @@ namespace TinyRex.EditorTools
                 Sprite("NeedHygiene", 128, 128, 0, c =>
                     c.Fill(p => Mathf.Min(Sdf.Circle(p, V(64, 46), 36), Sdf.Polygon(p, new[] { V(64, 122), V(98, 58), V(30, 58) })), Color.white)),
             };
+            // ---------- hatching show ----------
+            skin.rays = Sprite("Rays", 128, 128, 0, c =>
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * 30f * Mathf.Deg2Rad, w = 7.5f * Mathf.Deg2Rad;
+                    Vector2 o = V(64, 64), p1 = o + V(Mathf.Cos(a - w), Mathf.Sin(a - w)) * 90f, p2 = o + V(Mathf.Cos(a + w), Mathf.Sin(a + w)) * 90f;
+                    c.Fill(p => Mathf.Max(Sdf.Polygon(p, new[] { o, p1, p2 }), Sdf.Circle(p, o, 63)),
+                        p => new Color(1f, 1f, 1f, 0.75f * Mathf.Clamp01(1f - (p - o).magnitude / 64f)));
+                }
+            });
+            Color shell = new Color32(0xFF, 0xF1, 0xD6, 0xFF), shellEdge = new Color32(0xE8, 0xC9, 0x8F, 0xFF), spot = new Color32(0xFF, 0x9A, 0x5C, 0xFF);
+            Func<float, float> zig = x => 62f + 9f * (Mathf.PingPong(x / 11f, 1f) * 2f - 1f);
+            void Egg(PixelCanvas c, Func<Vector2, float> clip)
+            {
+                c.Fill(p => Mathf.Max(Sdf.Ellipse(p, V(64, 60), V(44, 56)), clip(p)), shellEdge);
+                c.Fill(p => Mathf.Max(Sdf.Ellipse(p, V(64, 64), V(42, 54)), clip(p)), shell);
+                c.Fill(p => Mathf.Max(Sdf.Circle(p, V(48, 78), 9), clip(p)), spot);
+                c.Fill(p => Mathf.Max(Sdf.Circle(p, V(80, 52), 7), clip(p)), spot);
+                c.Fill(p => Mathf.Max(Sdf.Circle(p, V(70, 92), 5), clip(p)), spot);
+                c.Fill(p => Mathf.Max(Sdf.Ellipse(p, V(46, 96), V(8, 12)), clip(p)), new Color(1f, 1f, 1f, 0.8f));
+            }
+            skin.eggTop = Sprite("EggTop", 128, 128, 0, c => Egg(c, p => zig(p.x) - p.y));
+            skin.eggBottom = Sprite("EggBottom", 128, 128, 0, c => Egg(c, p => p.y - zig(p.x)));
+            skin.eggCracks = Sprite("EggCracks", 128, 128, 0, c =>
+            {
+                Color crack = new Color32(0x8A, 0x5A, 0x34, 0xFF);
+                Vector2[] main = { V(62, 112), V(54, 96), V(68, 84), V(56, 70), V(66, 58) };
+                for (int i = 0; i < main.Length - 1; i++) { Vector2 a = main[i], b = main[i + 1]; c.Fill(p => Sdf.Segment(p, a, b, 2.6f), crack); }
+                c.Fill(p => Sdf.Segment(p, V(68, 84), V(84, 78), 2.2f), crack);
+                c.Fill(p => Sdf.Segment(p, V(56, 70), V(42, 74), 2.2f), crack);
+                c.Fill(p => Sdf.Segment(p, V(84, 78), V(92, 86), 1.8f), crack);
+            });
+            skin.confetti = Sprite("Confetti", 128, 128, 0, c => c.Fill(p => Sdf.RoundRect(p, V(64, 64), V(44, 24), 10), Color.white));
+
             skin.particleMaterial = ArtKit.Glow;
+            skin.worldText = WorldTextMaterial();
             EditorUtility.SetDirty(skin);
             return skin;
+        }
+
+        /// <summary>Material for 3D text in the town (building names); the font texture is plugged in at runtime.</summary>
+        private static Material WorldTextMaterial()
+        {
+            const string path = "Assets/_Game/Art/Materials/WorldText.mat";
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Game/Art/Shaders/TinyRexWorldText.shader");
+            if (shader == null) return null;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                ArtKit.EnsureFolder("Assets/_Game/Art/Materials");
+                m = new Material(shader);
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = shader;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Plunkiva.Core;
 using TinyRex.Dinos;
 using TinyRex.Economy;
@@ -7,104 +8,274 @@ using UnityEngine.UI;
 namespace TinyRex.UI
 {
     /// <summary>
-    /// Hatching: egg count, Hatch (the egg wobbles, then the new dino is revealed with its species and rarity),
-    /// buy an egg with coins. More eggs come from the shop.
+    /// Hatching window with a little show:
+    /// 1. Anticipation (1.5 s): the egg wobbles harder and harder, cracks spread, a glow in the rarity's colour grows.
+    /// 2. Burst: white flash, the shell halves fly apart, light rays spin up, the new dino (its real portrait) pops in
+    ///    with a bounce, confetti rains, the rarity banner slides in.
+    /// 3. Reveal: rays keep turning, the dino bobs; "Hatch another" or "Yay!".
+    /// Buy an egg with coins; more eggs come from the shop.
     /// </summary>
     public sealed class HatchPanel : Panel
     {
-        private const float WobbleSeconds = 1.3f;
-        private readonly Image egg, dino;
-        private readonly Text count, reason, revealName, revealRarity;
-        private readonly Button hatch, buy;
+        private enum Stage { Idle, Wobble, Reveal }
+        private const float WobbleSeconds = 1.5f, BurstSeconds = 0.9f;
+        private const int ConfettiCount = 40;
+
+        private sealed class Piece
+        {
+            public Image Img;
+            public Vector2 Vel;
+            public float Spin, Life;
+        }
+
+        private readonly RectTransform stageRt, eggRt, dinoRt, flashRt;
+        private readonly Image glow, rays, egg, cracks, shellTop, shellBottom, dino, flash, rarityPill;
+        private readonly Text count, reason, revealName, rarityText;
+        private readonly Button hatch, buy, shop, done;
+        private readonly List<Piece> confetti = new List<Piece>();
+        private Stage stage;
         private DinoState pending;
-        private float wobble = -1f;
+        private float t, idleT;
+        private Color rarityColor;
 
         public RectTransform HatchButton => (RectTransform)hatch.transform;
 
         public HatchPanel(UIRoot root) : base(root, "Hatch", true)
         {
-            RectTransform body = MakeCard("Hatch an egg", 1180f, false, out _);
-            egg = Ui.Img(body, skin.egg, Color.white, "Egg");
-            egg.rectTransform.At(0.5f, 1f, new Vector2(0f, 0f), new Vector2(340f, 340f));
-            dino = Ui.Img(body, skin.dino, Color.white, "Dino");
-            dino.rectTransform.At(0.5f, 1f, new Vector2(0f, -10f), new Vector2(330f, 330f));
-            dino.gameObject.AddComponent<UIPopIn>(); // pops every time the reveal appears
-            revealName = Row(body, 340f, 56, skin.ink, 80f, TextAnchor.MiddleCenter, true);
-            revealRarity = Row(body, 420f, 40, skin.purple, 60f, TextAnchor.MiddleCenter, true);
-            count = Row(body, 340f, 44, skin.ink, 70f, TextAnchor.MiddleCenter, true);
-            reason = Row(body, 420f, 34, skin.soft, 60f, TextAnchor.MiddleCenter);
+            RectTransform body = MakeCard("Hatch an egg", 1220f, false, out _);
+
+            // stage: glow, rays, egg (+ cracks), shell halves, dino
+            stageRt = Ui.Node("Stage", body);
+            stageRt.At(0.5f, 1f, new Vector2(0f, 10f), new Vector2(520f, 480f));
+            glow = Ui.Img(stageRt, skin.softGlow, Color.clear, "Glow");
+            glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(620f, 620f));
+            rays = Ui.Img(stageRt, skin.rays, Color.clear, "Rays");
+            rays.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(640f, 640f));
+            egg = Ui.Img(stageRt, skin.egg, Color.white, "Egg");
+            eggRt = egg.rectTransform;
+            eggRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(330f, 330f));
+            cracks = Ui.Img(eggRt, skin.eggCracks, new Color(1f, 1f, 1f, 0f), "Cracks");
+            cracks.rectTransform.Stretch();
+            shellTop = Ui.Img(stageRt, skin.eggTop, Color.white, "Shell Top");
+            shellBottom = Ui.Img(stageRt, skin.eggBottom, Color.white, "Shell Bottom");
+            foreach (Image s in new[] { shellTop, shellBottom }) s.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(330f, 330f));
+            dino = Ui.Img(stageRt, skin.dino, Color.white, "Dino");
+            dinoRt = dino.rectTransform;
+            dinoRt.At(0.5f, 0.5f, new Vector2(0f, -10f), new Vector2(400f, 400f));
+
+            for (int i = 0; i < ConfettiCount; i++)
+            {
+                Image c = Ui.Img(stageRt, skin.confetti, Color.white, "Confetti");
+                c.rectTransform.sizeDelta = new Vector2(26f, 15f);
+                c.gameObject.SetActive(false);
+                confetti.Add(new Piece { Img = c });
+            }
+
+            // texts (idle) and reveal texts
+            count = Row(body, 490f, 46, skin.ink, 70f, TextAnchor.MiddleCenter, true);
+            reason = Row(body, 560f, 32, skin.soft, 56f, TextAnchor.MiddleCenter);
+            revealName = Row(body, 484f, 54, skin.ink, 80f, TextAnchor.MiddleCenter, true);
+            RectTransform pill = Ui.Node("Rarity", body);
+            pill.At(0.5f, 1f, new Vector2(0f, -572f), new Vector2(300f, 66f));
+            rarityPill = Ui.Background(pill, skin.pill, skin.green);
+            rarityPill.raycastTarget = false;
+            rarityText = Ui.Label(pill, "", 34, Color.white, TextAnchor.MiddleCenter, true, true);
+            rarityText.rectTransform.Stretch(16f, 16f, 4f, 6f);
+
             hatch = Ui.Btn(body, "Hatch!", skin.egg, skin.purple, Hatch, 50);
-            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -510f), new Vector2(620f, 160f));
+            ((RectTransform)hatch.transform).At(0.5f, 1f, new Vector2(0f, -660f), new Vector2(640f, 150f));
             buy = Ui.Btn(body, "Buy egg", skin.coin, skin.orange, Buy, 40);
-            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(0f, -700f), new Vector2(620f, 130f));
-            Button shop = Ui.Btn(body, "More eggs in the Shop", skin.bag, skin.blue, root.ShowShop, 36);
-            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(0f, -860f), new Vector2(620f, 120f));
+            ((RectTransform)buy.transform).At(0.5f, 1f, new Vector2(0f, -834f), new Vector2(640f, 120f));
+            shop = Ui.Btn(body, "More eggs in the Shop", skin.bag, skin.blue, root.ShowShop, 34);
+            ((RectTransform)shop.transform).At(0.5f, 1f, new Vector2(0f, -970f), new Vector2(640f, 104f));
+            done = Ui.Btn(body, "Yay!", skin.check, skin.green, Close, 46);
+            ((RectTransform)done.transform).At(0.5f, 1f, new Vector2(0f, -834f), new Vector2(640f, 130f));
+
+            // full-screen flash above everything in this window
+            flash = Ui.Img(Rt, null, new Color(1f, 1f, 1f, 0f), "Flash");
+            flashRt = flash.rectTransform;
+            flashRt.Stretch();
         }
 
         public override void Open()
         {
             pending = null;
-            wobble = -1f;
+            SetStage(Stage.Idle);
             base.Open();
+        }
+
+        private void SetStage(Stage s)
+        {
+            stage = s;
+            t = 0f;
+            bool idle = s == Stage.Idle, reveal = s == Stage.Reveal;
+            egg.gameObject.SetActive(!reveal);
+            eggRt.localRotation = Quaternion.identity;
+            eggRt.localScale = Vector3.one;
+            cracks.color = new Color(1f, 1f, 1f, 0f);
+            shellTop.gameObject.SetActive(reveal);
+            shellBottom.gameObject.SetActive(reveal);
+            dino.gameObject.SetActive(reveal);
+            rays.color = Color.clear;
+            if (idle) glow.color = Color.clear;
+            count.gameObject.SetActive(!reveal);
+            reason.gameObject.SetActive(!reveal);
+            revealName.gameObject.SetActive(reveal);
+            rarityPill.transform.parent.gameObject.SetActive(reveal);
+            hatch.gameObject.SetActive(true);
+            buy.gameObject.SetActive(!reveal);
+            shop.gameObject.SetActive(!reveal);
+            done.gameObject.SetActive(reveal);
+            ((RectTransform)hatch.transform).anchoredPosition = new Vector2(0f, reveal ? -990f : -660f);
+            flash.color = new Color(1f, 1f, 1f, 0f);
+            flashRt.SetAsLastSibling();
+            foreach (Piece p in confetti) p.Img.gameObject.SetActive(false);
         }
 
         protected override void Refresh()
         {
             var model = root.Town.Model;
-            bool revealing = pending != null && wobble < 0f;
-            egg.gameObject.SetActive(!revealing);
-            dino.gameObject.SetActive(revealing);
-            revealName.gameObject.SetActive(revealing);
-            revealRarity.gameObject.SetActive(revealing);
-            count.gameObject.SetActive(!revealing);
-            reason.gameObject.SetActive(!revealing);
-
             int eggs = (int)System.Math.Min(9999, model.Wallet.Get(CurrencyType.Eggs).ToDouble());
             SetText(count, eggs == 1 ? "You have 1 egg" : $"You have {eggs} eggs");
             bool can = model.Dinos.CanHatch(out string why);
             SetText(reason, can ? $"Dinos in town: {model.Dinos.Count}/{model.Dinos.Config.maxDinos}" : why);
-            hatch.interactable = can && wobble < 0f;
-            Ui.SetText(hatch, revealing ? "Hatch another" : "Hatch!");
+            hatch.interactable = can && stage != Stage.Wobble;
+            Ui.SetText(hatch, stage == Stage.Reveal ? $"Hatch another ({eggs})" : "Hatch!");
+            if (stage == Stage.Reveal) hatch.gameObject.SetActive(eggs > 0);
             BigNumber price = model.Dinos.EggCoinPrice;
             Ui.SetText(buy, "Buy egg  " + BigNumberFormat.Format(price));
             buy.interactable = model.Wallet.CanAfford(CurrencyType.Coins, price);
-
-            if (revealing)
-            {
-                dino.color = pending.Species != null ? pending.Species.uiColor : Color.white;
-                SetText(revealName, $"Say hi to {pending.DisplayName}!");
-                SetText(revealRarity, pending.Species != null ? DinoText.RarityNames[(int)pending.Species.rarity] : "");
-                revealRarity.color = RarityColor(pending.Species != null ? pending.Species.rarity : Rarity.Common);
-            }
         }
 
         protected override void Animate(float dt)
         {
-            if (wobble < 0f) return;
-            wobble += dt;
-            float t = wobble / WobbleSeconds;
-            egg.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(wobble * 30f) * 14f * t);
-            egg.rectTransform.localScale = Vector3.one * (1f + t * 0.15f);
-            if (wobble < WobbleSeconds) return;
-            wobble = -1f;
-            egg.rectTransform.localRotation = Quaternion.identity;
-            egg.rectTransform.localScale = Vector3.one;
+            t += dt;
+            idleT += dt;
+            switch (stage)
+            {
+                case Stage.Idle:
+                    eggRt.anchoredPosition = new Vector2(0f, -10f + Mathf.Sin(idleT * 2.2f) * 8f);
+                    eggRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(idleT * 1.4f) * 3f);
+                    break;
+
+                case Stage.Wobble:
+                {
+                    float k = Mathf.Clamp01(t / WobbleSeconds);
+                    float amp = Mathf.Lerp(4f, 22f, k * k);
+                    eggRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.Lerp(14f, 38f, k)) * amp);
+                    float pulse = 1f + k * 0.12f + Mathf.Abs(Mathf.Sin(t * 20f)) * 0.03f * k;
+                    eggRt.localScale = new Vector3(pulse, pulse, 1f);
+                    eggRt.anchoredPosition = new Vector2(Random.Range(-1f, 1f) * 5f * k, -10f + Random.Range(-1f, 1f) * 4f * k);
+                    cracks.color = new Color(1f, 1f, 1f, Mathf.Clamp01((k - 0.3f) * 2.2f));
+                    glow.color = new Color(rarityColor.r, rarityColor.g, rarityColor.b, 0.85f * k);
+                    glow.rectTransform.localScale = Vector3.one * (0.6f + 0.5f * k);
+                    if (k >= 1f) Burst();
+                    break;
+                }
+
+                case Stage.Reveal:
+                {
+                    // flash fades, shells fly apart, rays spin up, the dino bounces in, confetti falls
+                    flash.color = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - t / 0.35f) * 0.95f);
+                    float s = Mathf.Clamp01(t / BurstSeconds);
+                    shellTop.rectTransform.anchoredPosition = new Vector2(-150f * s, -10f + 220f * s - 320f * s * s);
+                    shellTop.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 70f * s);
+                    shellBottom.rectTransform.anchoredPosition = new Vector2(120f * s, -10f - 140f * s * s);
+                    shellBottom.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -40f * s);
+                    Color shellA = new Color(1f, 1f, 1f, 1f - s);
+                    shellTop.color = shellA;
+                    shellBottom.color = shellA;
+
+                    float r = Mathf.Clamp01(t / 0.5f);
+                    rays.color = new Color(Mathf.Lerp(1f, rarityColor.r, 0.4f), Mathf.Lerp(1f, rarityColor.g, 0.4f), Mathf.Lerp(1f, rarityColor.b, 0.4f), 0.9f * r);
+                    rays.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, 1f - (1f - r) * (1f - r));
+                    rays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -t * 25f);
+                    glow.color = new Color(rarityColor.r, rarityColor.g, rarityColor.b, 0.7f + Mathf.Sin(t * 3f) * 0.1f);
+
+                    float d = Mathf.Clamp01(t / 0.55f);
+                    float pop = d < 1f ? Back(d) : 1f + Mathf.Sin((t - 0.55f) * 3f) * 0.025f;
+                    dinoRt.localScale = new Vector3(pop, pop, 1f);
+                    dinoRt.anchoredPosition = new Vector2(0f, -10f + Mathf.Sin(t * 2.4f) * 6f);
+
+                    float b = Mathf.Clamp01((t - 0.25f) / 0.35f);
+                    var pillRt = (RectTransform)rarityPill.transform.parent;
+                    pillRt.localScale = Vector3.one * (b <= 0f ? 0f : Back(b));
+
+                    foreach (Piece p in confetti)
+                    {
+                        if (!p.Img.gameObject.activeSelf) continue;
+                        p.Life -= dt;
+                        p.Vel += Vector2.down * 1500f * dt;
+                        p.Vel *= 1f - 0.9f * dt;
+                        RectTransform rt = p.Img.rectTransform;
+                        rt.anchoredPosition += p.Vel * dt;
+                        rt.localRotation = Quaternion.Euler(0f, Mathf.Sin(p.Life * 9f) * 70f, rt.localEulerAngles.z + p.Spin * dt);
+                        Color c = p.Img.color;
+                        c.a = Mathf.Clamp01(p.Life * 2f);
+                        p.Img.color = c;
+                        if (p.Life <= 0f) p.Img.gameObject.SetActive(false);
+                    }
+                    break;
+                }
+            }
+        }
+
+        private static float Back(float x)
+        {
+            const float c1 = 1.9f, c3 = c1 + 1f;
+            x = Mathf.Clamp01(x) - 1f;
+            return 1f + c3 * x * x * x + c1 * x * x;
+        }
+
+        private void Burst()
+        {
+            SetStage(Stage.Reveal);
             AudioManager.PlaySound(skin.hatch);
             Haptics.Heavy();
-            if (pending != null && root.Town.ViewOf("nursery") != null) root.Sparkle(root.Town.ViewOf("nursery").Center + Vector3.up * 2f, 40);
+            Sprite portrait = pending.Species != null ? pending.Species.Portrait(pending.Save.variant) : null;
+            dino.sprite = portrait != null ? portrait : skin.dino;
+            dino.color = portrait != null ? Color.white : (pending.Species != null ? pending.Species.uiColor : Color.white);
+            dinoRt.localScale = Vector3.zero;
+            SetText(revealName, $"Say hi to {pending.DisplayName}!");
+            Rarity rarity = pending.Species != null ? pending.Species.rarity : Rarity.Common;
+            rarityPill.color = rarityColor;
+            SetText(rarityText, DinoText.RarityNames[(int)rarity]);
+            ((RectTransform)rarityPill.transform.parent).localScale = Vector3.zero;
+
+            Color[] colors = { skin.yellow, skin.red, skin.blue, skin.green, skin.purple, skin.orange };
+            foreach (Piece p in confetti)
+            {
+                p.Img.gameObject.SetActive(true);
+                p.Img.color = colors[Random.Range(0, colors.Length)];
+                p.Img.rectTransform.anchoredPosition = new Vector2(0f, 20f);
+                float a = Random.Range(20f, 160f) * Mathf.Deg2Rad;
+                p.Vel = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Random.Range(650f, 1250f);
+                p.Spin = Random.Range(-540f, 540f);
+                p.Life = Random.Range(1.2f, 1.9f);
+                p.Img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+            }
+            BuildingSparkle();
             Refresh();
+        }
+
+        private void BuildingSparkle()
+        {
+            var nursery = root.Town.ViewOf("nursery");
+            if (nursery != null) root.Sparkle(nursery.Center + Vector3.up * 2f, 40);
         }
 
         private void Hatch()
         {
-            if (wobble >= 0f) return;
+            if (stage == Stage.Wobble) return;
             pending = root.Town.Model.Dinos.Hatch();
             if (pending == null)
             {
                 root.Error("Can't hatch right now");
                 return;
             }
-            wobble = 0f;
+            rarityColor = RarityColor(pending.Species != null ? pending.Species.rarity : Rarity.Common);
+            SetStage(Stage.Wobble);
+            Haptics.Light();
             Refresh();
         }
 
@@ -126,7 +297,7 @@ namespace TinyRex.UI
                 case Rarity.Rare: return skin.blue;
                 case Rarity.Epic: return skin.purple;
                 case Rarity.Legendary: return skin.yellow;
-                default: return skin.soft;
+                default: return skin.green;
             }
         }
     }

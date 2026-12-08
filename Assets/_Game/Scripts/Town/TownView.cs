@@ -95,6 +95,7 @@ namespace TinyRex.Town
 
             Quests.SyncGift();
             if (ui != null) ui.Init(this);
+            UpdateLabels();
 
             double away = GameRoot.OfflineSeconds;
             OfflineResult offline = Model.CalculateOffline(away, Economy.OfflineBaseCapSeconds);
@@ -110,6 +111,42 @@ namespace TinyRex.Town
             Bus.Unsubscribe<BuildingUnlocked>(OnUnlocked);
             Bus.Unsubscribe<BuildingChanged>(OnBuildingChanged);
             Bus.Unsubscribe<BuildingIncome>(OnIncome);
+            Font.textureRebuilt -= OnFontRebuilt;
+        }
+
+        // ---------- 3D name labels ----------
+        private Material labelMaterial;
+        private Font labelFont;
+
+        /// <summary>Writes every building's name on the building (and name + price on locked plots).</summary>
+        private void UpdateLabels()
+        {
+            if (ui == null || ui.Skin == null || ui.Skin.worldText == null) return;
+            if (labelMaterial == null)
+            {
+                labelFont = ui.Skin.FontBold;
+                if (labelFont == null) return;
+                // drawn after the hologram walls (queue 3000) so the wall board can't cover its own name
+                labelMaterial = new Material(ui.Skin.worldText) { mainTexture = labelFont.material.mainTexture, renderQueue = 3100 };
+                Font.textureRebuilt += OnFontRebuilt;
+            }
+            Color ink = ui.Skin.ink, faded = new Color(ink.r, ink.g, ink.b, 0.8f);
+            foreach (BuildingView v in buildings)
+            {
+                BuildingState s = Model.Get(v.Id);
+                if (s == null) continue;
+                string name = s.Def.displayName;
+                BigNumber cost = Model.UnlockCost(s);
+                string locked = s.Def.comingSoon ? $"{name}\nComing soon"
+                    : Model.TownLevel < s.Def.unlockTownLevel ? $"{name}\nTown level {s.Def.unlockTownLevel}"
+                    : cost.IsZero ? $"{name}\nFree to build" : $"{name}\n{BigNumberFormat.Format(cost)} coins";
+                v.SetLabels(labelFont, labelMaterial, name, locked, ink, faded);
+            }
+        }
+
+        private void OnFontRebuilt(Font f)
+        {
+            if (f == labelFont && labelMaterial != null) labelMaterial.mainTexture = f.material.mainTexture;
         }
 
         private void Update()
@@ -136,6 +173,7 @@ namespace TinyRex.Town
                 Spawn(d);
             }
             foreach (BuildingState b in Model.Buildings) if (b.HasManager) AddManager(b, false);
+            UpdateLabels(); // prices / town level on locked plots
         }
 
         private void HandleTap()

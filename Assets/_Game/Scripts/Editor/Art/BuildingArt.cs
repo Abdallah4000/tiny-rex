@@ -115,6 +115,17 @@ namespace TinyRex.EditorTools
                 {
                     Mesh walls = ArtKit.SaveMesh(WallMesh(p, style).ToMesh($"Room_{id}_Walls"), $"Room_{id}_Walls");
                     ArtKit.MeshObject("Walls", walls, ArtKit.Wall, root.transform);
+                    // the building's name is written on the wall board, right of its icon (BuildingView adds the text)
+                    NameAnchor(root.transform, NameBoardCenter + V(0.32f, 0, -0.17f), Quaternion.identity);
+                }
+                else
+                {
+                    // outdoor places: a little name plaque on the ground at the front edge
+                    var plaque = new MeshKit()
+                        .RoundedBox(V(0, FloorTop + 0.04f, -Half + 0.75f), V(2.9f, 0.08f, 0.8f), 0.08f, style.accent, segments: 2)
+                        .RoundedBox(V(0, FloorTop + 0.09f, -Half + 0.75f), V(2.7f, 0.03f, 0.62f), 0.05f, ArtKit.Shade(style.accent, 0.6f), segments: 2);
+                    ArtKit.MeshObject("NamePlaque", ArtKit.SaveMesh(plaque.ToMesh($"Room_{id}_Plaque"), $"Room_{id}_Plaque"), ArtKit.Flat, root.transform);
+                    NameAnchor(root.transform, V(0, FloorTop + 0.12f, -Half + 0.75f), Quaternion.Euler(90f, 0, 0));
                 }
 
                 var propsRoot = new GameObject("Props").transform;
@@ -210,12 +221,23 @@ namespace TinyRex.EditorTools
             float capY = FloorTop + WallHeight + 0.06f;
             k.RoundedBox(V(0, capY, edge), V(Half * 2f + 0.1f, 0.14f, WallThick + 0.14f), 0.05f, p.wallCap, segments: 2);
             k.RoundedBox(V(edge, capY, 0), V(WallThick + 0.14f, 0.14f, Half * 2f + 0.1f), 0.05f, p.wallCap, segments: 2);
-            // name board on top of the +Z wall in the accent colour, with the building's icon (text labels come with the UI)
-            Vector3 board = V(-1.2f, capY + 0.55f, edge);
-            k.RoundedBox(board, V(3.0f, 0.9f, 0.18f), 0.16f, s.accent);
-            k.RoundedBox(board + V(0, 0, -0.1f), V(2.7f, 0.62f, 0.04f), 0.1f, ArtKit.Shade(s.accent, 0.6f), segments: 2);
-            SignIcon(k, s.id, board + V(0, 0, -0.14f), p, s);
+            // name board on top of the +Z wall in the accent colour: icon on the left, the name (3D text) on the right
+            Vector3 board = NameBoardCenter;
+            k.RoundedBox(board, V(3.4f, 0.9f, 0.18f), 0.16f, s.accent);
+            k.RoundedBox(board + V(0, 0, -0.1f), V(3.1f, 0.62f, 0.04f), 0.1f, ArtKit.Shade(s.accent, 0.6f), segments: 2);
+            SignIcon(k, s.id, board + V(-1.22f, 0, -0.14f), p, s);
             return k;
+        }
+
+        private static Vector3 NameBoardCenter => V(-1.0f, FloorTop + WallHeight + 0.06f + 0.55f, Half - WallThick * 0.5f);
+
+        /// <summary>Empty marker where BuildingView writes the name (text faces −Z / up, centred on it).</summary>
+        private static void NameAnchor(Transform parent, Vector3 pos, Quaternion rot)
+        {
+            var a = new GameObject("NameAnchor").transform;
+            a.SetParent(parent, false);
+            a.localPosition = pos;
+            a.localRotation = rot;
         }
 
         // Simple 3D icon on a building's name board (egg, cup, book, cross, block). Faces −Z.
@@ -263,9 +285,10 @@ namespace TinyRex.EditorTools
             if (props.TryGetValue("LockSign", out GameObject sign) && sign != null)
             {
                 var s = (GameObject)PrefabUtility.InstantiatePrefab(sign, root.transform);
-                s.transform.localPosition = V(0, 0.16f, 0);
+                s.transform.localPosition = V(0, 0.16f, 0.6f);
                 s.transform.localRotation = Quaternion.Euler(0, 45f, 0);
             }
+            NameAnchor(root.transform, V(0, 0.2f, -1.7f), Quaternion.Euler(90f, 0, 0)); // name + price painted on the plot
             var col = root.AddComponent<BoxCollider>();
             col.center = V(0, 0.5f, 0);
             col.size = V(Half * 2f, 1f, Half * 2f);

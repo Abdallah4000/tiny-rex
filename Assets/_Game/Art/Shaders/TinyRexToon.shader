@@ -25,8 +25,13 @@ Shader "Tiny Rex/Toon"
         _EmissionStrength ("Emission Strength", Range(0, 4)) = 0
         _OutlineColor ("Outline Color", Color) = (0.24, 0.18, 0.30, 1)
         _OutlineWidth ("Outline Width", Range(0, 0.2)) = 0.03
-        _WallFadeAmount ("Wall Fade Strength", Range(0, 1)) = 0.7
-        [Toggle(_WALL_FADE)] _WallFade ("Fade When Camera Zooms In (walls)", Float) = 0
+        _WallFadeAmount ("Wall Fade Strength", Range(0, 1)) = 0.85
+        [Toggle(_WALL_FADE)] _WallFade ("Hologram When Camera Zooms In (walls)", Float) = 0
+        _HoloColor ("Hologram Colour", Color) = (0.62, 0.86, 1, 1)
+        _HoloAlpha ("Hologram Opacity", Range(0, 1)) = 0.22
+        [HideInInspector] _SrcBlend ("Src Blend", Float) = 1
+        [HideInInspector] _DstBlend ("Dst Blend", Float) = 0
+        [HideInInspector] _ZWrite ("ZWrite", Float) = 1
     }
 
     SubShader
@@ -56,6 +61,8 @@ Shader "Tiny Rex/Toon"
             half4 _OutlineColor;
             half _OutlineWidth;
             half _WallFadeAmount;
+            half4 _HoloColor;
+            half _HoloAlpha;
         CBUFFER_END
 
         // Globals (set from C#).
@@ -69,6 +76,8 @@ Shader "Tiny Rex/Toon"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull Back
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
 
             HLSLPROGRAM
             #pragma target 3.5
@@ -116,20 +125,9 @@ Shader "Tiny Rex/Toon"
                 return o;
             }
 
-            static const float kBayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-
-            float Bayer4(float2 pixel)
-            {
-                uint2 q = (uint2)pixel % 4u;
-                return (kBayer[q.y * 4 + q.x] + 0.5) / 16.0;
-            }
-
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-            #if defined(_WALL_FADE)
-                clip((1.0 - _TinyRexWallFade * _WallFadeAmount) - Bayer4(i.positionCS.xy));
-            #endif
                 // Vertex colours are authored in sRGB (palette hex values) but Unity does not convert them in
                 // Linear colour space, so convert here; otherwise every colour looks washed out.
             #if defined(_IGNORE_VERTEX_COLOR)
@@ -161,8 +159,19 @@ Shader "Tiny Rex/Toon"
                 col += _RimColor.rgb * rim;
                 col += albedo * _EmissionStrength;
 
+                half alpha = 1;
+            #if defined(_WALL_FADE)
+                // Hologram: as the camera zooms in, walls turn into see-through glass tinted with their own
+                // colour, with a glowing fresnel edge and slow scan lines (the material blends with alpha).
+                half fade = saturate(_TinyRexWallFade * _WallFadeAmount);
+                half fres = pow(1.0 - saturate(abs(dot(viewDir, n))), 2.0);
+                half scan = 0.5 + 0.5 * sin(i.positionWS.y * 26.0 - _Time.y * 2.2);
+                half3 holo = lerp(albedo, _HoloColor.rgb, 0.55) + _HoloColor.rgb * (fres * 0.6 + scan * 0.1);
+                col = lerp(col, holo, fade);
+                alpha = lerp(1.0, saturate(_HoloAlpha + fres * 0.45 + scan * 0.08), fade);
+            #endif
                 col = MixFog(col, i.fogCoord);
-                return half4(col, 1);
+                return half4(col, alpha);
             }
             ENDHLSL
         }

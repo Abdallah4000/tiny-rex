@@ -101,7 +101,21 @@ namespace TinyRex.UI
             bg.type = Image.Type.Sliced;
             bg.raycastTarget = true;
             bg.rectTransform.Stretch();
+            Round(bg);
             return bg;
+        }
+
+        /// <summary>Card corner radius (canvas units). Pills and buttons use exact half-circle ends.</summary>
+        public const float CardRadius = 44f;
+
+        /// <summary>Keeps the image's corners perfectly round (cards: CardRadius, pills/buttons: half the height).</summary>
+        public static void Round(Image img, float radius = float.NaN)
+        {
+            if (img == null || img.sprite == null || img.sprite.border.sqrMagnitude <= 0f) return;
+            if (float.IsNaN(radius)) radius = img.sprite == Skin.panel ? CardRadius : -1f;
+            var rc = img.GetComponent<RoundedCorners>();
+            if (rc == null) rc = img.gameObject.AddComponent<RoundedCorners>(); // (no ?? : Unity's fake-null)
+            rc.Radius = radius;
         }
 
         /// <summary>
@@ -184,8 +198,10 @@ namespace TinyRex.UI
         {
             Image bg = Img(parent, Skin.pill, back, "Bar");
             bg.type = Image.Type.Sliced;
+            Round(bg);
             Image f = Img(bg.rectTransform, Skin.pill, fill, "Fill");
             f.type = Image.Type.Sliced;
+            Round(f);
             SetFill(f, 0f);
             return f;
         }

@@ -44,7 +44,15 @@ namespace TinyRex.EditorTools
             EnsureFolder("Assets/_Game/Data/Art");
             Toon = Mat("Toon", m => Outline(m, PropOutline));
             Flat = Mat("ToonFlat", m => { });
-            Wall = Mat("ToonWall", m => { m.EnableKeyword("_WALL_FADE"); m.SetFloat("_WallFade", 1f); });
+            Wall = Mat("ToonWall", m =>
+            {
+                // hologram walls: drawn after opaque things with alpha blending (fully opaque until zoomed in)
+                m.EnableKeyword("_WALL_FADE");
+                m.SetFloat("_WallFade", 1f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            });
             Glow = Mat("ToonGlow", m => { m.SetFloat("_EmissionStrength", 1.1f); m.SetFloat("_RimStrength", 0f); });
             Outlined = Mat("ToonOutlined", m => Outline(m, DinoOutline));
             Smoke = Mat("ToonSmoke", m => { m.SetFloat("_EmissionStrength", 0.35f); m.SetFloat("_AmbientStrength", 0.6f); });
@@ -84,6 +92,10 @@ namespace TinyRex.EditorTools
             m.SetFloat("_WallFade", 0f);
             m.DisableKeyword("_IGNORE_VERTEX_COLOR");
             m.SetFloat("_IgnoreVertexColor", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+            m.SetFloat("_ZWrite", 1f);
+            m.renderQueue = -1; // shader default (opaque)
             setup(m);
             if (isNew) AssetDatabase.CreateAsset(m, path);
             else EditorUtility.SetDirty(m);

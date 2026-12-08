@@ -238,6 +238,9 @@ namespace TinyRex.EditorTools
                 if (System.IO.Path.GetFileNameWithoutExtension(path).StartsWith(prefabPrefix))
                     s.variants.Add(AssetDatabase.LoadAssetAtPath<GameObject>(path));
             }
+            // UI pictures rendered from the 3D models (same order as the variants)
+            s.portraits.Clear();
+            foreach (GameObject v in s.variants) s.portraits.Add(DinoPortraits.Get(v));
             EditorUtility.SetDirty(s);
             return s;
         }

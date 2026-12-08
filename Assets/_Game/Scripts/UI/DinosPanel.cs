@@ -107,8 +107,13 @@ namespace TinyRex.UI
         {
             RectTransform card = Ui.Card(content, Color.white, "Row");
             card.gameObject.AddComponent<LayoutElement>().preferredHeight = 170f;
-            Image icon = Ui.Img(card, skin.dino, d.Species != null ? d.Species.uiColor : Color.white, "Icon");
-            icon.rectTransform.At(0f, 0.5f, new Vector2(20f, 0f), new Vector2(130f, 130f));
+            // portrait of the real 3D dino on a soft disc in its species colour
+            Color tint = d.Species != null ? d.Species.uiColor : skin.grey;
+            Image disc = Ui.Img(card, skin.circle, new Color(tint.r, tint.g, tint.b, 0.25f), "Disc");
+            disc.rectTransform.At(0f, 0.5f, new Vector2(22f, 0f), new Vector2(136f, 136f));
+            Sprite portrait = d.Species != null ? d.Species.Portrait(d.Save.variant) : null;
+            Image icon = Ui.Img(card, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Icon");
+            icon.rectTransform.At(0f, 0.5f, new Vector2(10f, 4f), new Vector2(160f, 160f));
             Text name = Ui.Label(card, d.DisplayName, 40, skin.ink, TextAnchor.MiddleLeft);
             name.rectTransform.At(0f, 1f, new Vector2(170f, -18f), new Vector2(500f, 60f));
             var row = new RowView { Dino = d };

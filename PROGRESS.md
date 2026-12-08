@@ -50,6 +50,32 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## UI & town polish, milestone 1 (2026-12-08)
+- **Names on the buildings:**
+  - The floating lock tags are gone.
+  - Each building's name is 3D text on its wall board, next to its icon. Outdoor places get a ground plaque.
+  - Locked plots show the name and price (or the town level needed) painted on the ground.
+  - How: `BuildingView.SetLabels` at the prefab's `NameAnchor`, with the `TinyRex/WorldText` shader, which is
+    depth-tested and drawn after the walls.
+- **Hologram walls:**
+  - Zoomed in, walls turn into tinted see-through glass with a glowing edge and slow scan lines, instead of
+    dither dots.
+  - The ToonWall material is alpha blended in the Transparent queue. Tune it with `_HoloColor` / `_HoloAlpha`.
+- **Perfectly round UI:**
+  - `RoundedCorners` gives pills and buttons exact half-circle ends and cards a 44 radius at any size.
+  - Before, short buttons got oval corners.
+  - Sprite borders now equal their corner radius.
+- **Transitions:** bottom sheets slide up with a soft overshoot, windows pop in, the backdrop fades, and
+  closing animates out (`Panel.Tick`).
+- **Dino portraits:**
+  - `DinoPortraits` renders every dino prefab (real model, toon shading and outline) to a PNG during Update
+    Project (`Art/UI/Dinos`).
+  - The portraits are used in the Dinos list and the hatch reveal (`DinoSpecies.portraits`).
+- **Hatching show:**
+  - The egg wobbles harder and harder, cracks spread and a glow in the rarity's colour grows.
+  - Then a white flash, the shell halves fly apart, rays spin, the dino pops in with a bounce, confetti falls
+    and the rarity banner pops.
+
 ## Dino look: Plush Chibi (2026-12-08)
 - **Choice:** 3 looks were rendered (A Plush Chibi · B Vinyl Toy · C Storybook) and the owner picked **A**.
   The previews came from a small renderer with the game's toon bands, shadow tint, rim and outline.

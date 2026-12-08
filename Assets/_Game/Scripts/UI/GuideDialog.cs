@@ -26,8 +26,7 @@ namespace TinyRex.UI
             card.At(0.5f, 0f, new Vector2(60f, 240f), new Vector2(900f, 380f));
             var cardButton = card.gameObject.AddComponent<Button>();
             cardButton.transition = Selectable.Transition.None;
-            cardButton.onClick.AddListener(Advance);
-            card.gameObject.AddComponent<UIPopIn>();
+            cardButton.onClick.AddListener(Advance); // (pop-in comes from the Panel transition)
 
             Image portraitBg = Ui.Img(Rt, skin.circle, skin.yellow, "Portrait");
             portraitRt = portraitBg.rectTransform;
@@ -43,6 +42,7 @@ namespace TinyRex.UI
             tagBg.sprite = skin.pill;
             tagBg.type = Image.Type.Sliced;
             tagBg.color = skin.orange;
+            Ui.Round(tagBg);
             tag.At(0f, 1f, new Vector2(200f, 34f), new Vector2(240f, 76f));
             nameLabel = Ui.Label(tag, "Pip", 42, Color.white, TextAnchor.MiddleCenter, true, true);
             nameLabel.rectTransform.Stretch(10f, 10f, 4f, 6f);

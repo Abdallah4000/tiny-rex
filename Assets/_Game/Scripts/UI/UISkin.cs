@@ -48,6 +48,17 @@ namespace TinyRex.UI
         [Tooltip("Need icons in NeedType order: Sleep, Food, Fun, Learning, Health, Hygiene.")]
         public Sprite[] needs = new Sprite[6];
 
+        [Header("Hatching show")]
+        [Tooltip("Light rays that spin behind a new dino.")]
+        public Sprite rays;
+        [Tooltip("Crack lines drawn over the egg while it wobbles.")]
+        public Sprite eggCracks;
+        [Tooltip("Top and bottom halves of the egg shell (they fly apart).")]
+        public Sprite eggTop;
+        public Sprite eggBottom;
+        [Tooltip("Small confetti piece (tinted at runtime).")]
+        public Sprite confetti;
+
         [Header("Colours")]
         public Color green = new Color32(0x3F, 0xC4, 0x6A, 0xFF);
         public Color orange = new Color32(0xFF, 0x8A, 0x3D, 0xFF);
@@ -79,6 +90,8 @@ namespace TinyRex.UI
         [Header("Effects")]
         [Tooltip("Particle material for sparkles and confetti.")]
         public Material particleMaterial;
+        [Tooltip("Material for text in the 3D town (TinyRex/WorldText); the font texture is set at runtime.")]
+        public Material worldText;
 
         [Header("Links")]
         [Tooltip("Privacy policy page opened from Settings.")]

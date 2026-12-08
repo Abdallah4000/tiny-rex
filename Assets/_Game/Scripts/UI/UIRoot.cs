@@ -139,7 +139,7 @@ namespace TinyRex.UI
         {
             if (Town == null || Town.Model == null) return;
             float dt = Time.unscaledDeltaTime;
-            foreach (Panel p in panels) if (p.IsOpen) p.Tick(dt);
+            foreach (Panel p in panels) if (p.IsVisible) p.Tick(dt); // also while closing (out animation)
             bubbles.Tick();
             fx.Tick(dt);
             tutorial.Tick(dt);
