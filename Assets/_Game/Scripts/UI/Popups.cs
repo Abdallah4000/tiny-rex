@@ -173,7 +173,7 @@ namespace TinyRex.UI
         }
 
         private readonly Switch[] switches;
-        private readonly Text resetLabel;
+        private readonly Text resetLabel, noAdsLabel, restoreLabel;
         private float resetArmedUntil;
 
         public SettingsPanel(UIRoot root) : base(root, "Settings", true)
@@ -196,9 +196,21 @@ namespace TinyRex.UI
             };
 
             float y = 800f;
-            if (!string.IsNullOrEmpty(skin.privacyUrl))
+            // no ads (real money) and restoring purchases on a new phone
+            noAdsLabel = LinkRow(body, y, "Remove ads", skin.close, skin.orange, () =>
             {
-                LinkRow(body, y, "Privacy policy", skin.check, skin.green, () => Application.OpenURL(skin.privacyUrl), skin.ink);
+                if (root.Town.SaveData.noAds) root.Toast("Ads are already off. Thank you!");
+                else root.Purchases?.Buy(Products.NoAds);
+            }, skin.ink);
+            y += 150f;
+            restoreLabel = LinkRow(body, y, "Restore purchases", skin.check, skin.blue, () => root.Purchases?.Restore(), skin.ink);
+            y += 150f;
+            // the privacy page (Google Play requires it to be reachable in the game): the skin's link, or the ads config's
+            string privacy = !string.IsNullOrEmpty(skin.privacyUrl) ? skin.privacyUrl
+                : Resources.Load<TinyRex.Core.AdsConfig>(TinyRex.Core.AdsConfig.ResourceName)?.privacyPolicyUrl;
+            if (!string.IsNullOrEmpty(privacy))
+            {
+                LinkRow(body, y, "Privacy policy", skin.check, skin.green, () => Application.OpenURL(privacy), skin.ink);
                 y += 150f;
             }
             resetLabel = LinkRow(body, y, "Reset progress", skin.close, skin.red, Reset, skin.red);
@@ -261,6 +273,11 @@ namespace TinyRex.UI
                 s.Knob.anchoredPosition = new Vector2(on ? 80f : 6f, 0f);
             }
             SetText(resetLabel, Time.unscaledTime < resetArmedUntil ? "Tap again to delete everything" : "Reset progress");
+            Purchases p = root.Purchases;
+            SetText(noAdsLabel, root.Town.SaveData.noAds ? "Ads removed. Thank you!" : $"Remove ads  ({(p != null ? p.PriceOf(Products.NoAds) : Products.DefaultPrice(Products.NoAds))})");
+            // no store on the web (and no ads on itch.io): those rows aren't shown there
+            noAdsLabel.transform.parent.gameObject.SetActive(root.StoreAvailable && UIRoot.AdsAvailable);
+            restoreLabel.transform.parent.gameObject.SetActive(root.StoreAvailable);
         }
 
         private void Reset()
@@ -271,14 +288,18 @@ namespace TinyRex.UI
         }
     }
 
-    /// <summary>Eggs, coins and boosts for gems; free egg from an ad; gem packs (in-app purchase, phones only).</summary>
+    /// <summary>
+    /// Special offers (starter pack, No Ads), eggs, boosts and coin piles for gems, dino clothes (coins, gems or
+    /// premium), gem packs (in-app purchases; phones only). Real-money buying goes through UIRoot.Purchases.
+    /// </summary>
     public sealed class ShopPanel : Panel
     {
-        private const string Gems80 = "com.plunkivastudio.tinyrex.gems_80";
-        private const string Gems500 = "com.plunkivastudio.tinyrex.gems_500";
         private static readonly Vector2 Cell = new Vector2(480f, 470f);
         private readonly Button freeEgg;
-        private readonly Button[] iapButtons = new Button[2];
+        private readonly System.Collections.Generic.List<(string id, Button b)> iapButtons = new System.Collections.Generic.List<(string, Button)>();
+        private readonly System.Collections.Generic.List<(Outfit o, Button b)> outfitButtons = new System.Collections.Generic.List<(Outfit, Button)>();
+        private readonly RectTransform starterCard, noAdsCard;
+        private readonly GameObject specialTitle, gemsTitle;
         private readonly Text gemsLabel;
 
         public ShopPanel(UIRoot root) : base(root, "Shop", true)
@@ -287,19 +308,26 @@ namespace TinyRex.UI
             var dinos = root.Town.Model.Dinos;
             var model = root.Town.Model;
 
-            // your gems, always visible at the top of the shop
-            RectTransform wallet = Ui.Node("Gems", body);
-            wallet.At(0.5f, 1f, Vector2.zero, new Vector2(420f, 90f));
-            Ui.Background(wallet, skin.pill, Color.white).raycastTarget = false;
-            Ui.Img(wallet, skin.gem, Color.white, "Icon").rectTransform.At(0f, 0.5f, new Vector2(10f, 0f), new Vector2(76f, 76f));
-            gemsLabel = Ui.Label(wallet, "0", 40, skin.ink, TextAnchor.MiddleLeft);
-            gemsLabel.rectTransform.Stretch(100f, 20f, 4f, 6f);
+            // your gems, always visible: a small pill in the title band's left end (no extra row under the title)
+            RectTransform wallet = Ui.Node("Gems", ScreenHeader);
+            wallet.At(0f, 0.5f, new Vector2(22f, -2f), new Vector2(200f, 66f));
+            Ui.Background(wallet, skin.pill, new Color(0.96f, 0.88f, 0.72f)).raycastTarget = false;
+            Ui.Img(wallet, skin.gem, Color.white, "Icon").rectTransform.At(0f, 0.5f, new Vector2(4f, 0f), new Vector2(60f, 60f));
+            gemsLabel = Ui.Label(wallet, "0", 34, skin.ink, TextAnchor.MiddleLeft);
+            gemsLabel.rectTransform.Stretch(70f, 14f, 4f, 6f);
 
-            RectTransform listArea = Ui.Node("List", body).Stretch(0f, 0f, 110f, 0f);
+            RectTransform listArea = Ui.Node("List", body).Stretch();
             RectTransform list = Ui.ScrollList(listArea, out _, 1, default, 14f);
 
+            specialTitle = SectionTitle(list, "Special offers").transform.parent.gameObject;
+            RectTransform special = GridBlock(list, 2, Cell);
+            iapButtons.Add((Products.StarterPack, Card(special, skin.gem, 3, skin.orange, "Starter pack", "300 gems, 5 eggs, a Skateboard", "Buy", null, () => root.Purchases.Buy(Products.StarterPack))));
+            starterCard = (RectTransform)iapButtons[iapButtons.Count - 1].b.transform.parent;
+            iapButtons.Add((Products.NoAds, Card(special, skin.noAdsIcon != null ? skin.noAdsIcon : skin.close, 1, skin.red, "No Ads", "No more ad breaks, forever", "Buy", null, () => root.Purchases.Buy(Products.NoAds))));
+            noAdsCard = (RectTransform)iapButtons[iapButtons.Count - 1].b.transform.parent;
+
             SectionTitle(list, "Eggs");
-            RectTransform eggs = GridBlock(list, 3, Cell);
+            RectTransform eggs = GridBlock(list, 4, Cell);
             freeEgg = Card(eggs, skin.egg, 1, skin.green, "Free egg", "Watch a short video", "Free", skin.play, () => root.WatchAd(() =>
             {
                 model.Wallet.Add(CurrencyType.Eggs, 1);
@@ -308,29 +336,63 @@ namespace TinyRex.UI
             }));
             Card(eggs, skin.egg, 1, skin.purple, "1 egg", "Hatch a new friend", $"{dinos.Config.eggGemPrice}", skin.gem,
                 () => Buy(dinos.TryBuyEggsWithGems(1), "+1 egg"));
-            Card(eggs, skin.egg, 3, skin.purple, "5 eggs", "Best value: 10% off", $"{dinos.Config.eggGemPrice * 9 / 2}", skin.gem,
+            Card(eggs, skin.egg, 3, skin.purple, "5 eggs", "10% off", $"{dinos.Config.eggGemPrice * 9 / 2}", skin.gem,
                 () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, dinos.Config.eggGemPrice * 9 / 2) && Give(CurrencyType.Eggs, 5), "+5 eggs"));
+            Card(eggs, skin.egg, 3, skin.purple, "10 eggs", "Best value: 20% off", $"{dinos.Config.eggGemPrice * 8}", skin.gem,
+                () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, dinos.Config.eggGemPrice * 8) && Give(CurrencyType.Eggs, 10), "+10 eggs"));
 
             SectionTitle(list, "Boosts");
-            RectTransform boosts = GridBlock(list, 2, Cell);
-            Card(boosts, skin.bolt, 1, skin.orange, "x2 for 30 min", "Every building earns double", "50", skin.gem, () =>
-            {
-                if (!model.Wallet.TrySpend(CurrencyType.Gems, 50)) { root.Error("Not enough gems"); return; }
-                model.AddBoost(1800);
-                root.Toast("Income x2!");
-            });
-            Card(boosts, skin.coin, 3, skin.yellow, "Coin pile", "10 minutes of income now", "30", skin.gem,
+            RectTransform boosts = GridBlock(list, 4, Cell);
+            Card(boosts, skin.bolt, 1, skin.orange, "x2 for 30 min", "Every building earns double", "50", skin.gem, () => Boost(50, 1800));
+            Card(boosts, skin.bolt, 2, skin.orange, "x2 for 2 hours", "Double coins, all afternoon", "150", skin.gem, () => Boost(150, 7200));
+            Card(boosts, skin.coin, 2, skin.yellow, "Coin pile", "10 minutes of income now", "30", skin.gem,
                 () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, 30) && Give(CurrencyType.Coins, model.TotalIncomePerSecond(false, false) * 600), "Coins added!"));
+            Card(boosts, skin.coin, 3, skin.yellow, "Coin mountain", "1 hour of income now", "120", skin.gem,
+                () => Buy(model.Wallet.TrySpend(CurrencyType.Gems, 120) && Give(CurrencyType.Coins, model.TotalIncomePerSecond(false, false) * 3600), "Coins added!"));
 
-            SectionTitle(list, "Gems");
-            RectTransform gems = GridBlock(list, 2, Cell);
-            iapButtons[0] = Card(gems, skin.gem, 2, skin.blue, "80 gems", "A handful of gems", "Buy", null, () => BuyIap(Gems80, 80));
-            iapButtons[1] = Card(gems, skin.gem, 3, skin.blue, "500 gems", "A big chest of gems", "Buy", null, () => BuyIap(Gems500, 500));
-            StoreService.EnsureInitialised(new[] { Gems80, Gems500 }, new string[0]);
+            // dino clothes and rides, one group per species: buy once, every dino of that species wears it
+            Sprite dinoIcon = skin.dockIcons != null && skin.dockIcons.Length > 1 && skin.dockIcons[1] != null ? skin.dockIcons[1] : skin.dino;
+            foreach (var species in dinos.Config.species)
+            {
+                if (species == null) continue;
+                var pieces = Wardrobe.ForSpecies(species.id);
+                if (pieces.Count == 0) continue;
+                SectionTitle(list, $"{species.displayName} clothes");
+                RectTransform grid = GridBlock(list, pieces.Count, Cell);
+                foreach (Outfit outfit in pieces)
+                {
+                    int i = System.Array.IndexOf(Wardrobe.All, outfit);
+                    Sprite pic = skin.outfitPictures != null && i >= 0 && i < skin.outfitPictures.Length && skin.outfitPictures[i] != null ? skin.outfitPictures[i] : dinoIcon;
+                    string line = outfit.Slot == WearSlot.Ride ? $"A ride for every {species.displayName}" : $"For every {species.displayName}";
+                    Button b = Card(grid, pic, 1, outfit.A, outfit.Name, line, "…", outfit.Pay == PayWith.Gems ? skin.gem : outfit.Pay == PayWith.Coins ? skin.coin : null, () => OutfitClicked(outfit), pic != dinoIcon);
+                    outfitButtons.Add((outfit, b));
+                }
+            }
+
+            gemsTitle = SectionTitle(list, "Gems").transform.parent.gameObject;
+            RectTransform gems = GridBlock(list, 3, Cell);
+            iapButtons.Add((Products.Gems80, Card(gems, skin.gem, 1, skin.blue, "80 gems", "A handful of gems", "Buy", null, () => root.Purchases.Buy(Products.Gems80))));
+            iapButtons.Add((Products.Gems500, Card(gems, skin.gem, 2, skin.blue, "500 gems", "A big chest of gems", "Buy", null, () => root.Purchases.Buy(Products.Gems500))));
+            iapButtons.Add((Products.Gems1200, Card(gems, skin.gem, 3, skin.blue, "1200 gems", "A treasure! Best value", "Buy", null, () => root.Purchases.Buy(Products.Gems1200))));
+        }
+
+        private void Boost(int gems, double seconds)
+        {
+            var model = root.Town.Model;
+            if (!model.Wallet.TrySpend(CurrencyType.Gems, gems)) { root.Error("Not enough gems"); return; }
+            model.AddBoost(seconds);
+            root.Toast("Income x2!");
+            root.Town.SaveNow();
+        }
+
+        private void OutfitClicked(Outfit o)
+        {
+            if (Wardrobe.Owns(root.Town.SaveData, o)) root.Town.SetOutfitWorn(o, true);
+            else WardrobeShop.Buy(root, o);
         }
 
         /// <summary>Shop card: soft coloured picture tile (icon × count), title, line, price button.</summary>
-        private Button Card(RectTransform grid, Sprite icon, int count, Color color, string title, string line, string price, Sprite priceIcon, System.Action onClick)
+        private Button Card(RectTransform grid, Sprite icon, int count, Color color, string title, string line, string price, Sprite priceIcon, System.Action onClick, bool picture = false)
         {
             RectTransform card = Ui.Card(grid, Color.white, title);
             RectTransform tile = Ui.Node("Tile", card);
@@ -338,6 +400,13 @@ namespace TinyRex.UI
             Ui.Background(tile, skin.panel, new Color(color.r, color.g, color.b, 0.16f)).raycastTarget = false;
             Image glow = Ui.Img(tile, skin.softGlow, new Color(color.r, color.g, color.b, 0.5f), "Glow");
             glow.rectTransform.At(0.5f, 0.5f, Vector2.zero, new Vector2(300f, 300f));
+            if (picture) // a dino wearing it: a big picture that fills the tile
+            {
+                Image pic = Ui.Img(tile, icon, Color.white, "Picture");
+                pic.preserveAspect = true;
+                pic.rectTransform.At(0.5f, 0.5f, new Vector2(0f, 0f), new Vector2(236f, 236f));
+                count = 0;
+            }
             for (int i = 0; i < count; i++) // a little pile: 1, 2 or 3 icons
             {
                 float x = count == 1 ? 0f : (i - (count - 1) * 0.5f) * 92f;
@@ -370,30 +439,42 @@ namespace TinyRex.UI
             else root.Error("Not enough gems");
         }
 
-        private void BuyIap(string id, int gems)
-        {
-            StoreService.Provider.Purchase(id, ok =>
-            {
-                if (!ok) return;
-                root.Town.Model.Wallet.Add(CurrencyType.Gems, gems);
-                root.Toast($"+{gems} gems. Thank you!");
-                root.Town.SaveNow();
-            });
-        }
-
         protected override void Refresh()
         {
-            double since = (System.DateTime.UtcNow.Ticks - root.Town.SaveData.lastFreeEggUtcTicks) / (double)System.TimeSpan.TicksPerSecond;
-            double wait = root.Town.Model.Dinos.Config.freeEggCooldownSeconds - since;
+            var save = root.Town.SaveData;
+            var model = root.Town.Model;
+            double since = (System.DateTime.UtcNow.Ticks - save.lastFreeEggUtcTicks) / (double)System.TimeSpan.TicksPerSecond;
+            double wait = model.Dinos.Config.freeEggCooldownSeconds - since;
             freeEgg.interactable = wait <= 0;
             Ui.SetText(freeEgg, wait <= 0 ? "Free" : "In " + Duration(wait));
-            bool store = StoreService.Provider != null && StoreService.Provider.IsReady;
-            foreach (Button b in iapButtons)
+            freeEgg.transform.parent.gameObject.SetActive(UIRoot.AdsAvailable); // no video ads on this platform
+            Purchases p = root.Purchases;
+            bool store = p != null && p.Ready;
+            foreach ((string id, Button b) in iapButtons)
             {
-                b.interactable = store;
-                Ui.SetText(b, store ? "Buy" : "Soon");
+                b.transform.parent.gameObject.SetActive(store); // no store here (web): paid items are hidden
+                Ui.SetText(b, p != null ? p.PriceOf(id) : Products.DefaultPrice(id));
             }
-            SetText(gemsLabel, BigNumberFormat.Format(root.Town.Model.Wallet.Get(CurrencyType.Gems)));
+            starterCard.gameObject.SetActive(store && !save.starterPackBought); // offered once
+            noAdsCard.gameObject.SetActive(store && !save.noAds && UIRoot.AdsAvailable);
+            if (gemsTitle != null) gemsTitle.SetActive(store);
+            if (specialTitle != null) specialTitle.SetActive(store && (!save.starterPackBought || (!save.noAds && UIRoot.AdsAvailable)));
+
+            // clothes: Wearing / Wear (owned, taken off) / price
+            foreach ((Outfit o, Button b) in outfitButtons)
+            {
+                bool owned = Wardrobe.Owns(save, o), worn = Wardrobe.IsWorn(save, o);
+                if (owned)
+                {
+                    Ui.SetText(b, worn ? "Wearing" : "Wear");
+                    if (b.targetGraphic is Image img) img.color = worn ? skin.grey : skin.green;
+                    b.interactable = !worn;
+                    continue;
+                }
+                WardrobeShop.ShowPrice(root, b, o, skin);
+                if (o.Pay == PayWith.RealMoney) b.transform.parent.gameObject.SetActive(store);
+            }
+            SetText(gemsLabel, BigNumberFormat.Format(model.Wallet.Get(CurrencyType.Gems)));
         }
     }
 }

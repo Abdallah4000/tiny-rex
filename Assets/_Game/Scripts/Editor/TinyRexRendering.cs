@@ -102,15 +102,23 @@ namespace TinyRex.EditorTools
             bloom.intensity.Override(0.25f);
             bloom.threshold.Override(1.05f);
             bloom.scatter.Override(0.6f);
+            // warm, calm storybook grade: less glare, warmer whites, plum shadows, honey highlights, soft warm edges
             Vignette vignette = Get<Vignette>(profile);
-            vignette.intensity.Override(0.16f);
-            vignette.smoothness.Override(0.5f);
+            vignette.intensity.Override(0.24f);
+            vignette.smoothness.Override(0.55f);
+            vignette.color.Override(new Color(0.24f, 0.14f, 0.1f));
             ColorAdjustments color = Get<ColorAdjustments>(profile);
-            color.saturation.Override(6f);
-            color.contrast.Override(6f);
-            color.postExposure.Override(-0.05f);
+            color.saturation.Override(-4f);
+            color.contrast.Override(12f);
+            color.postExposure.Override(-0.14f);
+            color.colorFilter.Override(new Color(1f, 0.965f, 0.92f));
             WhiteBalance wb = Get<WhiteBalance>(profile);
-            wb.temperature.Override(6f);
+            wb.temperature.Override(14f);
+            wb.tint.Override(3f);
+            SplitToning split = Get<SplitToning>(profile);
+            split.shadows.Override(new Color(0.42f, 0.33f, 0.52f));
+            split.highlights.Override(new Color(1f, 0.86f, 0.68f));
+            split.balance.Override(15f);
             Tonemapping tone = Get<Tonemapping>(profile);
             tone.mode.Override(TonemappingMode.None); // keep the pastel palette exact
             EditorUtility.SetDirty(profile);

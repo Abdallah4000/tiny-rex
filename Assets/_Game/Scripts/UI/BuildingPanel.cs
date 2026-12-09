@@ -30,6 +30,8 @@ namespace TinyRex.UI
         public BuildingPanel(UIRoot root) : base(root, "Building", true)
         {
             RectTransform body = MakeCard("", 1190f, true, out title);
+            Image backdrop = Rt.GetComponent<Image>();
+            if (backdrop != null) backdrop.color = new Color(skin.dim.r, skin.dim.g, skin.dim.b, 0.06f); // the building stays clearly visible
             roomButton = Ui.Btn(body, "Room", skin.star, skin.purple, () => { if (b != null) root.ShowRoom(b); }, 36);
             ((RectTransform)roomButton.transform).At(0.5f, 0f, new Vector2(0f, 4f), new Vector2(960f, 112f));
             // picture badge of the building, sitting on the card's top-left corner
@@ -48,12 +50,17 @@ namespace TinyRex.UI
             needIcon.rectTransform.At(1f, 1f, new Vector2(0f, 0f), new Vector2(64f, 64f));
 
             income = Row(body, 64f, 40, skin.ink, 60f, TextAnchor.MiddleLeft, true);
-            cycle = Ui.Bar(body, new Color(0f, 0f, 0f, 0.08f), skin.green);
-            ((RectTransform)cycle.transform.parent).At(0.5f, 1f, new Vector2(0f, -130f), new Vector2(960f, 30f));
+            // progress to the next ×2 milestone (e.g. level 20 → 25): it slides forward when you upgrade
+            cycle = Ui.Bar(body, new Color(0f, 0f, 0f, 0.08f), skin.purple);
+            ((RectTransform)cycle.transform.parent).At(0.5f, 1f, new Vector2(0f, -126f), new Vector2(960f, 26f));
+            barFrom = Ui.Label(body, "", 24, skin.soft, TextAnchor.MiddleLeft, true);
+            barFrom.rectTransform.At(0f, 1f, new Vector2(0f, -154f), new Vector2(200f, 28f));
+            barTo = Ui.Label(body, "", 24, skin.purple, TextAnchor.MiddleRight, true);
+            barTo.rectTransform.At(1f, 1f, new Vector2(0f, -154f), new Vector2(300f, 28f));
 
-            pending = Row(body, 180f, 42, skin.ink, 100f, TextAnchor.MiddleLeft, true);
+            pending = Row(body, 192f, 42, skin.ink, 100f, TextAnchor.MiddleLeft, true);
             collect = Ui.Btn(body, "Collect", skin.coin, skin.yellow, Collect, 40);
-            ((RectTransform)collect.transform).At(1f, 1f, new Vector2(0f, -180f), new Vector2(330f, 100f));
+            ((RectTransform)collect.transform).At(1f, 1f, new Vector2(0f, -192f), new Vector2(330f, 96f));
 
             amount = Ui.Btn(body, "x1", null, skin.blue, CycleAmount, 40);
             ((RectTransform)amount.transform).At(0f, 1f, new Vector2(0f, -310f), new Vector2(170f, 130f));
@@ -81,7 +88,21 @@ namespace TinyRex.UI
         {
             b = state;
             Open();
-            root.Town.FocusOn(state);
+            root.Town.FocusRoomAbovePanel(state, (1190f + 24f) / 1920f); // the building stays in view above the window
+            barShown = root.Town.Model.MilestoneProgress(state); // starts where it is, then slides on upgrades
+            Ui.SetFill(cycle, barShown);
+        }
+
+        private readonly Text barFrom, barTo;
+        private float barShown, barTarget;
+
+        /// <summary>The milestone bar slides to its new value after an upgrade (and wraps when a milestone is passed).</summary>
+        protected override void Animate(float dt)
+        {
+            if (b == null) return;
+            if (barTarget < barShown - 0.001f) barShown = 0f; // passed a milestone: the bar starts again from the left
+            barShown = Mathf.MoveTowards(barShown, barTarget, dt * 1.6f);
+            Ui.SetFill(cycle, barShown);
         }
 
         protected override void Refresh()
@@ -105,7 +126,10 @@ namespace TinyRex.UI
             needIcon.sprite = skin.needs[(int)b.Def.need];
             needIcon.color = skin.needColors[(int)b.Def.need];
             SetText(income, $"+{BigNumberFormat.Format(model.IncomePerCycle(b))} every {b.Def.cycleSeconds:0.#}s   ({BigNumberFormat.Format(model.IncomePerSecond(b), 1)}/s)");
-            Ui.SetFill(cycle, b.Save.cycle);
+            int nextMs = model.NextMilestone(b);
+            barTarget = model.MilestoneProgress(b);
+            SetText(barFrom, nextMs > 0 ? $"Lv {model.PreviousMilestone(b)}" : "");
+            SetText(barTo, nextMs > 0 ? $"Lv {nextMs}  ×2" : "All ×2 reached");
 
             if (b.HasManager)
             {
@@ -134,8 +158,7 @@ namespace TinyRex.UI
             {
                 Ui.SetPrice(upgrade, $"Upgrade +{count} ", model.UpgradeCost(b, count), model.Wallet.Get(CurrencyType.Coins), skin.green);
             }
-            int next = model.NextMilestone(b);
-            SetText(milestone, next > 0 ? $"Level {next}: income ×2" : "All milestones reached");
+            SetText(milestone, nextMs > 0 ? $"{nextMs - b.Level} more level{(nextMs - b.Level == 1 ? "" : "s")} to income ×2" : "All milestones reached");
 
             SetText(staffTitle, $"Staff {b.StaffCount}/{b.Def.staffSlots}   (+{(model.StaffFactor(b) - 1) * 100:0}% income)");
             for (int i = 0; i < slots.Count; i++)
@@ -187,7 +210,7 @@ namespace TinyRex.UI
             int free = model.FreeLevelsLeft(b);
             if (free > 0) count = Mathf.Min(count, free); // x10 during a free quest stops at the quest's level
             if (!model.TryUpgrade(b.Id, count)) root.Error("Not enough coins");
-            Refresh();
+            Refresh(); // the milestone bar slides to the new level (Animate)
         }
 
         private void Hire()
@@ -195,7 +218,7 @@ namespace TinyRex.UI
             if (b == null) return;
             if (root.Town.Model.TryHireManager(b.Id))
             {
-                root.Notify("Manager hired!", $"{b.Def.displayName} now collects its coins by itself, even while you're away.", skin.briefcase, skin.purple);
+                root.Announce("Manager hired!", $"{b.Def.displayName} now collects its coins by itself, even while you're away.", skin.briefcase, skin.purple);
                 root.Celebrate(root.Town.ViewOf(b.Id).Center);
                 root.Town.SaveNow();
             }

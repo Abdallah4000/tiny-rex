@@ -17,6 +17,10 @@ namespace TinyRex.UI
         private float hop = -1f;
 
         public RenderTexture Texture { get; }
+        /// <summary>The model on the stage (for small extra animation like talking), or null.</summary>
+        public Transform Model => model != null ? model.transform : null;
+        /// <summary>Turns the model (degrees around up; negative = it looks to the right of the screen).</summary>
+        public void Turn(float yaw) => pivot.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
         /// <param name="slot">Which stage (0, 1, …): each films in its own spot so two stages never see each other.</param>
         public ModelStage(int size, int slot = 0)

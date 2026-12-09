@@ -29,7 +29,22 @@ namespace TinyRex.CameraControl
         [Header("Zoom (orthographic size)")]
         [SerializeField] private float startZoom = 18f;
         [SerializeField] private float minZoom = 6f;
-        [SerializeField] private float maxZoom = 30f;
+        [SerializeField] private float maxZoom = 15f;
+
+        /// <summary>Farthest zoom-out that still shows the town's details (caps old scenes saved with a bigger value).</summary>
+        private const float ZoomOutCap = 15f;
+        private float MaxZoom => Mathf.Max(Mathf.Min(maxZoom, ZoomOutCap), viewOverride);
+
+        /// <summary>A window view may zoom out further than the player can (so a whole room fits above it); the player's
+        /// own pinch or wheel ends it.</summary>
+        private float viewOverride;
+
+        /// <summary>Flies to a point at a zoom that may go past the normal zoom-out limit (window views).</summary>
+        public void FocusOnView(Vector3 worldPoint, float zoom)
+        {
+            viewOverride = zoom;
+            FocusOn(worldPoint, zoom);
+        }
 
         [Tooltip("Zoom change per mouse-wheel notch, as a fraction of the current zoom.")]
         [Range(0.01f, 0.5f)] [SerializeField] private float wheelStep = 0.12f;
@@ -75,7 +90,7 @@ namespace TinyRex.CameraControl
             cam = GetComponent<Camera>();
             cam.orthographic = true;
             focus = startFocus;
-            zoom = targetZoom = Mathf.Clamp(startZoom, minZoom, maxZoom);
+            zoom = targetZoom = Mathf.Clamp(startZoom, minZoom, MaxZoom);
             Apply();
         }
 
@@ -86,7 +101,9 @@ namespace TinyRex.CameraControl
             float dt = Time.unscaledDeltaTime;
             // a window is open (or the pointer is over UI): the town doesn't pan or zoom under it
             bool blocked = BlockInput != null && BlockInput();
-            if (!blocked && !HandlePinch()) HandlePointer(dt);
+            bool pinching = !blocked && HandlePinch();
+            if (pinching || !blocked) viewOverride = 0f; // the player zooms, or the window closed: back to the normal limits
+            if (!blocked && !pinching) HandlePointer(dt);
             if (blocked) { pressed = false; dragging = false; }
 
             if (dragging) flying = false;
@@ -101,12 +118,17 @@ namespace TinyRex.CameraControl
                 velocity *= Mathf.Exp(-inertiaDamping * dt);
             }
             float wheel = Mouse.current != null && !blocked && !InputHelper.IsPointerOverUI() ? Mouse.current.scroll.ReadValue().y : 0f;
-            if (Mathf.Abs(wheel) > 0.01f) targetZoom *= 1f - Mathf.Sign(wheel) * wheelStep;
-            targetZoom = Mathf.Clamp(targetZoom, minZoom, maxZoom);
+            if (Mathf.Abs(wheel) > 0.01f) { viewOverride = 0f; targetZoom *= 1f - Mathf.Sign(wheel) * wheelStep; }
+            targetZoom = Mathf.Clamp(targetZoom, minZoom, MaxZoom);
             zoom = Mathf.Lerp(zoom, targetZoom, 1f - Mathf.Exp(-zoomSmoothing * dt));
 
-            focus.x = Mathf.Clamp(focus.x, boundsMin.x, boundsMax.x);
-            focus.z = Mathf.Clamp(focus.z, boundsMin.y, boundsMax.y);
+            // pan limits: a window view (room above a window) may aim outside them; afterwards the view eases back in
+            var inside = new Vector3(Mathf.Clamp(focus.x, boundsMin.x, boundsMax.x), focus.y, Mathf.Clamp(focus.z, boundsMin.y, boundsMax.y));
+            if (viewOverride <= 0f)
+            {
+                if (dragging || pressed) focus = inside;
+                else focus = Vector3.Lerp(focus, inside, 1f - Mathf.Exp(-8f * dt));
+            }
             Apply();
         }
 
@@ -117,6 +139,13 @@ namespace TinyRex.CameraControl
             flying = true;
             velocity = Vector3.zero;
             if (newZoom.HasValue) targetZoom = newZoom.Value;
+        }
+
+        /// <summary>Limits where the camera may look (ground X/Z), e.g. the part of the town the player has reached.</summary>
+        public void SetBounds(Vector2 min, Vector2 max)
+        {
+            boundsMin = min;
+            boundsMax = max;
         }
 
         /// <summary>When this returns true (a window is open) dragging, pinching and the mouse wheel don't move the town.</summary>

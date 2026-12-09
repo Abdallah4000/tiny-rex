@@ -25,9 +25,9 @@ namespace TinyRex.UI
 
         protected override float RefreshEvery => 0.5f;
 
-        public TownPanel(UIRoot root) : base(root, "Town", true)
+        public TownPanel(UIRoot root) : base(root, "Rooms", true)
         {
-            RectTransform body = MakeScreen("Town", out _, skin.home != null ? skin.home : skin.star, skin.green);
+            RectTransform body = MakeScreen("Rooms", out _, skin.home != null ? skin.home : skin.star, skin.green);
             RectTransform head = Ui.Node("Summary", body);
             head.At(0.5f, 1f, Vector2.zero, new Vector2(1000f, 76f));
             Ui.Background(head, skin.pill, new Color(skin.green.r, skin.green.g, skin.green.b, 0.14f)).raycastTarget = false;
@@ -58,7 +58,7 @@ namespace TinyRex.UI
                 if (r != section)
                 {
                     section = r;
-                    SectionTitle(list, r == 0 ? "Open" : r == 1 ? "Ready to build" : "Hidden in the fog");
+                    SectionTitle(list, r == 0 ? "Open" : r == 1 ? "Ready to build" : "Hidden in the wild");
                 }
                 rows.Add(MakeRow(s, r));
             }
@@ -77,7 +77,7 @@ namespace TinyRex.UI
             if (rank == 2) pic.color = new Color(1f, 1f, 1f, 0.25f);
             Image need = Ui.Img(card, skin.needs[(int)s.Def.need], skin.needColors[(int)s.Def.need], "Need");
             need.rectTransform.At(0f, 1f, new Vector2(262f, -26f), new Vector2(48f, 48f));
-            Text name = Ui.Label(card, rank == 2 ? "???" : s.Def.displayName, 38, skin.ink, TextAnchor.MiddleLeft);
+            Text name = Ui.Label(card, s.Def.displayName, 38, rank == 2 ? skin.soft : skin.ink, TextAnchor.MiddleLeft);
             name.rectTransform.At(0f, 1f, new Vector2(320f, -22f), new Vector2(420f, 56f));
             row.Line = Ui.Label(card, "", 28, skin.soft, TextAnchor.UpperLeft, false);
             row.Line.rectTransform.At(0f, 1f, new Vector2(262f, -90f), new Vector2(460f, 90f));
@@ -101,7 +101,8 @@ namespace TinyRex.UI
             var model = root.Town.Model;
             int open = 0;
             foreach (BuildingState s in model.Buildings) if (s.Unlocked) open++;
-            SetText(summary, $"{open}/{model.Buildings.Count} places open  ·  +{BigNumberFormat.Format(model.TotalIncomePerSecond(), 1)} coins/s");
+            SetText(summary, $"{root.Town.PlacesOpen}/{root.Town.PlacesTotal} places open  ·  +{BigNumberFormat.Format(model.TotalIncomePerSecond(), 1)} coins/s");
+            _ = open;
             foreach (PlaceRow r in rows)
             {
                 BuildingState s = r.B;

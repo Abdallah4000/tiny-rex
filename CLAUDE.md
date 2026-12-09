@@ -32,8 +32,9 @@ shader, portrait phone UI built in code. The repo folder is still called "Ghost 
 | `Core/` | GameRoot service locator (EventBus, TimeService, SaveService, Wallet), BootLoader, versioned save |
 | `Economy/` | BigNumber + format, EconomyConfig, offline earnings, wallet |
 | `Buildings/` | BuildingDefinition (+ `items`: RoomItem list), BuildingState, BuildingView (labels, items, fog, junk) |
-| `Town/` | TownModel (rules: income, upgrades, items, gifts), TownView (scene conductor, taps), TownLayout, AmbientLife |
-| `Dinos/` | DinoLife (needs, growth), DinoAgent (walkers), GuideAgent (Pip), ManagerAgent |
+| `Town/` | TownModel (rules: income, upgrades, items, gifts), TownView (scene conductor, taps, towns), TownLayout, AmbientLife, TownDefinition/TownAtlas (10 towns), TownQuests (chains for towns 2–10) |
+| `Core/Save/` | SaveData (+ TownSnapshot), TownTravel (switch towns inside one save), SaveService |
+| `Dinos/` | DinoLife (needs, growth), DinoAgent (walkers, keep apart), GuideAgent (Pip), ManagerAgent, DinoOutfit (per-town hats) |
 | `Quests/` | QuestChain/Step (guided + free flags), QuestTracker (state-based progress, SyncGift = free tutorial actions) |
 | `UI/` | Everything built in code from `UISkin`: `Ui.cs` helpers (cards, pills, prices, scroll lists), Panel base (transitions), HUD, BuildingPanel, RoomPanel, HatchPanel (full-screen show), DinosPanel, Tutorial (Pip director), Highlighter, QuestRewardPanel (banner) |
 | `Editor/` | TinyRexProjectSetup (Update Project), GameDataBuilder (data + quest chain, versioned), RoomLayouts (room items), TinyRexTownBuilder (scene) |
@@ -48,4 +49,5 @@ shader, portrait phone UI built in code. The repo folder is still called "Ghost 
   (white cards, ink #2F3550, pastel accents, Tiny Rex Rounded font from `Tools/FontGenerator`).
 - Shared Plunkiva Core Kit (`D:\Plunkiva Studio\CoreKit`, package `com.plunkiva.corekit`): use its services
   (AudioManager, Haptics, AdsManager, StoreService, InputHelper, SceneLoader, UI motion). Kit rules in its CLAUDE.md;
-  only add things every game can reuse (0.8.0 added Idle BigNumber, UIRoundCorners, UIModelStage, SdfSculpt, ModelSnapshot).
+  only add things every game can reuse (0.8.0 added Idle BigNumber, UIRoundCorners, UIModelStage, SdfSculpt, ModelSnapshot;
+  0.9.0 added Idle RewardTimer and MockStoreProvider.Prices).

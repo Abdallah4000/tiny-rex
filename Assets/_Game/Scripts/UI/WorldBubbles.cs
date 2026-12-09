@@ -21,6 +21,7 @@ namespace TinyRex.UI
             public Text Amount;
         }
 
+        private static readonly bool ShowBuildingBadges = false;
         private readonly UIRoot root;
         private readonly List<CoinBubble> coins = new List<CoinBubble>();
         private readonly List<Image> thoughts = new List<Image>();
@@ -41,18 +42,18 @@ namespace TinyRex.UI
                 }, out Text amount);
                 coins.Add(new CoinBubble { View = view, Rt = rt, Amount = amount });
 
-                // building badge over the room's back corner: a house in the room's colour, its level underneath,
-                // and a green arrow when an upgrade is affordable; tap = the building's upgrade window
+                // (building badges over the rooms are switched off: upgrades are reached from the room's window,
+                // "Building" button. Set ShowBuildingBadges to bring them back.)
                 BuildingState state = root.Town.Model.Get(view.Id);
-                if (state == null) continue;
+                if (state == null || !ShowBuildingBadges) continue;
                 var badge = new Badge { View = view };
-                badge.Rt = IconButton(root.Skin.home != null ? root.Skin.home : root.Skin.star, Color.white, root.Skin.needColors[(int)state.Def.need], () =>
+                badge.Rt = TileButton(root.Skin.needs[(int)state.Def.need], root.Skin.needColors[(int)state.Def.need], () =>
                 {
                     BuildingState s = root.Town.Model.Get(view.Id);
                     if (s != null) root.ShowBuilding(s);
                 }, out badge.Level);
                 Image up = Ui.Img(badge.Rt, root.Skin.circle, root.Skin.green, "Can Upgrade");
-                up.rectTransform.At(1f, 1f, new Vector2(10f, 10f), new Vector2(40f, 40f));
+                up.rectTransform.At(1f, 1f, new Vector2(14f, 14f), new Vector2(40f, 40f));
                 Ui.Img(up.rectTransform, root.Skin.up, Color.white, "Arrow").rectTransform.Stretch(8f, 8f, 8f, 8f);
                 badge.Up = up;
                 buildingBadges.Add(badge);
@@ -65,8 +66,11 @@ namespace TinyRex.UI
         /// </summary>
         private RectTransform IconButton(Sprite icon, Color iconColor, Color? disc, System.Action onTap, out Text label)
         {
-            RectTransform rt = Ui.Node("Town Icon", root.WorldLayer);
-            rt.sizeDelta = new Vector2(96f, 96f);
+            // the holder follows the town and is scaled with the zoom; the button inside it squishes when pressed
+            // (the squish sets its own scale every frame, so it must not be the object we scale)
+            RectTransform holder = Ui.Node("Town Icon", root.WorldLayer);
+            holder.sizeDelta = new Vector2(96f, 96f);
+            RectTransform rt = Ui.Node("Tap", holder).Stretch();
             var hit = rt.gameObject.AddComponent<Image>();
             hit.color = new Color(1f, 1f, 1f, 0f); // invisible tap area
             var button = rt.gameObject.AddComponent<Button>();
@@ -90,14 +94,44 @@ namespace TinyRex.UI
             var outline = label.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(root.Skin.ink.r, root.Skin.ink.g, root.Skin.ink.b, 0.9f);
             outline.effectDistance = new Vector2(2.5f, -2.5f);
-            return rt;
+            return holder;
         }
 
-        /// <summary>Town icons shrink as the camera zooms out, so they never cover the town.</summary>
+/// <summary>
+        /// Building badge: a small bevelled tile in the room's colour with the room's own icon (moon, food, book,
+        /// heart…), and a dark "Lv X" tag under it. Tap = the building's upgrade window.
+        /// </summary>
+        private RectTransform TileButton(Sprite glyph, Color color, System.Action onTap, out Text level)
+        {
+            RectTransform holder = Ui.Node("Building Badge", root.WorldLayer); // scaled with the zoom (see IconButton)
+            holder.sizeDelta = new Vector2(84f, 84f);
+            RectTransform rt = Ui.Node("Tap", holder).Stretch();
+            Ui.SoftShadow(rt, new Color(0f, 0f, 0f, 0.28f), 8f, 6f);
+            Image tile = Ui.Background(rt, root.Skin.button, color);
+            Ui.Round(tile, 22f);
+            var button = rt.gameObject.AddComponent<Button>();
+            button.targetGraphic = tile;
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => { Plunkiva.Core.AudioManager.PlaySound(root.Skin.click); onTap(); });
+            rt.gameObject.AddComponent<Plunkiva.Core.UIPressSquish>();
+            Image ic = Ui.Img(rt, glyph, Color.white, "Icon");
+            ic.rectTransform.Stretch(16f, 16f, 12f, 20f);
+            RectTransform tag = Ui.Node("Level", rt);
+            tag.At(0.5f, 0f, new Vector2(0f, -22f), new Vector2(86f, 34f));
+            Ui.Background(tag, root.Skin.pill, new Color(root.Skin.ink.r, root.Skin.ink.g, root.Skin.ink.b, 0.9f)).raycastTarget = false;
+            level = Ui.Label(tag, "Lv 1", 22, Color.white, TextAnchor.MiddleCenter, true);
+            level.rectTransform.Stretch(4f, 4f, 2f, 3f);
+            return holder;
+        }
+
+/// <summary>
+        /// Town icons behave like part of the world: bigger when you zoom in, smaller when you zoom out
+        /// (size ∝ 1 / zoom, normal size at zoom 12), with only wide safety limits.
+        /// </summary>
         private float IconScale()
         {
-            float zoom = root.Town.CameraController != null ? root.Town.CameraController.Zoom : 14f;
-            return Mathf.Clamp(13f / Mathf.Max(1f, zoom), 0.45f, 1.05f);
+            float zoom = root.Town.CameraController != null ? root.Town.CameraController.Zoom : 12f;
+            return Mathf.Clamp(12f / Mathf.Max(1f, zoom), 0.3f, 1.8f);
         }
 
         private sealed class Badge
@@ -109,6 +143,15 @@ namespace TinyRex.UI
         }
 
         private readonly List<Badge> buildingBadges = new List<Badge>();
+
+        /// <summary>The coin pile over a building while it shows (the tap area inside its holder), or null.</summary>
+        public RectTransform CoinOf(string id)
+        {
+            // by name: the pointer's glow is slipped in behind the coin inside the same holder (child 0 isn't always the coin)
+            foreach (CoinBubble c in coins)
+                if (c.View.Id == id && c.Rt.gameObject.activeInHierarchy) return c.Rt.Find("Tap") as RectTransform;
+            return null;
+        }
 
         /// <summary>The badge button of a building (for Pip's pointer), or null.</summary>
         public RectTransform BadgeOf(string id)
@@ -123,7 +166,7 @@ namespace TinyRex.UI
             foreach (Badge b in buildingBadges)
             {
                 BuildingState s = model.Get(b.View.Id);
-                Vector3 corner = b.View.Center + new Vector3(-4.6f, 4.1f, 4.6f);
+                Vector3 corner = b.View.Center + new Vector3(-4.6f, 4.6f, 4.6f); // above the back-left wall, clear of the room
                 bool show = s != null && s.Unlocked && Visible(cam, corner);
                 b.Rt.gameObject.SetActive(show);
                 if (!show) continue;
@@ -188,7 +231,9 @@ namespace TinyRex.UI
                 }
                 Image t = thoughts[used++];
                 t.gameObject.SetActive(true);
-                t.rectTransform.anchoredPosition = root.ScreenOf(a.HeadWorld) + Vector2.up * 30f;
+                float scale = IconScale();
+                t.rectTransform.anchoredPosition = root.ScreenOf(a.HeadWorld) + Vector2.up * (30f * scale);
+                t.rectTransform.localScale = Vector3.one * scale; // scales with the town like the other icons
                 var img = t.transform.GetChild(0).GetComponent<Image>();
                 img.sprite = icon;
                 img.color = color;
@@ -210,7 +255,9 @@ namespace TinyRex.UI
                 }
                 Image bdg = badges[m++];
                 bdg.gameObject.SetActive(true);
-                bdg.rectTransform.anchoredPosition = root.ScreenOf(man.HeadWorld) + Vector2.up * (24f + Mathf.Sin(Time.time * 2.5f + m) * 5f);
+                float ms = IconScale();
+                bdg.rectTransform.anchoredPosition = root.ScreenOf(man.HeadWorld) + Vector2.up * ((24f + Mathf.Sin(Time.time * 2.5f + m) * 5f) * ms);
+                bdg.rectTransform.localScale = Vector3.one * ms;
             }
             for (int i = m; i < badges.Count; i++) badges[i].gameObject.SetActive(false);
         }

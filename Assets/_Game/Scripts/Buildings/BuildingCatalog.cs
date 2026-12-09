@@ -9,6 +9,9 @@ namespace TinyRex.Buildings
     {
         public List<BuildingDefinition> buildings = new List<BuildingDefinition>();
 
+        [Tooltip("Version of the prices written by Update Project (set 999 to keep your own tuning of every building).")]
+        public int economyVersion;
+
         public BuildingDefinition Find(string id)
         {
             foreach (BuildingDefinition b in buildings)

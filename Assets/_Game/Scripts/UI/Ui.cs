@@ -146,6 +146,9 @@ namespace TinyRex.UI
             if (hasIcon)
             {
                 Image ic = Img(rt, icon, Color.white, "Icon");
+                var drop = ic.gameObject.AddComponent<Shadow>(); // soft drop shadow: the glyph sits on the button
+                drop.effectColor = new Color(0f, 0f, 0f, 0.18f);
+                drop.effectDistance = new Vector2(0f, -4f);
                 ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(hasLabel ? 0f : 0.5f, 0.5f);
                 ic.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 ic.rectTransform.sizeDelta = new Vector2(fontSize * 1.4f, fontSize * 1.4f);
@@ -159,16 +162,41 @@ namespace TinyRex.UI
             return b;
         }
 
+        /// <summary>Round brass-rimmed button with a cream face and an icon (iconScale = icon size / button size).</summary>
+        public static Button BrassBtn(Transform parent, Sprite icon, Action onClick, float iconScale = 0.62f)
+        {
+            Button b = Btn(parent, null, icon, Color.white, onClick, 40);
+            Image bg = b.transform.Find("Bg")?.GetComponent<Image>();
+            if (Skin.brassButton != null && bg != null)
+            {
+                RoundedCorners rc = bg.GetComponent<RoundedCorners>();
+                if (rc != null) UnityEngine.Object.Destroy(rc);
+                bg.sprite = Skin.brassButton;
+                bg.type = Image.Type.Simple;
+                bg.preserveAspect = true;
+            }
+            Image sh = b.transform.Find("Shadow")?.GetComponent<Image>();
+            if (sh != null) sh.color = new Color(0f, 0f, 0f, 0.3f);
+            Image ic = b.transform.Find("Icon")?.GetComponent<Image>();
+            if (ic != null)
+            {
+                float h = iconScale * 0.5f;
+                ic.rectTransform.anchorMin = new Vector2(0.5f - h, 0.52f - h);
+                ic.rectTransform.anchorMax = new Vector2(0.5f + h, 0.52f + h);
+                ic.rectTransform.offsetMin = ic.rectTransform.offsetMax = Vector2.zero;
+            }
+            return b;
+        }
+
         /// <summary>
-        /// A price button: "Buy  400" in its colour when affordable, "Buy  FREE" when a quest pays, otherwise grey
-        /// with "Need 120 more" so the player sees at once why it can't be pressed.
+        /// A price button: "Buy  400" in its colour when affordable, "Buy  FREE" when a quest pays, otherwise the same
+        /// "Buy  400" in grey (the price always shows).
         /// </summary>
         public static void SetPrice(Button b, string verb, TinyRex.Economy.BigNumber cost, TinyRex.Economy.BigNumber have, Color color)
         {
+            // always the real price (greyed out when it's too expensive), never "Need X more"
             bool free = cost.IsZero, can = free || have >= cost;
-            string text = free ? $"{verb}  FREE"
-                : can ? $"{verb}  {TinyRex.Economy.BigNumberFormat.Format(cost)}"
-                : $"Need {TinyRex.Economy.BigNumberFormat.Format(cost - have)} more";
+            string text = free ? $"{verb}  FREE" : $"{verb}  {TinyRex.Economy.BigNumberFormat.Format(cost)}";
             SetText(b, text);
             if (b.targetGraphic is Image img) img.color = can ? color : Skin.grey;
             b.interactable = can;
@@ -185,9 +213,52 @@ namespace TinyRex.UI
         public static RectTransform Card(Transform parent, Color color, string name = "Card")
         {
             RectTransform rt = Node(name, parent);
+            if (color == Color.white) color = Skin.card; // plain white cards use the warm card colour
             Color ink = Skin.ink;
             SoftShadow(rt, new Color(ink.r, ink.g, ink.b, 0.16f), 26f, 14f);
             Background(rt, Skin.panel, new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.97f)));
+            return rt;
+        }
+
+        /// <summary>
+        /// Scrolls the ScrollRect that holds <paramref name="target"/> so the target sits in the middle of its view.
+        /// Returns false if the target isn't inside a scroll list.
+        /// </summary>
+        public static bool ScrollIntoView(RectTransform target)
+        {
+            ScrollRect sr = target != null ? target.GetComponentInParent<ScrollRect>() : null;
+            if (sr == null || sr.content == null) return false;
+            Canvas.ForceUpdateCanvases();
+            RectTransform view = sr.viewport != null ? sr.viewport : (RectTransform)sr.transform;
+            float contentH = sr.content.rect.height, viewH = view.rect.height;
+            if (contentH <= viewH) return true;
+            // target centre in the content's local space, measured from the content's top
+            Vector3 local = sr.content.InverseTransformPoint(target.TransformPoint(target.rect.center));
+            float fromTop = sr.content.rect.yMax - local.y;
+            float wanted = Mathf.Clamp(fromTop - viewH * 0.5f, 0f, contentH - viewH);
+            sr.StopMovement();
+            sr.verticalNormalizedPosition = 1f - wanted / (contentH - viewH);
+            return true;
+        }
+
+        /// <summary>True if the target's centre is inside the visible area of its scroll list (or it has none).</summary>
+        public static bool VisibleInScroll(RectTransform target)
+        {
+            ScrollRect sr = target != null ? target.GetComponentInParent<ScrollRect>() : null;
+            if (sr == null) return true;
+            RectTransform view = sr.viewport != null ? sr.viewport : (RectTransform)sr.transform;
+            Vector3 p = view.InverseTransformPoint(target.TransformPoint(target.rect.center));
+            return view.rect.Contains(new Vector2(p.x, p.y));
+        }
+
+        /// <summary>Flat list-row card (one thin edge, soft shadow): cleaner than Card for long lists.</summary>
+        public static RectTransform RowCard(Transform parent, string name = "Row")
+        {
+            if (Skin.rowCard == null) return Card(parent, Color.white, name);
+            RectTransform rt = Node(name, parent);
+            SoftShadow(rt, new Color(0.3f, 0.18f, 0.08f, 0.12f), 14f, 6f);
+            Image bg = Background(rt, Skin.rowCard, Color.white);
+            Round(bg, 28f);
             return rt;
         }
 

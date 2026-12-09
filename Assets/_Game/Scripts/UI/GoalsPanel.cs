@@ -20,6 +20,8 @@ namespace TinyRex.UI
             public Image Fill, RewardIcon;
             public Button Claim;
             public RectTransform Rt;
+            /// <summary>Seconds left of the "Goal complete!" moment after a claim (the card itself celebrates).</summary>
+            public float Celebrate;
         }
 
         private readonly List<Card> cards = new List<Card>();
@@ -83,6 +85,7 @@ namespace TinyRex.UI
             if (q == null) return;
             foreach (Card c in cards)
             {
+                if (c.Celebrate > 0f) continue; // still showing "Goal complete!"
                 // next unclaimed tier of this kind
                 c.Index = -1;
                 int tier = 0, total = 0;
@@ -126,6 +129,23 @@ namespace TinyRex.UI
             pulse += dt;
             foreach (Card c in cards)
             {
+                Image bg = c.Rt.Find("Bg")?.GetComponent<Image>();
+                if (c.Celebrate > 0f)
+                {
+                    // the card turns green with "Goal complete!" (like the quest bar), the reward bounces
+                    c.Celebrate -= dt;
+                    float k = Mathf.Clamp01((CelebrateSeconds - c.Celebrate) / 0.25f) * Mathf.Clamp01(c.Celebrate / 0.3f);
+                    if (bg != null) bg.color = Color.Lerp(skin.card, Color.Lerp(skin.green, Color.white, 0.55f), k);
+                    c.Reward.transform.parent.localScale = Vector3.one * (1f + Mathf.Abs(Mathf.Sin(pulse * 7f)) * 0.15f * k);
+                    if (c.Celebrate <= 0f)
+                    {
+                        if (bg != null) bg.color = skin.card;
+                        c.Reward.transform.parent.localScale = Vector3.one;
+                        c.Title.color = skin.ink;
+                        Refresh(); // shows the next step of this goal
+                    }
+                    continue;
+                }
                 bool ready = c.Index >= 0 && c.Claim.interactable;
                 float s = ready ? 1f + Mathf.Abs(Mathf.Sin(pulse * 4f)) * 0.07f : 1f;
                 c.Claim.transform.localScale = new Vector3(s, s, 1f);
@@ -137,10 +157,17 @@ namespace TinyRex.UI
             if (c.Index < 0) return;
             QuestStep g = root.Town.Quests.Goal(c.Index);
             if (!root.Town.Quests.ClaimGoal(c.Index)) return;
-            root.Notify("Goal reached!", g.title, g.rewardEggs > 0 ? skin.egg : g.rewardGems > 0 ? skin.gem : skin.coin, ColorOf(c.Goal));
+            // no pop-up: the card itself shows "Goal complete!" for a moment, then its next step
+            SetText(c.Title, "Goal complete!");
+            c.Title.color = skin.green;
+            c.Claim.gameObject.SetActive(false);
+            c.Celebrate = CelebrateSeconds;
+            Plunkiva.Core.AudioManager.PlaySound(skin.unlock);
+            Plunkiva.Core.Haptics.Medium();
             if (g.rewardCoins > 0) root.CoinBurst(root.Town.Guide != null ? root.Town.Guide.HeadWorld : Vector3.zero, g.rewardCoins);
             root.Town.SaveNow();
-            Refresh();
         }
+
+        private const float CelebrateSeconds = 1.6f;
     }
 }

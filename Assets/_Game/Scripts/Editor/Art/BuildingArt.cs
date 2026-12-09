@@ -88,7 +88,7 @@ namespace TinyRex.EditorTools
                 result[id] = ArtKit.SavePrefab(root, path);
             }
 
-            result["locked"] = LockedPlot(p);
+            result["locked"] = LockedPlot(p, props);
             return result;
         }
 
@@ -527,7 +527,7 @@ namespace TinyRex.EditorTools
         }
 
         // ---------- locked plot (construction site) ----------
-        private static GameObject LockedPlot(Palette p)
+        private static GameObject LockedPlot(Palette p, Dictionary<string, GameObject> props)
         {
             const string path = "Assets/_Game/Prefabs/Buildings/locked.prefab";
             if (ArtKit.IsUserOwned(path)) return AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -547,7 +547,7 @@ namespace TinyRex.EditorTools
             // a small billboard at the back corner: picture of the building, its name, a coin + price, a padlock
             var board = new GameObject("Billboard").transform;
             board.SetParent(root.transform, false);
-            board.localPosition = V(2.9f, 0.16f, 2.9f);
+            board.localPosition = V(2.1f, 0.16f, 2.1f); // a bit inside the plot, clear of the road-corner planters
             board.localRotation = Quaternion.Euler(0, 45f, 0);
             board.localScale = Vector3.one * 0.62f;
             Color wood = new Color32(0xB9, 0x82, 0x55, 0xFF), woodDark = new Color32(0x8E, 0x5E, 0x3B, 0xFF), cream = new Color32(0xFF, 0xF6, 0xE4, 0xFF);
@@ -561,15 +561,28 @@ namespace TinyRex.EditorTools
               .Cylinder(V(1.55f, 3.62f, -0.14f), 0.15f, 0.15f, 0.05f, new Color32(0x9A, 0x9E, 0xAD, 0xFF), Quaternion.Euler(-90f, 0, 0), 14)
               .Sphere(V(1.55f, 3.43f, -0.22f), 0.05f, GoldDark, 8, 6);
             ArtKit.MeshObject("Board", ArtKit.SaveMesh(bk.ToMesh("LockedBillboard"), "LockedBillboard"), ArtKit.Toon, board);
-            NamedPoint(board, "PictureAnchor", V(0, 2.62f, -0.12f));
-            NameAnchor(board, V(0, 1.6f, -0.12f), Quaternion.identity);
-            NamedPoint(board, "PriceAnchor", V(-0.32f, 1.13f, -0.12f));
-            // fog: two fluffy cloud banks over places the player can't reach yet; BuildingView parts them
-            var fog = new GameObject("Fog").transform;
-            fog.SetParent(root.transform, false);
-            ArtKit.MeshObject("A", ArtKit.SaveMesh(FogMesh(0).ToMesh("PlotFogA"), "PlotFogA"), ArtKit.Smoke, fog);
-            ArtKit.MeshObject("B", ArtKit.SaveMesh(FogMesh(1).ToMesh("PlotFogB"), "PlotFogB"), ArtKit.Smoke, fog);
-            fog.gameObject.SetActive(false);
+            // text and picture sit just in front of the board face (no z-fighting); the price starts right of the coin
+            NamedPoint(board, "PictureAnchor", V(0, 2.62f, -0.15f));
+            NameAnchor(board, V(0, 1.62f, -0.15f), Quaternion.identity);
+            NamedPoint(board, "PriceAnchor", V(-0.3f, 1.13f, -0.2f));
+            // wild land: a thicket of trees, palms, bushes, rocks and flowers over places the player can't reach
+            // yet (instead of fog); BuildingView sinks it into the ground when the place becomes reachable
+            var wild = new GameObject("Wild").transform;
+            wild.SetParent(root.transform, false);
+            var wr = new System.Random(77);
+            float W(float a, float b) => a + (float)wr.NextDouble() * (b - a);
+            for (int i = 0; i < 16; i++)
+            {
+                string art = i % 4 == 3 ? "Palm" : "Tree";
+                GameObject t = Inst(props, art, wild, V(W(-Half + 1f, Half - 1f), 0.16f, W(-Half + 1f, Half - 1f)), W(0f, 360f));
+                if (t != null) t.transform.localScale = Vector3.one * W(0.9f, 1.4f);
+            }
+            for (int i = 0; i < 14; i++)
+            {
+                string art = i % 3 == 0 ? "Rock" : i % 3 == 1 ? "Flowers" : "Bush";
+                Inst(props, art, wild, V(W(-Half + 0.6f, Half - 0.6f), 0.16f, W(-Half + 0.6f, Half - 0.6f)), W(0f, 360f));
+            }
+            wild.gameObject.SetActive(false);
 
             var col = root.AddComponent<BoxCollider>();
             col.center = V(0, 0.5f, 0);
@@ -689,6 +702,9 @@ namespace TinyRex.EditorTools
                 // item looks switch on and off, and eggs bob: keep those (and their parents) dynamic
                 if (t.GetComponentInParent<RoomItemTag>(true) != null || t.GetComponent<Bob>() != null || t.GetComponentInParent<Bob>() != null) continue;
                 if (t.name.StartsWith("Item_") || t.name.StartsWith("Junk")) continue;
+                bool animated = false; // the wild thicket shrinks away when cleared: keep it (and everything in it) dynamic
+                for (Transform a = t; a != null; a = a.parent) if (a.name == "Wild") animated = true;
+                if (animated) continue;
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
         }

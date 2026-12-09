@@ -43,13 +43,51 @@ namespace TinyRex.UI
         public Sprite play;
         [Tooltip("Pip the guide's portrait (dialogue box and quest tracker).")]
         public Sprite guide;
+        [Tooltip("Pip full body (rendered from the 3D model), shown standing on the speech box.")]
+        public Sprite guideFull;
+        [Tooltip("Pip as a drawn puppet for the speech box: body, head (with hat), arm, eyes open/closed, mouth closed/open.")]
+        public Sprite pipBody, pipHead, pipArm, pipEyesOpen, pipEyesClosed, pipMouthClosed, pipMouthOpen;
         [Tooltip("Outline ring for highlights and portraits.")]
         public Sprite ring;
         [Tooltip("Need icons in NeedType order: Sleep, Food, Fun, Learning, Health, Hygiene.")]
         public Sprite[] needs = new Sprite[6];
 
+        [Tooltip("Baby dino peeking out of a cracked egg (population: babies).")]
+        public Sprite baby;
         [Tooltip("House icon (building badges, town list).")]
         public Sprite home;
+
+        [Header("Storybook style")]
+        [Tooltip("Parchment pill with an ink outline (top bar, hints).")]
+        public Sprite paperPill;
+        [Tooltip("Tileable paper grain for full-screen pages.")]
+        public Sprite paperTile;
+        [Tooltip("Tileable fossil sketches (bones, skull, ammonite, footprints) laid faintly over full-screen pages.")]
+        public Sprite fossilTile;
+        [Tooltip("Big faint dinosaur skeleton drawn at the bottom of full-screen pages.")]
+        public Sprite fossilSkeleton;
+        [Tooltip("Flat list-row card: cream with one thin brown edge (no double border).")]
+        public Sprite rowCard;
+        [Tooltip("Small cream bone on each side of a page title.")]
+        public Sprite titleBone;
+        [Tooltip("Wooden bar (bottom dock).")]
+        public Sprite wood;
+        [Tooltip("Full-colour dock icons: Shop, Dinos, Town, Boost, Hatch, Jobs.")]
+        public Sprite[] dockIcons = new Sprite[6];
+        [Tooltip("Folded map (the Map button: travel between towns).")]
+        public Sprite mapIcon;
+        [Tooltip("\"AD\" sign with a red strike (No Ads button and shop card).")]
+        public Sprite noAdsIcon;
+        [Tooltip("Clothes hanger (the dino card's wardrobe title).")]
+        public Sprite hanger;
+        [Tooltip("A dino wearing each Wardrobe outfit, in Wardrobe.All order (shop clothes cards, dino card).")]
+        public Sprite[] outfitPictures = new Sprite[0];
+        [Tooltip("A dino in its town's own outfit (the \"Town style\" card).")]
+        public Sprite townStylePicture;
+        [Tooltip("Round brass-rimmed button with a cream face (Cozy Wood HUD).")]
+        public Sprite brassButton;
+        [Tooltip("Dark inset slot on the wooden top bar (numbers sit in it).")]
+        public Sprite slot;
         [Tooltip("Soft cloud sprites for the fog over places you can't reach yet.")]
         public Sprite[] clouds = new Sprite[0];
 

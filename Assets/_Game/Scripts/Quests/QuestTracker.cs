@@ -69,6 +69,7 @@ namespace TinyRex.Quests
                     return n;
                 }
                 case QuestGoal.TotalLevels: return town.TotalLevels;
+                case QuestGoal.OpenPage: return data().pagesSeen.Contains(q.buildingId ?? "") ? 1 : 0;
                 default: return 0;
             }
         }

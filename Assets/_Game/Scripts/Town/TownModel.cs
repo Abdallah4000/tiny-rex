@@ -228,6 +228,32 @@ namespace TinyRex.Town
             return 0;
         }
 
+        /// <summary>How many ×2 milestones the building has passed (its room decorations grow with this).</summary>
+        public int MilestonesReached(BuildingState b)
+        {
+            int n = 0;
+            foreach (LevelMilestone m in economy.Milestones) if (m.Level <= b.Level) n++;
+            return n;
+        }
+
+        /// <summary>Last milestone level at or below the current one (1 when none yet): the start of the progress bar.</summary>
+        public int PreviousMilestone(BuildingState b)
+        {
+            int prev = 1;
+            foreach (LevelMilestone m in economy.Milestones)
+                if (m.Level <= b.Level) prev = m.Level;
+            return prev;
+        }
+
+        /// <summary>0–1 progress from the previous milestone to the next one (1 when all are reached).</summary>
+        public float MilestoneProgress(BuildingState b)
+        {
+            int next = NextMilestone(b);
+            if (next <= 0) return 1f;
+            int prev = PreviousMilestone(b);
+            return next > prev ? (b.Level - prev) / (float)(next - prev) : 1f;
+        }
+
         public bool TryUpgrade(string id, int count)
         {
             BuildingState b = Get(id);

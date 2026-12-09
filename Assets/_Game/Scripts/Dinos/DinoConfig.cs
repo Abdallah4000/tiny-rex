@@ -56,6 +56,9 @@ namespace TinyRex.Dinos
         [Tooltip("Seconds between free eggs from a rewarded ad.")]
         [Min(0f)] public float freeEggCooldownSeconds = 240f;
 
+        [Tooltip("Hours between the free gift eggs (no video; claimed on the hatch screen, which shows the countdown).")]
+        [Min(0.01f)] public float giftEggHours = 48f;
+
         [Tooltip("Most dinos the town can hold.")]
         [Min(1)] public int maxDinos = 40;
     }

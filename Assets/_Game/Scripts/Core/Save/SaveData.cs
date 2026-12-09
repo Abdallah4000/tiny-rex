@@ -47,7 +47,53 @@ namespace TinyRex.Core
         /// <summary>Times the player collected coins from a building (for quests).</summary>
         public int collects;
         public bool starterGiftGiven;
+        /// <summary>Pages the player has opened and closed again (for the tutorial tour: dinos, jobs, goals, map…).</summary>
+        public List<string> pagesSeen = new List<string>();
+
+        // ---- shop & ads (shared by all towns) ----
+        /// <summary>"No Ads" was bought: no interstitials (rewarded videos stay, the player chooses them).</summary>
+        public bool noAds;
+        /// <summary>Clothes and rides the player owns (Wardrobe ids); every dino of the piece's species wears it.</summary>
+        public List<string> outfitsOwned = new List<string>();
+        /// <summary>Owned pieces that were taken off (on the dino card).</summary>
+        public List<string> outfitsOff = new List<string>();
+        /// <summary>When the last free gift egg (every 48 h, hatch screen) was claimed (0 = never: counts from the first launch).</summary>
+        public long lastGiftEggUtcTicks;
+        /// <summary>The starter pack was bought (it's offered once).</summary>
+        public bool starterPackBought;
         public SettingsSave settings = new SettingsSave();
+
+        // ---- towns: the fields above hold the town being played; the others wait in `towns` ----
+        /// <summary>Index (in the Town Atlas) of the town being played.</summary>
+        public int currentTown;
+        /// <summary>How many towns are open (1 = only the first).</summary>
+        public int townsOpen = 1;
+        /// <summary>Saved progress of the towns not being played right now.</summary>
+        public List<TownSnapshot> towns = new List<TownSnapshot>();
+        /// <summary>Pip has announced that the next town is open (index of that town, −1 = none yet).</summary>
+        public int townAnnounced = -1;
+    }
+
+    /// <summary>
+    /// Progress of one town while another town is played. Coins, buildings, dinos and quests belong to a town;
+    /// gems, eggs, boosts and settings are shared.
+    /// </summary>
+    [Serializable]
+    public sealed class TownSnapshot
+    {
+        public int town;
+        public BigNumber coins;
+        public BigNumber lifetimeCoins;
+        public List<BuildingSave> buildings = new List<BuildingSave>();
+        public List<DinoSave> dinos = new List<DinoSave>();
+        public int nextDinoId = 1;
+        public int eggsBought;
+        public int questIndex;
+        public int questIntroSeen = -1;
+        public bool welcomeSeen;
+        public List<int> goalsClaimed = new List<int>();
+        public int collects;
+        public bool starterGiftGiven;
     }
 
     /// <summary>Saved state of one building.</summary>

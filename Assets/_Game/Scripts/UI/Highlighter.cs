@@ -5,8 +5,7 @@ namespace TinyRex.UI
 {
     /// <summary>
     /// Shows the player exactly what to tap, mobile-game style:
-    /// - a button: a glowing outline that fits the button's own shape (pill or card), tap ripples spreading out of
-    ///   it, and a white glove that presses in rhythm with the ripples;
+    /// - a button: a soft warm glow behind it, its icon hopping, and a white glove that presses in rhythm;
     /// - a place in the town: a glowing ring lying on the ground with ripples, and a chunky arrow bouncing above;
     /// - off-screen: a white bubble on the screen edge with the arrow pointing the way.
     /// </summary>
@@ -51,6 +50,51 @@ namespace TinyRex.UI
         public void Hide()
         {
             foreach (Image i in new[] { frame, ripple, hand, arrow, ring, ringRipple, edge }) i.gameObject.SetActive(false);
+            ReleaseTarget();
+        }
+
+        // ---- soft glow behind the pointed button, and its icon bouncing ----
+        private Image softGlow;
+        private RectTransform glowTarget, bounceIcon;
+        private Vector2 bounceIconPos;
+
+        /// <summary>Puts the glow right behind the target (same parent) and finds the icon to bounce.</summary>
+        private void HoldTarget(RectTransform target)
+        {
+            if (glowTarget == target && softGlow != null) return;
+            ReleaseTarget();
+            glowTarget = target;
+            Ui.ScrollIntoView(target); // a new target inside a list: the list opens right at it
+            if (softGlow == null) // (it goes away with a destroyed parent: make a new one)
+            {
+                softGlow = Ui.Img(root.TopLayer, root.Skin.softGlow != null ? root.Skin.softGlow : root.Skin.circle, new Color(1f, 0.86f, 0.42f, 0f), "Pointer Glow");
+                softGlow.gameObject.AddComponent<LayoutElement>().ignoreLayout = true; // never moves the buttons of a list
+            }
+            softGlow.type = Image.Type.Simple;
+            softGlow.preserveAspect = false;
+            softGlow.transform.SetParent(target.parent != null ? target.parent : root.TopLayer, false);
+            softGlow.transform.SetSiblingIndex(Mathf.Max(0, target.GetSiblingIndex()));
+            softGlow.rectTransform.anchorMin = softGlow.rectTransform.anchorMax = softGlow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            softGlow.gameObject.SetActive(true);
+            Transform icon = target.Find("Icon");
+            bounceIcon = icon as RectTransform;
+            if (bounceIcon != null) bounceIconPos = bounceIcon.anchoredPosition;
+        }
+
+        private void ReleaseTarget()
+        {
+            if (bounceIcon != null)
+            {
+                bounceIcon.anchoredPosition = bounceIconPos;
+                bounceIcon.localScale = Vector3.one;
+            }
+            bounceIcon = null;
+            glowTarget = null;
+            if (softGlow != null)
+            {
+                softGlow.transform.SetParent(root.TopLayer, false);
+                softGlow.gameObject.SetActive(false);
+            }
         }
 
         private static float Phase(float t) => (t % Beat) / Beat;
@@ -67,6 +111,7 @@ namespace TinyRex.UI
             frame.gameObject.SetActive(false);
             ripple.gameObject.SetActive(false);
             hand.gameObject.SetActive(false);
+            ReleaseTarget();
             ring.gameObject.SetActive(false); // no ring on the town any more: just the bouncing arrow
             ringRipple.gameObject.SetActive(false);
             arrow.gameObject.SetActive(onScreen);
@@ -100,7 +145,7 @@ namespace TinyRex.UI
             edge.rectTransform.localScale = new Vector3(pop, pop, 1f);
         }
 
-        /// <summary>Point at a UI element: outline fitted to its shape, ripples, and the tapping glove.</summary>
+        /// <summary>Point at a UI element: a soft warm glow behind it, its icon bouncing, and the tapping glove.</summary>
         public void PointAtUi(RectTransform target, float dt)
         {
             t += dt;
@@ -115,26 +160,34 @@ namespace TinyRex.UI
             ring.gameObject.SetActive(false);
             ringRipple.gameObject.SetActive(false);
             edge.gameObject.SetActive(false);
-            frame.gameObject.SetActive(true);
-            ripple.gameObject.SetActive(true);
-            hand.gameObject.SetActive(true);
-
-            // same corner shape as the element: pills get round ends, big cards a card radius
-            float radius = size.y > 180f ? Ui.CardRadius + 14f : -1f;
-            frameRound.Radius = radius;
-            rippleRound.Radius = radius;
+            frame.gameObject.SetActive(false);
+            ripple.gameObject.SetActive(false);
+            HoldTarget(target);
+            // the player scrolled the target out of sight: no hand floating outside the list
+            bool visible = Ui.VisibleInScroll(target);
+            hand.gameObject.SetActive(visible);
+            if (softGlow != null) softGlow.enabled = visible;
+            if (!visible) return;
+            p = root.CanvasRect.InverseTransformPoint(target.TransformPoint(target.rect.center)); // after scrolling
 
             float ph = Phase(t);
-            float glow = 0.75f + Mathf.Sin(t * 6f) * 0.25f;
-            frame.rectTransform.anchoredPosition = p;
-            frame.rectTransform.sizeDelta = size + new Vector2(34f, 34f);
-            frame.color = WithAlpha(frame.color, glow);
+            // glow: breathes, and swells a little each time the glove presses
+            float rp = Mathf.Repeat(ph - 0.45f, 1f), swell = (1f - rp) * (1f - rp);
+            float breathe = 0.6f + Mathf.Sin(t * 4f) * 0.15f + swell * 0.25f;
+            softGlow.transform.position = target.TransformPoint(target.rect.center);
+            float grow = Mathf.Max(70f, Mathf.Min(target.rect.width, target.rect.height) * 0.55f) * (1f + swell * 0.12f);
+            softGlow.rectTransform.sizeDelta = target.rect.size + new Vector2(grow, grow);
+            softGlow.color = WithAlpha(softGlow.color, breathe);
 
-            // ripple starts when the glove presses (phase 0.45) and spreads for the rest of the beat
-            float rp = Mathf.Repeat(ph - 0.45f, 1f);
-            ripple.rectTransform.anchoredPosition = p;
-            ripple.rectTransform.sizeDelta = size + new Vector2(34f, 34f) + Vector2.one * (rp * 90f);
-            ripple.color = WithAlpha(ripple.color, 0.85f * (1f - rp));
+            // the icon hops up and lands with a little squash, in time with the glove
+            if (bounceIcon != null)
+            {
+                float hop = Mathf.Sin(Mathf.Clamp01(ph / 0.4f) * Mathf.PI);
+                float land = ph > 0.4f && ph < 0.55f ? Mathf.Sin((ph - 0.4f) / 0.15f * Mathf.PI) : 0f;
+                bounceIcon.anchoredPosition = bounceIconPos + Vector2.up * (hop * Mathf.Min(26f, target.rect.height * 0.14f));
+                bounceIcon.localScale = new Vector3(1f + land * 0.1f + hop * 0.06f, 1f - land * 0.1f + hop * 0.06f, 1f);
+            }
+            _ = frameRound; _ = rippleRound;
 
             // glove: glides in, presses (smaller), lifts away
             float press = ph < 0.35f ? Mathf.SmoothStep(1f, 0f, ph / 0.35f)
@@ -144,7 +197,6 @@ namespace TinyRex.UI
             hand.rectTransform.anchoredPosition = tip + new Vector2(46f, -54f) * press;
             float s = ph >= 0.35f && ph < 0.55f ? 0.9f : 1f;
             hand.rectTransform.localScale = new Vector3(s, s, 1f);
-            frame.transform.SetAsLastSibling();
             hand.transform.SetAsLastSibling();
         }
 

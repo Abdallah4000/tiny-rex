@@ -66,6 +66,20 @@ namespace TinyRex.Tests
         }
 
         [Test]
+        public void GiftEgg_Every48Hours_FromFirstLaunch()
+        {
+            long start = new System.DateTime(2026, 1, 1, 0, 0, 0, System.DateTimeKind.Utc).Ticks, hour = System.TimeSpan.TicksPerHour;
+            data.createdUtcTicks = start;
+            double eggs = wallet.Get(CurrencyType.Eggs).ToDouble();
+            Assert.AreEqual(48 * 3600.0, town.Dinos.GiftEggSecondsLeft(start), 1e-6);
+            Assert.IsFalse(town.Dinos.TryClaimGiftEgg(start + 47 * hour), "Not ready before 48 h.");
+            Assert.IsTrue(town.Dinos.TryClaimGiftEgg(start + 48 * hour));
+            Assert.AreEqual(eggs + 1, wallet.Get(CurrencyType.Eggs).ToDouble(), 1e-9);
+            Assert.IsFalse(town.Dinos.TryClaimGiftEgg(start + 49 * hour), "The next one is 48 h after claiming.");
+            Assert.AreEqual(47 * 3600.0, town.Dinos.GiftEggSecondsLeft(start + 49 * hour), 1e-6);
+        }
+
+        [Test]
         public void Tick_PilesCoins_CappedWithoutManager_CollectPays()
         {
             town.Tick(2f);

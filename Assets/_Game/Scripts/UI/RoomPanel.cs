@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TinyRex.Buildings;
 using TinyRex.Economy;
+using TinyRex.Town;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,6 +33,8 @@ namespace TinyRex.UI
         private int selected = -1;
 
         public BuildingState Current => b;
+        /// <summary>The button that opens the building's upgrade window (for Pip's pointer).</summary>
+        public RectTransform UpgradeBuildingButton => (RectTransform)buildingButton.transform;
         /// <summary>Buy button of the first item you can buy (for Pip's pointer), or null.</summary>
         public RectTransform FirstBuyButton
         {
@@ -47,7 +50,9 @@ namespace TinyRex.UI
 
         public RoomPanel(UIRoot root) : base(root, "Room", true)
         {
-            RectTransform body = MakeCard("Room", 1420f, true, out title);
+            RectTransform body = MakeCard("Room", PanelHeight, true, out title); // shorter: the room stays in view above it
+            Image backdrop = Rt.GetComponent<Image>();
+            if (backdrop != null) backdrop.color = new Color(skin.dim.r, skin.dim.g, skin.dim.b, 0.06f); // barely dimmed: watch the room
             RectTransform head = Ui.Node("Bonus", body);
             head.At(0f, 1f, new Vector2(0f, 4f), new Vector2(640f, 76f));
             buildingButton = Ui.Btn(body, "Building", skin.up, skin.green, () => { if (b != null) root.ShowBuilding(b); }, 28);
@@ -67,21 +72,34 @@ namespace TinyRex.UI
 
         public void Show(BuildingState state, int focusItem = -1)
         {
-            bool rebuild = b != state || cards.Count != state.Def.items.Count;
+            // always rebuild: the cards must belong to this building (stale cards from another room bought the wrong item)
             b = state;
             selected = focusItem;
+            Rebuild(); // before Open: Open refreshes the cards, which must already belong to this building
             Open();
-            if (rebuild) Rebuild();
             Refresh();
+            // always start from a known place: the tapped item, or the top (the first thing to buy is there)
+            scroll.StopMovement();
+            Canvas.ForceUpdateCanvases();
+            scroll.verticalNormalizedPosition = 1f;
             if (focusItem >= 0) FocusItem(focusItem, true);
-            else root.Town.FocusOn(state);
+            else root.Town.FocusRoomAbovePanel(state, Covered);
         }
+
+        private const float PanelHeight = 930f;
+        /// <summary>Share of the screen the window covers (the room is framed above it).</summary>
+        private const float Covered = (PanelHeight + 24f) / 1920f;
 
         /// <summary>Sections: things dinos use (beds, tables…), then decorations, then walls and floor; cheapest first.</summary>
         private void Rebuild()
         {
             cards.Clear();
-            for (int i = content.childCount - 1; i >= 0; i--) Object.Destroy(content.GetChild(i).gameObject);
+            for (int i = content.childCount - 1; i >= 0; i--)
+            {
+                GameObject old = content.GetChild(i).gameObject;
+                old.SetActive(false); // gone at once (Destroy only happens at the end of the frame)
+                Object.Destroy(old);
+            }
             var main = new List<int>();
             var deco = new List<int>();
             var shell = new List<int>();
@@ -164,6 +182,7 @@ namespace TinyRex.UI
             SetText(bonus, $"Room bonus +{pct:0}% income   ·   {b.OwnedItems}/{b.Def.items.Count} things");
             foreach (Card c in cards)
             {
+                if (c.Index < 0 || c.Index >= b.Def.items.Count) continue; // (never crash on a stale card)
                 RoomItem item = b.Def.items[c.Index];
                 int level = b.ItemLevel(c.Index);
                 Sprite pic = item.Picture(Mathf.Max(1, level));
@@ -188,11 +207,17 @@ namespace TinyRex.UI
             }
         }
 
-        private void FocusItem(int index, bool scrollTo)
+        private void FocusItem(int index, bool scrollTo, bool preview = true)
         {
             selected = index;
             BuildingView v = root.Town.ViewOf(b.Id);
-            if (v != null && root.Town.CameraController != null) root.Town.CameraController.FocusOn(v.ItemWorld(index), 9f);
+            // the whole room stays in view above the window, centred a little towards the chosen thing
+            if (v != null) root.Town.FocusAbovePanel(TownView.RoomAim(Vector3.Lerp(v.Center, v.ItemWorld(index), 0.25f)), Covered, TownView.RoomZoomFor(Covered));
+            if (v != null)
+            {
+                if (preview) v.Preview(b, index); // the chosen thing shows as a hologram in its spot
+                else v.ClearPreview();
+            }
             Card card = CardOf(index);
             if (scrollTo && card != null)
             {
@@ -208,20 +233,28 @@ namespace TinyRex.UI
             Refresh();
         }
 
+        public override void Close()
+        {
+            if (b != null) root.Town.ViewOf(b.Id)?.ClearPreview(); // no hologram left behind in the room
+            base.Close();
+        }
+
         private void Buy(int index)
         {
             var model = root.Town.Model;
+            if (b == null || index < 0 || index >= b.Def.items.Count) { Rebuild(); Refresh(); return; } // out of date: redraw
+            root.Town.ViewOf(b.Id)?.ClearPreview(); // the hologram goes away before the real thing appears
             if (model.TryBuyItem(b.Id, index))
             {
                 int level = b.ItemLevel(index);
                 RoomItem it = b.Def.items[index];
-                root.Notify(level == 1 ? $"New {it.displayName}!" : $"{it.displayName}: {RoomItem.LevelName(level)}!",
+                root.Announce(level == 1 ? $"New {it.displayName}!" : $"{it.displayName}: {RoomItem.LevelName(level)}!",
                     $"{b.Def.displayName} earns +{it.incomePerLevel * 100f:0}% more.", it.Picture(level), level >= RoomItem.MaxLevel ? skin.yellow : skin.blue);
                 Plunkiva.Core.AudioManager.PlaySound(skin.upgrade);
                 Plunkiva.Core.Haptics.Medium();
                 Card bought = CardOf(index);
                 if (bought != null) bought.Rt.localScale = Vector3.one * 1.08f;
-                FocusItem(index, false);
+                FocusItem(index, false, false);
             }
             else if (!model.CanBuyItem(b, index, out string why)) root.Error(why);
         }

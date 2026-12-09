@@ -55,6 +55,36 @@ namespace TinyRex.Town
             PlotCenter(b.plot) + new Vector3(s.position.x, floorTop + s.position.y, s.position.z);
 
         /// <summary>Waypoints from a building (or from a loose point when <paramref name="fromBuilding"/> is null) to a station.</summary>
+        /// <summary>
+        /// Spot number <paramref name="index"/> in the waiting line outside a building: beside its door, one dino
+        /// after another along the front.
+        /// </summary>
+        public Vector3 QueueSpot(BuildingDefinition b, int index)
+        {
+            Vector3 inside = InsideDoor(b), outside = OutsideDoor(b), outward = outside - inside;
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.back;
+            Vector3 side = Vector3.Cross(Vector3.up, outward);
+            return outside + outward * 0.5f + side * (1.4f + index * 1.45f); // (wider than the dinos' personal space)
+        }
+
+        /// <summary>Path from where a dino is to a spot in a building's waiting line.</summary>
+        public void RouteToQueue(BuildingDefinition fromBuilding, Vector3 from, BuildingDefinition to, Vector3 spot, List<Vector3> result)
+        {
+            result.Clear();
+            Vector3 startRoad;
+            if (fromBuilding != null && fromBuilding != to)
+            {
+                result.Add(InsideDoor(fromBuilding));
+                result.Add(OutsideDoor(fromBuilding));
+                startRoad = RoadPoint(fromBuilding);
+            }
+            else startRoad = TownPaths.SnapToRoad(from, roadLines);
+            result.Add(startRoad);
+            TownPaths.RoadRoute(startRoad, RoadPoint(to), roadLines, result);
+            result.Add(spot);
+        }
+
         public void Route(BuildingDefinition fromBuilding, Vector3 from, BuildingDefinition to, StationSpot station, List<Vector3> result)
         {
             result.Clear();

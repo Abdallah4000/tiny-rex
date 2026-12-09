@@ -181,6 +181,11 @@ namespace TinyRex.EditorTools
         {
             ["sleepyden"] = "nursery", ["snackbar"] = "cafe", ["artschool"] = "school", ["clinic"] = "doctor",
             ["arcade"] = "toyshop", ["bubblebath"] = "mudspa", ["adventurepark"] = "playground",
+            // the former "coming soon" places, now real
+            ["museum"] = "school", ["hotsprings"] = "mudspa",
+            // places that only bigger towns have (town 3 gets the first, town 10 has all 25 plots)
+            ["napnook"] = "nursery", ["bakery"] = "cafe", ["library"] = "school", ["theatre"] = "toyshop", ["picnic"] = "playground",
+            ["gym"] = "doctor", ["pool"] = "mudspa", ["musichall"] = "toyshop", ["observatory"] = "school",
         };
 
         /// <summary>The room design a building uses (itself, or the one it reuses).</summary>

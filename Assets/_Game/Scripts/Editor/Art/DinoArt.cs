@@ -121,6 +121,10 @@ namespace TinyRex.EditorTools
                 return;
             }
             SdfSculpt s = d.Body;
+            // Pip is the friendly guide: a big happy open-mouth smile (dark mouth, pink tongue) under the usual smile line
+            Vector3 mouth = s.Surface(0f, 1.07f);
+            d.Face.Sphere(mouth + V(0, 0, -0.012f), V(0.095f, 0.055f, 0.025f), p.eyePupil, null, 14, 8)
+                  .Sphere(mouth + V(0, -0.022f, 0.002f), V(0.055f, 0.028f, 0.02f), p.dinoCheek, null, 12, 6);
             Vector3 top = s.SurfaceFrom(V(0, 1.3f, 0.1f), Vector3.up, out _);
             var gear = new MeshKit();
             Quaternion tilt = Quaternion.Euler(-8f, 0f, 6f);

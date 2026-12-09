@@ -46,6 +46,31 @@ namespace TinyRex.EditorTools
                 island.RoundedBox(V(line, 0.025f, 0), V(RoadHalfWidth * 2f, 0.06f, s - 1f), 0.03f, p.road, segments: 2);
                 island.RoundedBox(V(0, 0.03f, line), V(s - 1f, 0.06f, RoadHalfWidth * 2f), 0.03f, p.road, segments: 2);
             }
+            // road paint: a dashed centre line, and zebra crossings on all four sides of every crossing
+            Color paint = new Color(1f, 0.96f, 0.86f);
+            bool NearCrossing(float t, float pad)
+            {
+                foreach (float l in RoadLines) if (Mathf.Abs(t - l) < pad) return true;
+                return false;
+            }
+            foreach (float line in RoadLines)
+                for (float t = -s * 0.5f + 1.5f; t < s * 0.5f - 1.5f; t += 1.7f)
+                {
+                    if (NearCrossing(t, RoadHalfWidth + 1.6f)) continue;
+                    island.RoundedBox(V(line, 0.065f, t), V(0.14f, 0.02f, 0.8f), 0.03f, paint, segments: 1);
+                    island.RoundedBox(V(t, 0.065f, line), V(0.8f, 0.02f, 0.14f), 0.03f, paint, segments: 1);
+                }
+            foreach (float a in RoadLines)
+                foreach (float b in RoadLines)
+                    for (int k = -2; k <= 2; k++)
+                    {
+                        float off = k * 0.6f, edgeD = RoadHalfWidth + 0.55f;
+                        island.RoundedBox(V(a + off, 0.066f, b + edgeD), V(0.32f, 0.02f, 0.75f), 0.03f, paint, segments: 1)
+                              .RoundedBox(V(a + off, 0.066f, b - edgeD), V(0.32f, 0.02f, 0.75f), 0.03f, paint, segments: 1)
+                              .RoundedBox(V(a + edgeD, 0.066f, b + off), V(0.75f, 0.02f, 0.32f), 0.03f, paint, segments: 1)
+                              .RoundedBox(V(a - edgeD, 0.066f, b + off), V(0.75f, 0.02f, 0.32f), 0.03f, paint, segments: 1);
+                    }
+
             var rng = new System.Random(7);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             // pebbles along the road edges

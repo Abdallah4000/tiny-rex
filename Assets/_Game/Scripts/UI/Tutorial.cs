@@ -53,9 +53,17 @@ namespace TinyRex.UI
 
         public void Dispose() { }
 
+        /// <summary>The quest bar (it also shows short news such as a bought item).</summary>
+        public QuestHud QuestBar => hud;
+
+        /// <summary>A guided tutorial step is running (the player is still learning: no ads or offers).</summary>
+        public bool InTutorial => Quests != null && Quests.Current != null && Quests.Current.guided;
+        private float mapHint;
+
         public void Tick(float dt)
         {
             if (Town.Model == null || Quests == null) return;
+            hud.TickFlash(dt);
             if (hud.Celebrating)
             {
                 pointer.Hide(); // the quest bar is celebrating and pays the reward by itself
@@ -77,10 +85,37 @@ namespace TinyRex.UI
                 return;
             }
 
+            // every place in this town is open: Pip tells the player about the next town and points at the Map
+            if (Town.PendingTownNews != null)
+            {
+                if (canTalk)
+                {
+                    string here = Town.CurrentTown != null ? Town.CurrentTown.displayName : "this town";
+                    TownDefinition next = Town.PendingTownNews;
+                    string cost = BigNumberFormat.Format(Town.NextTownCost);
+                    Say(new[]
+                    {
+                        $"You did it! Every place in {here} is open and the wild land is gone.",
+                        $"A brand-new town is waiting: {next.displayName}! {next.tagline}",
+                        $"Save up {cost} coins, then open it on the Map. You can always come back here.",
+                    });
+                    root.Notify($"{next.displayName} is waiting!", $"Open it on the Map for {cost} coins.", root.Skin.mapIcon != null ? root.Skin.mapIcon : root.Skin.star, next.color);
+                    Town.TownNewsShown();
+                    mapHint = 12f; // point at the Map button for a while
+                }
+                return;
+            }
+            if (mapHint > 0f && !root.BlocksWorld)
+            {
+                mapHint -= dt;
+                pointer.PointAtUi((RectTransform)root.Hud.MapButton.transform, dt);
+                return;
+            }
+
             QuestStep q = Quests.Current;
             if (q == null)
             {
-                hud.ShowFinished();
+                hud.Hide(); // the tutorial is over: the player plays on freely (Goals keep long-term prizes)
                 pointer.Hide();
                 if (canTalk && !finishedSaid && Quests.Chain != null && Data.questIntroSeen < Quests.Index)
                 {
@@ -100,10 +135,11 @@ namespace TinyRex.UI
                 Data.questIntroSeen = Quests.Index;
                 rewardShown = false;
                 completeTimer = 0f;
+                closedAfterDone = false;
                 Town.SaveNow();
-                if (!samePlace)
+                if (!samePlace && (q.guided || (q.intro != null && q.intro.Length > 0)))
                 {
-                    FlyTo(q);
+                    FlyTo(q); // tutorial steps: Pip takes the player there and explains; later quests start quietly
                     Say(q.intro);
                     return;
                 }
@@ -118,12 +154,37 @@ namespace TinyRex.UI
                 pointer.Hide();
                 if (rewardShown) return;
                 completeTimer += dt;
+                // tutorial step done inside a window: close it after a moment so the player sees the result in the town
+                bool hatchGoal = q.goal == QuestGoal.HatchDinos || q.goal == QuestGoal.OwnDinos;
+                if (q.guided && !hatchGoal && !closedAfterDone && completeTimer > 0.6f)
+                {
+                    closedAfterDone = true;
+                    if (root.BlocksWorld) root.CloseAll();
+                    BuildingState done = TargetBuilding(q);
+                    if (done != null) Town.FocusOn(done);
+                }
                 if (completeTimer < (q.goal == QuestGoal.HatchDinos || q.goal == QuestGoal.OwnDinos ? HatchDelay : GuidedDelay)) return;
                 OpenReward();
                 return;
             }
+            // after the tutorial the hand only shows the way when the player asked (tapped the quest bar)
+            if (!q.guided)
+            {
+                // the hand also helps as soon as the quest's own window is open (the next button to press)
+                BuildingState qb = TargetBuilding(q), place = Quests.FocusBuilding(q);
+                bool levelsOnly = q.goal == QuestGoal.TownLevel
+                    || (q.goal == QuestGoal.UnlockBuilding && place != null && !place.Unlocked && Model.TownLevel < place.Def.unlockTownLevel);
+                bool questWindow = (root.RoomPanel.IsOpen && (levelsOnly || root.RoomPanel.Current == qb))
+                    || (root.BuildingPanel.IsOpen && (levelsOnly || root.BuildingPanel.Current == qb));
+                if (helpPoint <= 0f && !questWindow) { pointer.Hide(); return; }
+                helpPoint -= dt;
+            }
             Point(q, false, dt);
         }
+
+        /// <summary>Seconds the hand keeps showing the way after the quest bar was tapped (quests after the tutorial).</summary>
+        private float helpPoint;
+        private bool closedAfterDone;
 
         private void Say(string[] lines)
         {
@@ -151,8 +212,10 @@ namespace TinyRex.UI
                 return;
             }
             root.CloseAll();
-            FlyTo(q);
+            root.MarkPageSeen("help"); // (the tour's last step: "tap the quest bar when you're stuck")
+            if (q.goal != QuestGoal.OpenPage) FlyTo(q);
             Say(q.help != null && q.help.Length > 0 ? q.help : AutoHelp(q).ToArray());
+            helpPoint = 40f; // then the hand leads the way for a while
         }
 
         private void OpenReward()
@@ -222,9 +285,13 @@ namespace TinyRex.UI
             int target = QuestTracker.Target(q), now = Quests.Progress(q);
             switch (q.goal)
             {
+                case QuestGoal.OpenPage:
+                    if (q.buildingId == "help") lines.Add("Just like that! Tap the quest bar any time you need me, and I'll show you the way.");
+                    else lines.Add("Tap the button my hand shows you, have a look around, then close the page with the X at the top.");
+                    break;
                 case QuestGoal.HatchDinos:
                 case QuestGoal.OwnDinos:
-                    if (Model.Wallet.Get(CurrencyType.Eggs) >= 1) lines.Add("You have an egg! Tap the purple egg button at the bottom, then press Hatch.");
+                    if (Model.Wallet.Get(CurrencyType.Eggs) >= 1) lines.Add("You have an egg! When I'm done talking, tap the big egg button at the bottom, then press Hatch.");
                     else lines.Add($"You need an egg first. Tap the egg button: you can buy one for {BigNumberFormat.Format(Model.Dinos.EggCoinPrice)} coins, or get a free one in the Shop.");
                     if (q.goal == QuestGoal.OwnDinos) lines.Add($"Dinos in town: {now} of {target}.");
                     break;
@@ -232,8 +299,8 @@ namespace TinyRex.UI
                     lines.Add("When a coin bubble floats over a building, tap the building (or the bubble) to collect it.");
                     break;
                 case QuestGoal.BuildingLevel:
-                    if (b != null && !b.Unlocked) { lines.Add($"First open the {name}: tap its plot and press Build."); break; }
-                    lines.Add($"Tap the {name}, then press the green Upgrade button. It's level {now} now; we need level {target}.");
+                    if (b != null && !b.Unlocked) { lines.Add($"First open the {name}: tap its building site and press Build."); break; }
+                    lines.Add($"Tap the {name}, press the green Building button at the top of its window, then Upgrade. It's level {now}; we need level {target}.");
                     lines.Add(b != null && Model.FreeLevelsLeft(b) > 0
                         ? "These upgrades are free, I'm paying!"
                         : "Tip: the blue x1 button switches to x10 or MAX to buy many levels at once.");
@@ -245,16 +312,16 @@ namespace TinyRex.UI
                         lines.Add($"The {name} needs town level {b.Def.unlockTownLevel}. The town is level {Model.TownLevel}.");
                         lines.Add(TownLevelHow(b.Def.unlockTownLevel));
                     }
-                    else if (Model.IsFreeUnlock(b) || b.Def.unlockCost <= 0) lines.Add($"Tap the {name} plot and press Build. It's free!");
-                    else lines.Add($"Tap the {name} plot and press Build. It costs {BigNumberFormat.Format(b.Def.unlockCost)} coins; collect and upgrade to earn them faster.");
+                    else if (Model.IsFreeUnlock(b) || b.Def.unlockCost <= 0) lines.Add($"Tap the {name} building site (with the sign) and press Build. It's free!");
+                    else lines.Add($"Tap the {name} building site and press Build. It costs {BigNumberFormat.Format(b.Def.unlockCost)} coins; collect and upgrade to earn them faster.");
                     break;
                 case QuestGoal.HireManager:
                     if (b == null) break;
                     if (b.Level < b.Def.managerLevel) lines.Add($"A manager needs the {name} at level {b.Def.managerLevel}. It's level {b.Level}: upgrade it first.");
-                    else lines.Add($"Tap the {name} and press the purple Hire button at the bottom.{(Model.IsFreeManager(b) ? " It's free!" : "")}");
+                    else lines.Add($"Tap the {name}, press Building, then the purple Hire button.{(Model.IsFreeManager(b) ? " It's free!" : "")}");
                     break;
                 case QuestGoal.RoomItems:
-                    lines.Add($"Tap the {name} and press the purple Room button (or tap an empty dashed square in the room).");
+                    lines.Add($"Tap the {name}: its room window opens with everything you can buy.");
                     lines.Add($"Buy new things or upgrade them to cosy and deluxe. The room has {now} of {target} things.");
                     break;
                 case QuestGoal.TownLevel:
@@ -268,7 +335,7 @@ namespace TinyRex.UI
                 case QuestGoal.WorkerDinos:
                     int adults = 0;
                     foreach (DinoState d in Model.Dinos.All) if (d.IsAdult) adults++;
-                    lines.Add(adults > 0 ? "Tap the yellow Jobs button, pick a grown-up, then choose a building." : "Only grown-ups can work. Let a baby grow up first, then tap Jobs.");
+                    lines.Add(adults > 0 ? "Tap the Jobs button at the bottom, pick a grown-up, then choose a building." : "Only grown-ups can work. Let a baby grow up first, then tap Jobs.");
                     break;
             }
             if (lines.Count == 0) lines.Add(q.title);
@@ -321,17 +388,48 @@ namespace TinyRex.UI
                 return;
             }
             BuildingState b = TargetBuilding(q);
-            // building upgrades / manager: the floating badge over the room's corner opens that window
-            bool buildingGoal = q.goal == QuestGoal.BuildingLevel || q.goal == QuestGoal.TownLevel || q.goal == QuestGoal.HireManager;
-            if (buildingGoal && b != null && !root.BlocksWorld && b.Unlocked)
+            // Pip walks over to the place the hand is showing (and waits by its door)
+            if (b != null && q.goal != QuestGoal.OpenPage) Town.Guide?.Follow(b);
+            // building upgrades / manager: tap the room → its window → "Building" button → upgrade window
+            // "Open X" while X still needs a higher town level is really "upgrade any building" (TargetBuilding picks one)
+            BuildingState questPlace = Quests.FocusBuilding(q);
+            bool waitsForLevel = q.goal == QuestGoal.UnlockBuilding && questPlace != null && !questPlace.Unlocked
+                                 && Model.TownLevel < questPlace.Def.unlockTownLevel;
+            bool buildingGoal = q.goal == QuestGoal.BuildingLevel || q.goal == QuestGoal.TownLevel || q.goal == QuestGoal.HireManager || waitsForLevel;
+            bool anyBuilding = q.goal == QuestGoal.TownLevel || waitsForLevel; // any building's upgrades raise the town level
+            if (buildingGoal && root.RoomPanel.IsOpen)
             {
-                RectTransform badge = root.BuildingBadge(b.Id);
-                if (badge != null) { pointer.PointAtUi(badge, dt); return; }
+                bool right = anyBuilding || (b != null && root.RoomPanel.Current == b);
+                if (right) pointer.PointAtUi(root.RoomPanel.UpgradeBuildingButton, dt);
+                else if (root.RoomPanel.CloseButton != null) pointer.PointAtUi(root.RoomPanel.CloseButton, dt); // wrong room: close it
+                return;
+            }
+            if (buildingGoal && root.BuildingPanel.IsOpen && !anyBuilding && b != null && root.BuildingPanel.Current != b)
+            {
+                if (root.BuildingPanel.CloseButton != null) pointer.PointAtUi(root.BuildingPanel.CloseButton, dt);
+                return;
             }
             HudPanel hudPanel = root.Hud;
-            bool panelOnB = b != null && root.BuildingPanel.IsOpen && root.BuildingPanel.Current == b;
+            bool panelOnB = root.BuildingPanel.IsOpen && (anyBuilding || (b != null && root.BuildingPanel.Current == b));
             switch (q.goal)
             {
+                case QuestGoal.OpenPage:
+                {
+                    // the tour: the hand shows the button that opens the page, then the page's close button
+                    string key = q.buildingId ?? "";
+                    if (key == "help")
+                    {
+                        if (!root.BlocksWorld) pointer.PointAtUi(hud.CardRect, dt);
+                        else pointer.Hide();
+                        return;
+                    }
+                    Panel open = root.OpenPage(key);
+                    if (open != null && open.CloseButton != null) { pointer.PointAtUi(open.CloseButton, dt); return; }
+                    RectTransform button = root.PageButton(key);
+                    if (button != null && !root.BlocksWorld) pointer.PointAtUi(button, dt);
+                    else pointer.Hide();
+                    return;
+                }
                 case QuestGoal.HatchDinos:
                 case QuestGoal.OwnDinos:
                     if (root.HatchPanelOpen) pointer.PointAtUi(root.HatchActionButton, dt);
@@ -346,6 +444,14 @@ namespace TinyRex.UI
                     return;
                 case QuestGoal.CollectTimes:
                     if (b != null && b.Pending.IsZero && !root.BlocksWorld) { pointer.Hide(); return; } // wait for coins
+                    // the hand taps the coin pile itself; while the pile isn't showing yet it waits (no jumping to the ground)
+                    if (!root.BlocksWorld)
+                    {
+                        RectTransform coin = b != null ? root.CoinBubble(b.Id) : null;
+                        if (coin != null) pointer.PointAtUi(coin, dt);
+                        else pointer.Hide();
+                        return;
+                    }
                     break;
                 case QuestGoal.BuildingLevel:
                 case QuestGoal.TownLevel:

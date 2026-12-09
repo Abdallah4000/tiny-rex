@@ -44,6 +44,9 @@ namespace TinyRex.Dinos
         private Vector3 visualBasePos, visualBaseScale, eyesBaseScale;
         private float phase, nextBlink, blinkEnd;
 
+        /// <summary>Extra height of the body (standing on a skateboard, sitting on a bike or in a car).</summary>
+        public float Lift { get; set; }
+
         public bool Sleeping
         {
             get => sleeping;
@@ -68,7 +71,7 @@ namespace TinyRex.Dinos
             float s = Mathf.Sin(Time.time * speed * Mathf.PI * 2f + phase);
             if (visual != null)
             {
-                visual.localPosition = visualBasePos + Vector3.up * (bobHeight * (s * 0.5f + 0.5f) * (sleeping ? 0.3f : 1f));
+                visual.localPosition = visualBasePos + Vector3.up * (Lift + bobHeight * (s * 0.5f + 0.5f) * (sleeping ? 0.3f : 1f));
                 float b = breathe * s;
                 visual.localScale = new Vector3(visualBaseScale.x * (1f + b * 0.6f), visualBaseScale.y * (1f - b), visualBaseScale.z * (1f + b * 0.6f));
             }

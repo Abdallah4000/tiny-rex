@@ -16,7 +16,7 @@ namespace TinyRex.EditorTools
         private const int Layer = 31; // temporary, only the portrait camera sees it
 
         /// <summary>Dino portrait: a friendly 3/4 view of its face (dinos look along +Z).</summary>
-        public static Sprite Get(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Dinos", Quaternion.Euler(10f, 152f, 0f), 1.08f);
+        public static Sprite Get(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Dinos", Quaternion.Euler(10f, 152f, 0f), 1.32f); // room around it: tails and frills never touch the edge
 
         /// <summary>Building picture: the same iso view as the town camera (from the front-left, above).</summary>
         public static Sprite Building(GameObject prefab) => Snapshot(prefab, "Assets/_Game/Art/UI/Buildings", Quaternion.Euler(32f, 45f, 0f), 1.45f); // the plot's diagonal must fit

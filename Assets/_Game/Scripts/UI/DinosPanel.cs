@@ -109,19 +109,23 @@ namespace TinyRex.UI
         private void Portrait(RectTransform parent, DinoState d, Vector2 pos, float size)
         {
             Color tint = d.Species != null ? d.Species.uiColor : skin.grey;
-            Image disc = Ui.Img(parent, skin.circle, new Color(tint.r, tint.g, tint.b, 0.28f), "Disc");
+            // portrait: one soft rounded-square tile in the species colour with the whole dino inside (no rings)
+            Image disc = Ui.Img(parent, skin.pill, Color.Lerp(tint, Color.white, 0.62f), "Portrait Tile");
+            disc.type = Image.Type.Sliced;
             disc.rectTransform.At(0f, 0.5f, pos, new Vector2(size, size));
+            Ui.Round(disc, 26f);
+            disc.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             Sprite portrait = d.Species != null ? d.Species.Portrait(d.Save.variant) : null;
-            // the portrait sits centred on its disc, a little bigger so the head pops out of the circle
             Image icon = Ui.Img(disc.rectTransform, portrait != null ? portrait : skin.dino, portrait != null ? Color.white : tint, "Portrait");
-            icon.rectTransform.At(0.5f, 0.5f, new Vector2(0f, 8f), new Vector2(size * 1.12f, size * 1.12f));
+            icon.preserveAspect = true;
+            icon.rectTransform.At(0.5f, 0.5f, new Vector2(0f, -size * 0.02f), new Vector2(size * 0.98f, size * 0.98f));
         }
 
         private RowView MakeRow(DinoState d)
         {
-            RectTransform card = Ui.Card(content, Color.white, "Row");
-            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 206f;
-            Portrait(card, d, new Vector2(22f, 0f), 160f);
+            RectTransform card = Ui.RowCard(content, "Row");
+            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 222f;
+            Portrait(card, d, new Vector2(20f, 0f), 160f);
             Text name = Ui.Label(card, d.DisplayName, 40, skin.ink, TextAnchor.MiddleLeft);
             name.rectTransform.At(0f, 1f, new Vector2(204f, -16f), new Vector2(330f, 56f));
             Rarity rarity = d.Species != null ? d.Species.rarity : Rarity.Common;
@@ -129,29 +133,30 @@ namespace TinyRex.UI
             Ui.Chip(card, StageNames[Mathf.Clamp(d.Save.stage, 0, 3)], d.IsAdult ? skin.orange : skin.blue, new Vector2(364f, -76f), new Vector2(120f, 42f), 22);
             var row = new RowView { Dino = d };
             row.Status = Ui.Label(card, "", 27, skin.soft, TextAnchor.MiddleLeft, false);
-            row.Status.rectTransform.At(0f, 0f, new Vector2(204f, 16f), new Vector2(440f, 60f));
+            // rows from the top: name · chips · growth bar · status line (nothing overlaps)
+            row.Status.rectTransform.At(0f, 0f, new Vector2(204f, 12f), new Vector2(440f, 44f));
             row.Growth = Ui.Bar(card, new Color(0f, 0f, 0f, 0.08f), skin.green);
-            ((RectTransform)row.Growth.transform.parent).At(0f, 0f, new Vector2(204f, 70f), new Vector2(300f, 20f));
+            ((RectTransform)row.Growth.transform.parent).At(0f, 0f, new Vector2(204f, 62f), new Vector2(300f, 18f));
             row.Need = Ui.Img(card, null, Color.white, "Need");
-            row.Need.rectTransform.At(1f, 1f, new Vector2(-22f, -18f), new Vector2(64f, 64f));
+            row.Need.rectTransform.At(1f, 1f, new Vector2(-36f, -20f), new Vector2(64f, 64f));
 
             // where they work: a little picture of the building
             BuildingState job = d.HasJob ? root.Town.Model.Get(d.Job) : null;
             if (job != null && job.Def.picture != null)
             {
                 Image pic = Ui.Img(card, job.Def.picture, Color.white, "Workplace");
-                pic.rectTransform.At(0f, 0f, new Vector2(500f, 6f), new Vector2(110f, 80f));
+                pic.rectTransform.At(1f, 1f, new Vector2(-104f, -12f), new Vector2(100f, 72f)); // beside the need icon, clear of the text
             }
 
             if (d.IsAdult)
             {
                 string label = assignTo != null ? "Hire here" : d.HasJob ? "Change" : "Give job";
                 Button b = Ui.Btn(card, label, skin.briefcase, assignTo != null || !d.HasJob ? skin.green : skin.blue, () => JobClicked(d), 28);
-                ((RectTransform)b.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(250f, 96f));
+                ((RectTransform)b.transform).At(1f, 0f, new Vector2(-40f, 26f), new Vector2(236f, 88f));
                 if (d.HasJob && assignTo == null)
                 {
                     Button off = Ui.Btn(card, null, skin.close, skin.red, () => { root.Town.Model.Unassign(d); Rebuild(); }, 24);
-                    ((RectTransform)off.transform).At(1f, 0f, new Vector2(-280f, 26f), new Vector2(80f, 80f));
+                    ((RectTransform)off.transform).At(1f, 0f, new Vector2(-292f, 30f), new Vector2(80f, 80f));
                 }
             }
             return row;
@@ -160,7 +165,7 @@ namespace TinyRex.UI
         /// <summary>Top of the job picker: who is getting a job and what a worker adds.</summary>
         private void PickerHeader(DinoState d)
         {
-            RectTransform card = Ui.Card(content, new Color(skin.yellow.r, skin.yellow.g, skin.yellow.b, 0.2f), "Who");
+            RectTransform card = Ui.RowCard(content, "Who");
             card.gameObject.AddComponent<LayoutElement>().preferredHeight = 190f;
             Portrait(card, d, new Vector2(22f, 0f), 150f);
             Text name = Ui.Label(card, d.DisplayName, 42, skin.ink, TextAnchor.MiddleLeft);
@@ -175,11 +180,13 @@ namespace TinyRex.UI
         {
             var model = root.Town.Model;
             bool here = d.Job == b.Id, full = b.StaffFull && !here;
-            RectTransform card = Ui.Card(content, Color.white, b.Def.displayName);
+            RectTransform card = Ui.RowCard(content, b.Def.displayName);
             card.gameObject.AddComponent<LayoutElement>().preferredHeight = 220f;
             RectTransform tile = Ui.Node("Tile", card);
             tile.At(0f, 0.5f, new Vector2(18f, 0f), new Vector2(230f, 186f));
-            Ui.Background(tile, skin.panel, new Color(skin.blue.r, skin.blue.g, skin.blue.b, 0.08f)).raycastTarget = false;
+            Image tileBg = Ui.Background(tile, skin.pill, new Color(skin.blue.r, skin.blue.g, skin.blue.b, 0.08f));
+            tileBg.raycastTarget = false;
+            Ui.Round(tileBg, 22f);
             Image pic = Ui.Img(tile, b.Def.picture != null ? b.Def.picture : skin.needs[(int)b.Def.need], b.Def.picture != null ? Color.white : skin.needColors[(int)b.Def.need], "Picture");
             pic.rectTransform.Stretch(6f, 6f, 6f, 6f);
 
@@ -202,9 +209,9 @@ namespace TinyRex.UI
 
             double gain = model.IncomePerSecond(b).ToDouble() * ((d.Species != null ? d.Species.staffMultiplier : 1f) * root.Town.Economy.StaffBonusPerWorker) / System.Math.Max(0.0001, model.StaffFactor(b));
             Text plus = Ui.Label(card, here ? "Works here now" : full ? "No free place" : $"+{BigNumberFormat.Format(BigNumber.FromDouble(gain), 1)}/s", 30, here ? skin.blue : full ? skin.soft : skin.green, TextAnchor.MiddleRight, true);
-            plus.rectTransform.At(1f, 1f, new Vector2(-22f, -22f), new Vector2(280f, 48f));
+            plus.rectTransform.At(1f, 1f, new Vector2(-40f, -24f), new Vector2(280f, 48f));
             Button go = Ui.Btn(card, here ? "Here" : full ? "Full" : "Work here", skin.briefcase, full || here ? skin.grey : skin.green, () => Assign(d, b), 28);
-            ((RectTransform)go.transform).At(1f, 0f, new Vector2(-18f, 18f), new Vector2(250f, 96f));
+            ((RectTransform)go.transform).At(1f, 0f, new Vector2(-40f, 28f), new Vector2(236f, 88f));
             go.interactable = !full && !here;
         }
 

@@ -19,6 +19,7 @@ namespace TinyRex.Quests
         TotalItems = 10,    // Target room items bought in the whole town
         Managers = 11,      // Target buildings have a manager
         TotalLevels = 12,   // all building levels added up reach Target
+        OpenPage = 13,      // the player opened a page and closed it again (buildingId = page key: dinos, jobs, goals, map, rooms, shop, help)
     }
 
     /// <summary>One step of Pip's quest chain: what Pip says, what to do, where, and the reward.</summary>

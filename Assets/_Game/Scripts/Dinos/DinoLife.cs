@@ -122,6 +122,25 @@ namespace TinyRex.Dinos
             return true;
         }
 
+        /// <summary>Seconds until the next free gift egg (0 = ready). The first one comes giftEggHours after the first launch.</summary>
+        public double GiftEggSecondsLeft(long nowUtcTicks)
+        {
+            SaveData d = data();
+            long from = d.lastGiftEggUtcTicks > 0 ? d.lastGiftEggUtcTicks : d.createdUtcTicks;
+            if (from <= 0) return 0;
+            double since = (nowUtcTicks - from) / (double)System.TimeSpan.TicksPerSecond;
+            return System.Math.Max(0.0, config.giftEggHours * 3600.0 - since);
+        }
+
+        /// <summary>Takes the free gift egg if it's ready; the next one is giftEggHours from now.</summary>
+        public bool TryClaimGiftEgg(long nowUtcTicks)
+        {
+            if (GiftEggSecondsLeft(nowUtcTicks) > 0) return false;
+            data().lastGiftEggUtcTicks = nowUtcTicks;
+            wallet.Add(CurrencyType.Eggs, 1);
+            return true;
+        }
+
         public bool TryBuyEggsWithGems(int count)
         {
             if (count <= 0 || !wallet.TrySpend(CurrencyType.Gems, config.eggGemPrice * count)) return false;

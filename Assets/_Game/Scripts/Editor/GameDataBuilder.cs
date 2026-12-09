@@ -70,8 +70,8 @@ namespace TinyRex.EditorTools
                     S(-2.7f, 0.35f, -2.0f, 200f, sleepy: true), S(-1.1f, 0.35f, -2.6f, 200f, sleepy: true),
                     S(2.8f, 0, 0.6f, 250f, true), S(-3.0f, 0, 0.8f, 120f, true),
                 }),
-                Def("museum", "Fossil Museum", "Old bones, big tourists. Coming soon!", -1, 1, NeedType.Learning, 25000000, 5, 0, 0, 10f, 0, 0, new StationSpot[0], true),
-                Def("hotsprings", "Hot Springs", "Steam pools by the volcano. Coming soon!", -1, -1, NeedType.Hygiene, 5000000, 5, 0, 0, 10f, 0, 0, new StationSpot[0], true),
+                Def("museum", "Fossil Museum", "Old bones and very curious visitors.", -1, 1, NeedType.Learning, 1.2e9, 13, 1.2e8, 1.2e7, 12f, 2, 3.6e9, new StationSpot[0]),
+                Def("hotsprings", "Hot Springs", "Steamy pools by the volcano.", -1, -1, NeedType.Hygiene, 3e9, 14, 3e8, 3e7, 12f, 2, 9e9, new StationSpot[0]),
                 // the bigger town: second ring of places (they reuse room designs, see RoomLayouts.Alias)
                 Def("sleepyden", "Sleepy Den", "Bunk beds and night lights for a bigger family.", 2, 1, NeedType.Sleep, 2000000, 6, 150000, 15000, 8f, 3, 6000000, new StationSpot[0]),
                 Def("snackbar", "Snack Bar", "Fern smoothies and crunchy bug-free snacks.", 2, 0, NeedType.Food, 5000000, 7, 400000, 40000, 8f, 3, 15000000, new StationSpot[0]),
@@ -80,9 +80,35 @@ namespace TinyRex.EditorTools
                 Def("arcade", "Game Arcade", "Claw machines full of plushies.", 0, 2, NeedType.Fun, 80000000, 10, 8000000, 800000, 10f, 2, 250000000, new StationSpot[0]),
                 Def("bubblebath", "Bubble Bath", "Foam, rubber ducks and giggles.", -2, 0, NeedType.Hygiene, 200000000, 11, 20000000, 2000000, 12f, 2, 600000000, new StationSpot[0]),
                 Def("adventurepark", "Adventure Park", "Rope bridges and a giant slide.", -1, 2, NeedType.Fun, 500000000, 12, 50000000, 5000000, 12f, 2, 1500000000, new StationSpot[0]),
+                // places only the bigger towns have: town 2 gets the first one, town 10 has all 25 plots
+                Def("napnook", "Nap Nook", "Hammocks, blankets and lullabies.", -2, -2, NeedType.Sleep, 8e9, 15, 8e8, 8e7, 12f, 3, 2.4e10, new StationSpot[0]),
+                Def("bakery", "Bakery", "Warm bread and sticky buns.", -2, 1, NeedType.Food, 2e10, 16, 2e9, 2e8, 12f, 3, 6e10, new StationSpot[0]),
+                Def("library", "Library", "Quiet corners and picture books.", -2, 2, NeedType.Learning, 5e10, 17, 5e9, 5e8, 14f, 3, 1.5e11, new StationSpot[0]),
+                Def("theatre", "Puppet Theatre", "Shows every afternoon. Loud cheering allowed.", -2, -1, NeedType.Fun, 1.2e11, 18, 1.2e10, 1.2e9, 14f, 2, 3.6e11, new StationSpot[0]),
+                Def("picnic", "Picnic Park", "Blankets, kites and lemonade.", -1, -2, NeedType.Fun, 3e11, 19, 3e10, 3e9, 14f, 2, 9e11, new StationSpot[0]),
+                Def("gym", "Dino Gym", "Stretch, jump and roar.", 0, -2, NeedType.Health, 8e11, 20, 8e10, 8e9, 14f, 2, 2.4e12, new StationSpot[0]),
+                Def("pool", "Splash Pool", "Slides, floaties and big splashes.", 2, 2, NeedType.Hygiene, 2e12, 21, 2e11, 2e10, 16f, 2, 6e12, new StationSpot[0]),
+                Def("musichall", "Music Hall", "Drums, bells and dino choirs.", 1, -2, NeedType.Fun, 5e12, 22, 5e11, 5e10, 16f, 2, 1.5e13, new StationSpot[0]),
+                Def("observatory", "Star Watch", "Telescopes and shooting stars.", 2, -2, NeedType.Learning, 1.2e13, 23, 1.2e12, 1.2e11, 16f, 2, 3.6e13, new StationSpot[0]),
             };
+            // the former "coming soon" places become real places (older assets still say coming soon)
+            foreach (BuildingDefinition d in defs)
+            {
+                if (d == null || !d.comingSoon) continue;
+                d.comingSoon = false;
+                d.description = d.id == "museum" ? "Old bones and very curious visitors." : "Steamy pools by the volcano.";
+                d.unlockCost = d.id == "museum" ? 1.2e9 : 3e9;
+                d.unlockTownLevel = d.id == "museum" ? 13 : 14;
+                d.baseUpgradeCost = d.unlockCost / 10;
+                d.baseIncome = d.unlockCost / 100;
+                d.cycleSeconds = 12f;
+                d.staffSlots = 2;
+                d.managerCost = d.unlockCost * 3;
+                EditorUtility.SetDirty(d);
+            }
             if (catalog.buildings.Count == 0) catalog.buildings.AddRange(defs);
             else foreach (BuildingDefinition d in defs) if (catalog.Find(d.id) == null) catalog.buildings.Add(d);
+            ApplyEconomy(catalog);
             EditorUtility.SetDirty(catalog);
 
             // bigger town: 11 × 11 plots, 3.5-wide roads
@@ -104,6 +130,133 @@ namespace TinyRex.EditorTools
 
             BuildSpecies();
             BuildQuests();
+            BuildTowns();
+            // ads config (AdMob ids, privacy page) in a Resources folder: the platform bootstrap reads it at start
+            ArtKit.EnsureFolder("Assets/_Game/Resources");
+            LoadOrCreate<TinyRex.Core.AdsConfig>($"Assets/_Game/Resources/{TinyRex.Core.AdsConfig.ResourceName}.asset", out _);
+        }
+
+        // ---------- the 10 towns ----------
+        /// <summary>In a Resources folder so the game finds it even when a scene's Atlas slot is empty.</summary>
+        public const string AtlasPath = "Assets/_Game/Resources/TownAtlas.asset";
+
+        /// <summary>Building ids in the order the per-town names below are written.</summary>
+        private static readonly string[] RenameIds =
+            { "nursery", "cafe", "playground", "school", "doctor", "toyshop", "mudspa", "sleepyden", "snackbar", "artschool", "clinic", "arcade", "bubblebath", "adventurepark" };
+
+        private static Color C(float r, float g, float b) => new Color(r, g, b);
+
+        /// <summary>
+        /// The towns the player opens one after another. Each town asset is written once (your edits are kept);
+        /// the atlas lists them in order.
+        /// </summary>
+        private static void BuildTowns()
+        {
+            ArtKit.EnsureFolder("Assets/_Game/Data/Towns");
+            ArtKit.EnsureFolder("Assets/_Game/Resources");
+            var atlas = LoadOrCreate<TownAtlas>(AtlasPath, out _);
+            var specs = new (string id, string name, string tagline, Color color, Color tint, OutfitStyle outfit, Color a, Color b, float cost, float income, string[] names)[]
+            {
+                ("dinotown", "Dino Town", "A sleepy island waiting for its first dinos.", C(0.36f, 0.73f, 0.49f), Color.white, OutfitStyle.None, Color.white, Color.white, 1f, 1f, null),
+                ("coralcove", "Coral Cove", "A sunny beach where the waves tickle your toes.", C(0.25f, 0.7f, 0.85f), C(1.04f, 1f, 0.9f), OutfitStyle.SunHat, C(0.95f, 0.82f, 0.5f), C(0.3f, 0.6f, 0.95f), 1.5f, 1.4f,
+                    new[] { "Shell Nursery", "Coconut Café", "Sandcastle Park", "Tide Pool School", "Seaside Doctor", "Beach Toy Hut", "Seaweed Spa", "Hammock Den", "Smoothie Shack", "Shell Art Class", "Lifeguard Clinic", "Surf Arcade", "Bubble Lagoon", "Pirate Cove Park" }),
+                ("fernforest", "Fern Forest", "Giant ferns, mossy logs and fireflies at night.", C(0.35f, 0.62f, 0.3f), C(0.92f, 1.02f, 0.9f), OutfitStyle.LeafCrown, C(0.45f, 0.75f, 0.3f), C(1f, 0.6f, 0.75f), 2.2f, 2f,
+                    new[] { "Fern Nursery", "Berry Café", "Treehouse Park", "Forest School", "Herb Doctor", "Pinecone Toys", "Mossy Spa", "Burrow Den", "Mushroom Bar", "Leaf Art Class", "Woodland Clinic", "Firefly Arcade", "Waterfall Bath", "Vine Swing Park" }),
+                ("frostypeaks", "Frosty Peaks", "Snowy hills, warm scarves and hot cocoa.", C(0.5f, 0.72f, 0.95f), C(0.9f, 0.96f, 1.08f), OutfitStyle.Beanie, C(0.85f, 0.3f, 0.3f), C(1f, 1f, 1f), 3.2f, 2.9f,
+                    new[] { "Igloo Nursery", "Cocoa Café", "Snowball Park", "Ski School", "Warm-Up Doctor", "Sled Shop", "Steam Sauna", "Snuggle Den", "Soup Bar", "Ice Art Class", "Mountain Clinic", "Snow Arcade", "Hot Tub", "Ice Slide Park" }),
+                ("sunnydunes", "Sunny Dunes", "Warm sand, palm shade and cool lemonade.", C(0.95f, 0.7f, 0.35f), C(1.06f, 0.97f, 0.82f), OutfitStyle.Cap, C(0.95f, 0.55f, 0.25f), C(1f, 0.9f, 0.6f), 4.5f, 4f,
+                    new[] { "Oasis Nursery", "Date Palm Café", "Dune Slide Park", "Desert School", "Cactus Doctor", "Kite Shop", "Oasis Spa", "Tent Den", "Lemonade Stand", "Sand Art Class", "Camel Clinic", "Mirage Arcade", "Palm Pool", "Pyramid Park" }),
+                ("volcanovalley", "Volcano Valley", "Bubbling lava lakes. Look, don't touch!", C(0.9f, 0.4f, 0.3f), C(1.06f, 0.9f, 0.84f), OutfitStyle.HardHat, C(1f, 0.82f, 0.25f), C(0.95f, 0.5f, 0.2f), 6.5f, 5.6f,
+                    new[] { "Lava Rock Nursery", "Grill Café", "Geyser Park", "Rock School", "Ash Doctor", "Gem Shop", "Steam Spa", "Cave Den", "Chili Bar", "Lava Lamp Class", "Crater Clinic", "Rumble Arcade", "Hot Spring Bath", "Magma Coaster" }),
+                ("candyhills", "Candy Hills", "Lollipop trees and gumdrop roads.", C(0.95f, 0.5f, 0.75f), C(1.06f, 0.93f, 1f), OutfitStyle.Bow, C(1f, 0.5f, 0.7f), C(1f, 0.85f, 0.4f), 9f, 7.8f,
+                    new[] { "Cupcake Nursery", "Sweet Café", "Gumdrop Park", "Sugar School", "Candy Doctor", "Lolly Shop", "Chocolate Spa", "Marshmallow Den", "Ice Cream Bar", "Frosting Art Class", "Sweet Tooth Clinic", "Jellybean Arcade", "Bubblegum Bath", "Candy Coaster" }),
+                ("starlightcity", "Starlight City", "Bright lights, tall towers and big dreams.", C(0.55f, 0.45f, 0.85f), C(0.94f, 0.94f, 1.06f), OutfitStyle.TopHat, C(0.35f, 0.25f, 0.55f), C(1f, 0.8f, 0.3f), 12f, 10.5f,
+                    new[] { "City Nursery", "Rooftop Café", "Skate Park", "City School", "City Hospital", "Toy Store", "City Spa", "Loft Den", "Diner", "Theatre School", "Big Hospital", "Neon Arcade", "Rooftop Pool", "Theme Park" }),
+                ("cloudkingdom", "Cloud Kingdom", "A shining castle high on the clouds.", C(0.6f, 0.75f, 1f), C(1.03f, 1.02f, 1.08f), OutfitStyle.Crown, C(1f, 0.82f, 0.3f), C(0.9f, 0.25f, 0.35f), 16f, 14f,
+                    new[] { "Royal Nursery", "Castle Café", "Cloud Garden", "Royal School", "Royal Doctor", "Jester Toys", "Royal Bath", "Tower Den", "Banquet Hall", "Painting Hall", "Royal Clinic", "Knight Arcade", "Rainbow Pool", "Sky Castle Park" }),
+                ("moonbase", "Moon Base", "Low gravity, high fun!", C(0.45f, 0.5f, 0.7f), C(0.9f, 0.92f, 1.02f), OutfitStyle.Antenna, C(0.8f, 0.82f, 0.9f), C(0.55f, 0.95f, 0.4f), 21f, 18f,
+                    new[] { "Pod Nursery", "Space Café", "Crater Park", "Star School", "Space Doctor", "Robot Shop", "Moon Spa", "Capsule Den", "Rocket Snacks", "Star Art Lab", "Space Clinic", "Laser Arcade", "Moon Pool", "Zero-G Park" }),
+            };
+            var towns = new List<TownDefinition>();
+            var catalogAsset = AssetDatabase.LoadAssetAtPath<BuildingCatalog>(CatalogPath);
+            int catalogCount = catalogAsset != null ? catalogAsset.buildings.Count : 25;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var s = specs[i];
+                var t = LoadOrCreate<TownDefinition>($"Assets/_Game/Data/Towns/Town_{i + 1:00}.asset", out bool created);
+                if (created)
+                {
+                    t.id = s.id;
+                    t.displayName = s.name;
+                    t.tagline = s.tagline;
+                    t.color = s.color;
+                    t.worldTint = s.tint;
+                    t.outfit = s.outfit;
+                    t.outfitColor = s.a;
+                    t.outfitAccent = s.b;
+                    t.costScale = s.cost;
+                    t.incomeScale = s.income;
+                    t.renames = new List<BuildingRename>();
+                    if (s.names != null)
+                        for (int k = 0; k < RenameIds.Length && k < s.names.Length; k++)
+                            t.renames.Add(new BuildingRename { id = RenameIds[k], name = s.names[k] });
+                    EditorUtility.SetDirty(t);
+                }
+                // every town has one more place than the town before it (16 … 25 plots); not kept from older assets
+                int places = Mathf.Min(16 + i, catalogCount);
+                if (t.placeCount != places) { t.placeCount = places; EditorUtility.SetDirty(t); }
+                towns.Add(t);
+            }
+            atlas.towns = towns;
+            EditorUtility.SetDirty(atlas);
+        }
+
+        /// <summary>Version of the price table below; a catalog with a lower economyVersion gets it once.</summary>
+        private const int EconomyVersion = 2;
+
+        /// <summary>
+        /// Balanced prices (simulated, scratch econ/sim.js): each place after the Café costs 4.5× the one before and opens
+        /// one town level later. A perfect player opens all 16 places of Dino Town in about 12.5 hours of play (a new place
+        /// every few minutes at first, a few hours apart at the end); real players take 2–4 days with offline earnings.
+        /// Upgrades: cost = base × 1.15^level; income = base × level × milestones (×2 at 25, 50, 100) × items × staff.
+        /// (id, unlock, town level, upgrade base, income per cycle, cycle s)
+        /// </summary>
+        private static readonly (string id, double unlock, int townLevel, double up, double income, float cycle)[] Prices =
+        {
+            ("nursery", 0, 1, 10, 3, 2f), ("cafe", 2000, 1, 120, 20, 4f), ("playground", 0, 3, 400, 40, 5f),
+            ("school", 9e3, 4, 1200, 120, 6f), ("doctor", 4.05e4, 5, 4000, 400, 8f), ("toyshop", 1.82e5, 6, 15000, 1500, 8f),
+            ("mudspa", 8.2e5, 7, 5e4, 5000, 10f), ("sleepyden", 3.69e6, 8, 1.5e5, 15000, 8f), ("snackbar", 1.66e7, 9, 4e5, 4e4, 8f),
+            ("artschool", 7.47e7, 10, 1.2e6, 1.2e5, 10f), ("clinic", 3.36e8, 11, 3e6, 3e5, 10f), ("arcade", 1.51e9, 12, 8e6, 8e5, 10f),
+            ("bubblebath", 6.81e9, 13, 2e7, 2e6, 12f), ("adventurepark", 3.06e10, 14, 5e7, 5e6, 12f), ("museum", 1.38e11, 15, 1.2e8, 1.2e7, 12f),
+            ("hotsprings", 6.21e11, 16, 3e8, 3e7, 12f),
+            // the bigger towns' extra places continue the same steps
+            ("napnook", 2.8e12, 17, 7.5e8, 7.5e7, 12f), ("bakery", 1.26e13, 18, 1.9e9, 1.9e8, 14f), ("library", 5.7e13, 19, 4.7e9, 4.7e8, 14f),
+            ("theatre", 2.5e14, 20, 1.2e10, 1.2e9, 14f), ("picnic", 1.15e15, 21, 2.9e10, 2.9e9, 14f), ("gym", 5.2e15, 22, 7.3e10, 7.3e9, 16f),
+            ("pool", 2.3e16, 23, 1.8e11, 1.8e10, 16f), ("musichall", 1.05e17, 24, 4.6e11, 4.6e10, 16f), ("observatory", 4.7e17, 25, 1.1e12, 1.1e11, 16f),
+        };
+
+        private static void ApplyEconomy(BuildingCatalog catalog)
+        {
+            if (catalog.economyVersion >= EconomyVersion) return;
+            catalog.economyVersion = EconomyVersion;
+            var order = new List<BuildingDefinition>();
+            foreach (var p in Prices)
+            {
+                BuildingDefinition d = catalog.Find(p.id);
+                if (d == null) continue;
+                d.unlockCost = p.unlock;
+                d.unlockTownLevel = p.townLevel;
+                d.baseUpgradeCost = p.up;
+                d.baseIncome = p.income;
+                d.cycleSeconds = p.cycle;
+                d.managerCost = System.Math.Max(400.0, System.Math.Max(p.unlock, p.up * 10) * 2.5);
+                if (d.layoutVersion < 999) d.layoutVersion = 0; // room item prices follow the new upgrade base (ApplyRoom)
+                EditorUtility.SetDirty(d);
+                order.Add(d);
+            }
+            // the catalog's order is the order places are offered (cheapest first); towns use its first N places
+            foreach (BuildingDefinition d in catalog.buildings) if (d != null && !order.Contains(d)) order.Add(d);
+            catalog.buildings = order;
         }
 
         /// <summary>Distance between plot centres (11-wide plots + 3.5-wide roads).</summary>
@@ -159,7 +312,7 @@ namespace TinyRex.EditorTools
         };
 
         /// <summary>Version of the quest chain below. A chain asset with a lower version is rebuilt once.</summary>
-        private const int QuestChainVersion = 6;
+        private const int QuestChainVersion = 12;
 
         /// <summary>Goal tiers: (goal, building, targets, title format, reward per tier).</summary>
         private static List<QuestStep> BuildGoals()
@@ -203,79 +356,57 @@ namespace TinyRex.EditorTools
             chain.goals = BuildGoals();
             chain.welcome = new[]
             {
-                "Hi there! I'm Pip, the keeper of Dino Town.",
-                "This sleepy little island could become the happiest dino town ever. Let me show you around!",
+                "Oh! A visitor! Hello, hello! I'm Pip, the keeper of this island.",
+                "It's a bit sleepy here right now… but with your help it could become the happiest dino town in the world!",
+                "Come on, I'll show you how it all works. Follow my hand!",
             };
             chain.finished = new[]
             {
-                "You built an amazing Dino Town! I'm so proud of you.",
-                "New places are coming soon. Until then, keep growing your town!",
+                "That's everything you need to know. The town is yours now!",
+                "When babies grow up, tap Jobs: grown-ups who work make a place earn more.",
+                "Goals (the star) give prizes for big milestones. Rooms lists every place to open.",
+                "Open every place to clear the wild land, then buy the next town on the Map. Have fun!",
             };
-            // The first ten steps are the guided tutorial: one thing at a time, Pip pays for the building steps,
-            // and the reward pops up by itself before the next step starts.
+            // The tutorial: only the basics, one thing at a time, and Pip pays for every step (all free), so the
+            // player never gets stuck. After the last step the quest bar goes away and the player plays freely.
             chain.steps = new List<QuestStep>
             {
                 Q("Hatch your first egg", QuestGoal.HatchDinos, "nursery", 1,
-                    new[] { "Every great town starts with a tiny egg, and we have one waiting in the Nursery!", "Tap the purple egg button below, then press Hatch!" },
-                    "A new friend! Welcome to Dino Town, little one!", coins: 50, guided: true, free: true),
+                    new[] { "Every great town starts with one tiny egg… and look, it's wiggling!", "When I'm done talking, tap the big egg button at the bottom of the screen, then press Hatch!" },
+                    "Awww, look at those little claws! Welcome home, little one!", coins: 50, guided: true, free: true),
                 Q("Collect coins at the Nursery", QuestGoal.CollectTimes, "nursery", 1,
-                    new[] { "The Nursery earns coins all by itself. They pile up in a bubble above it.", "Tap the Nursery to collect them!" },
-                    "Ka-ching! Coins pay for everything in town.", coins: 100, guided: true),
-                Q("Upgrade the Nursery to level 3", QuestGoal.BuildingLevel, "nursery", 3,
-                    new[] { "Upgrades make a building earn more coins.", "This one is on me! Tap the Nursery, then press Upgrade." },
-                    "Look at those coins roll in!", coins: 100, guided: true, free: true),
+                    new[] { "Happy dinos make a happy Nursery, and a happy Nursery makes coins!", "See the shiny pile above it? Tap the Nursery to scoop them up." },
+                    "Ka-ching! Coins build everything here, so keep them coming.", coins: 100, guided: true, free: true),
                 Q("Upgrade the Nursery to level 10", QuestGoal.BuildingLevel, "nursery", 10,
-                    new[] { "At level 10 a building can get a manager.", "These upgrades are on me too. Keep pressing Upgrade!" },
-                    "Level 10! You're a natural.", gems: 5, guided: true, free: true),
+                    new[] { "Bigger places earn more coins. At level 10 they can even get a manager!", "These upgrades are my gift. Tap the Nursery, press the green Building button at the top of its window, then Upgrade. Try x10!" },
+                    "Level 10 already? You're a natural builder!", gems: 5, guided: true, free: true),
                 Q("Hire the Nursery manager", QuestGoal.HireManager, "nursery", 1,
-                    new[] { "Managers collect the coins for you, even while you're away.", "Your first manager is free. Open the Nursery and press Hire!" },
-                    "Now the Nursery earns while you sleep.", eggs: 1, guided: true, free: true),
+                    new[] { "Tapping coins all day is tiring. A manager does it for you, even while you sleep!", "Your first manager is on me. Tap the Nursery, press Building, then Hire. Just follow my hand!" },
+                    "Now the Nursery keeps earning, even when you're away. Clever!", eggs: 1, guided: true, free: true),
                 Q("Buy a second bed", QuestGoal.RoomItems, "nursery", 7,
-                    new[] { "Every room can be decorated! More beds mean more sleepy dinos and more coins.", "Open the Nursery, tap Room, and buy a bed. This one's on me!" },
-                    "So cosy! Each thing you buy or upgrade makes the room earn more.", coins: 150, guided: true, free: true),
-                Q("Hatch another egg", QuestGoal.HatchDinos, "nursery", 2,
-                    new[] { "I found you another egg!", "Tap the egg button and hatch it." },
-                    "Two dinos! It's getting lively.", coins: 200, guided: true, free: true),
+                    new[] { "One bed for a whole Nursery? Our babies deserve better!", "Tap the Nursery: its room window opens. Find the bed and press Buy. Every new thing makes a room earn more." },
+                    "So cosy! Watch: a sleepy dino will try it out soon.", coins: 150, guided: true, free: true),
                 Q("Open the Trike Café", QuestGoal.UnlockBuilding, "cafe", 1,
-                    new[] { "Our babies are getting hungry!", "I'll pay for the Trike Café. Tap its plot and press Build." },
-                    "Yum! Dinos will walk there when they're hungry.", coins: 300, guided: true, free: true),
-                Q("Upgrade the Café to level 5", QuestGoal.BuildingLevel, "cafe", 5,
-                    new[] { "More tables, more snacks, more coins!", "Tap the Café and upgrade it. My treat again!" },
-                    "Great food, happy dinos.", coins: 600, guided: true, free: true),
-                Q("Reach town level 3", QuestGoal.TownLevel, "", 3,
-                    new[] { "The town level goes up by 1 for every 10 building levels, all buildings added together.", "Upgrade any building: these upgrades are on me too!" },
-                    "Town level 3! Time to play.", gems: 10, guided: true, free: true),
-                Q("Open the Playground", QuestGoal.UnlockBuilding, "playground", 1,
-                    new[] { "Fun keeps dinos happy, and happy dinos grow up fast!", "The Playground is free. Tap the plot in the middle of town and press Build." },
-                    "Wheee! Babies grow up by themselves when they sleep, eat and play.", eggs: 1, guided: true, free: true),
-                Q("Upgrade the Café to level 10", QuestGoal.BuildingLevel, "cafe", 10,
-                    new[] { "The Café needs level 10 for a manager.", "Tap the Café and upgrade it." },
-                    "The Café is ready for a manager!", coins: 1500),
-                Q("Fill the Café: 6 things", QuestGoal.RoomItems, "cafe", 6,
-                    new[] { "The Café looks a bit empty.", "Open the Café, tap Room, and buy tables or decorations." },
-                    "What a lovely Café!", gems: 10),
-                Q("Hire the Café manager", QuestGoal.HireManager, "cafe", 1,
-                    new[] { "Let's make the Café run by itself too.", "Open the Café and hire the manager." },
-                    "Two managers! You're a real town boss.", eggs: 2),
-                Q("Give a dino a job", QuestGoal.WorkerDinos, "", 1,
-                    new[] { "Your babies have been growing up all by themselves!", "Grown-ups love to work: tap Jobs and pick a building. Each worker makes it earn more." },
-                    "Hard at work! Income is up.", gems: 20),
-                Q("Open Dino School", QuestGoal.UnlockBuilding, "school", 1,
-                    new[] { "Smart dinos are happy dinos.", "Let's build the School next to the Nursery." },
-                    "Class is in session!", gems: 25),
-                Q("Have 6 dinos", QuestGoal.OwnDinos, "nursery", 6,
-                    new[] { "The more dinos, the busier the town.", "Let's have six! Hatch eggs in the egg menu." },
-                    "Six friends! Dino Town is really growing.", coins: 3000),
-                Q("Open the Dino Doctor", QuestGoal.UnlockBuilding, "doctor", 1,
-                    new[] { "Even dinos need a check-up sometimes.", "The Doctor goes on the right side of town." },
-                    "Healthy and happy!", eggs: 2),
-                Q("Open the Toy Shop", QuestGoal.UnlockBuilding, "toyshop", 1,
-                    new[] { "Toys mean fun, and fun means coins!" },
-                    "So many toys!", gems: 30),
-                Q("Open the Mud Spa", QuestGoal.UnlockBuilding, "mudspa", 1,
-                    new[] { "After a long day, nothing beats a warm mud bath." },
-                    "Ahh. Everyone's relaxing.", eggs: 3),
+                    new[] { "Hear that rumbling? Those are hungry little tummies!", "Let's open the Trike Café. Tap its building site (the one with the sign) and press Build. My treat!" },
+                    "Snacks for everyone! Now let me show you around the buttons.", coins: 300, guided: true, free: true),
+                // the tour: Pip's hand leads to each page's button, then to its close button
+                Q("Meet your dinos", QuestGoal.OpenPage, "dinos", 1,
+                    new[] { "Want to see everyone who lives here? When I'm done, tap Dinos at the bottom.", "Have a look, then close the page with the X at the top." },
+                    "That's your dino family! Tap any dino there to see how it's feeling.", gems: 2, guided: true, free: true),
+                Q("Visit the Jobs board", QuestGoal.OpenPage, "jobs", 1,
+                    new[] { "Grown-up dinos love to work! Hard workers make a place earn more coins.", "Tap Jobs to see who's free to help, then close it." },
+                    "When your babies grow up, come back here and give them jobs!", gems: 2, guided: true, free: true),
+                Q("Peek at your Goals", QuestGoal.OpenPage, "goals", 1,
+                    new[] { "Goals are big challenges with shiny prizes.", "Tap the star on the left to see them, then close the page." },
+                    "When a goal is ready, the star gets a red number. Claim your prize there!", gems: 2, guided: true, free: true),
+                Q("Look at the Map", QuestGoal.OpenPage, "map", 1,
+                    new[] { "Dino Town is only the beginning… there are ten towns out there!", "Tap the Map to see them all, then close it." },
+                    "Open every place here, and you'll be able to buy the next town!", gems: 3, guided: true, free: true),
+                Q("Ask Pip for help", QuestGoal.OpenPage, "help", 1,
+                    new[] { "One last thing: if you're ever stuck, tap the quest bar at the top of the screen.", "I'll take you to the right place and tell you what to do. Try it now!" },
+                    "See? I'm always here. You know everything now. Have fun building your town!", coins: 300, guided: true, free: true),
             };
+            // after the tutorial the game keeps giving quests (made at runtime from the town's places, TownQuests.Endless)
             EditorUtility.SetDirty(chain);
         }
 

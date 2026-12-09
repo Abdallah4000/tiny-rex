@@ -129,7 +129,13 @@ namespace TinyRex.EditorTools
             // lamp posts at every road crossing, a few benches beside the roads
             foreach (float a in EnvironmentArt.RoadLines)
                 foreach (float b in EnvironmentArt.RoadLines)
+                {
                     Place("LampPost", new Vector3(a + 1.5f, 0, b + 1.5f), 0f, env);
+                    // little planters on the other crossing corners (they sit on the road corner, clear of the walking lines)
+                    Place("Flowers", new Vector3(a - 1.45f, 0, b - 1.45f), R(0f, 360f), env);
+                    Place("Bush", new Vector3(a - 1.45f, 0, b + 1.45f), R(0f, 360f), env);
+                    Place("Flowers", new Vector3(a + 1.45f, 0, b - 1.45f), R(0f, 360f), env);
+                }
             for (int k = 0; k < 6; k++)
             {
                 float line = EnvironmentArt.RoadLines[k % EnvironmentArt.RoadLines.Length];
@@ -193,6 +199,7 @@ namespace TinyRex.EditorTools
             tso.FindProperty("tapSound").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UISkin>(UiArt.SkinPath)?.click;
             tso.FindProperty("questChain").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TinyRex.Quests.QuestChain>(GameDataBuilder.QuestChainPath);
             tso.FindProperty("guidePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DinoArt.GuidePath);
+            tso.FindProperty("atlas").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TownAtlas>(GameDataBuilder.AtlasPath);
             SerializedProperty list = tso.FindProperty("buildings");
             list.arraySize = views.Count;
             for (int i = 0; i < views.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = views[i];

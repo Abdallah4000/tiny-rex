@@ -50,6 +50,254 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Shop art, No Ads button, dino clothes per dino (2026-12-09, not committed yet)
+- **No Ads button on the main screen:** brass button on the right above Boost (mirrors Map), new "AD" + red strike
+  icon (`UISkin.noAdsIcon`); hidden once bought, and where there's no store or no ads (web / itch.io).
+- **New coin and gem icons** (UiArt): chunky gold coin with a dino-footprint emboss and sparkle; faceted blue gem
+  with outline, crown band, table and sparkles. Used everywhere the old ones were.
+- **Clothes per species (redesign after play-test):** each Wardrobe piece belongs to one species and a slot
+  (Head, Face, Body, Ride). Buy it once and every dino of that species wears it; one piece per slot (a second hat
+  swaps). Rex: Red Cap, Skateboard (coins), Top Hat (gems). Trike: T-shirt, Flower Crown (coins), Little Bike (gems).
+  Long-neck: Glasses, Scarf (coins), Pink Bow (gems). Stego: Woolly Hat (coins), Cool Shades, Toy Car (gems).
+  Golden Rex: Hero Cape (gems), Royal Crown (real money). Save: `outfitsOwned` + `outfitsOff` (taken off).
+- **DinoOutfit rewrite:** fixed spots per species (measured on the DinoArt sculpts) instead of measuring the mesh,
+  which counted the old hat still waiting to be destroyed, so the hat climbed higher on every take-off / put-on.
+  Clothes hang under Visual (they breathe with the body); rides stand on the ground and lift the body
+  (`DinoIdleVisual.Lift`); riders hop much less when walking. Town hats only show when no hat is worn.
+- **Dino card wardrobe (option B "list with switches", picked from 3 mockups):** the card is now a scrolling page;
+  under the dino a red ribbon "{Species}'s wardrobe · 1 of 3 worn" (new hanger icon), then one full-width row per
+  piece: picture tile, name, slot chip (Hat / Face / Body / Ride), status, and an ON / OFF switch, or the coin / gem
+  price button to buy it right there (`WardrobeShop`, shared with the Shop). The job button stays at the bottom.
+  Shop: clothes grouped per species; the prices now show (the buttons were made with an empty label, so no text
+  existed to put the price in).
+- **Pictures:** Update Project renders each piece on its own species (Art/UI/Outfits, `UISkin.outfitPictures`).
+- **Two reward offers:** the coin offer (5 min of income, amount grows live) is always on the right (y 640, full ring,
+  no countdown); after it's taken it's gone for 60–120 s, then back. The timed offer (gems / egg / boost, old
+  behaviour: 45 s countdown, every 2.5–4 min) floats above it (y 800). Both hidden during the tutorial, while a
+  window is open, and where there are no ads.
+- **Pip's "spin" after a quest (real cause):** every new quest called GuideAgent.GoTo, which always routed him to
+  the road and back to the door, even when he already stood there: two quick about-faces right after his dance.
+  Now he stays put when he's already at the spot, waits for the dance to end before walking, side-steps facing the
+  player on short moves (< 4 units), turns back smoothly on arrival (no snap), and faces the camera's view direction.
+- **Prices on every paid button:** the editor's test store gives no prices, so buttons said "Buy". Products now have
+  default US prices (`Products.DefaultPrice`, outfits' `Price`) shown whenever the store has none; on a phone the
+  store's local price is used.
+- **Clothes are mostly real money now:** 3 coin pieces stay so players can try clothes (Red Cap for Rex, T-shirt for
+  Trike, Glasses for Long-neck); the other 11 are non-consumable store products `outfit_{id}` (list + suggested
+  prices in MONETIZATION.md). Purchases grants any of them by product id (a restore never puts a taken-off piece back
+  on). No gem-priced clothes any more. Starter pack now includes the Skateboard instead of the (coin) Red Cap.
+- **Dinos no longer get stuck nose to nose:** KeepApart pushed walkers straight back along their own path, which
+  cancelled the walk when two met head-on. Walkers now keep to their right around anyone in front of them, and a
+  walker that makes no progress for 1.2 s side-steps to the right for a moment (DinoAgent.Walk).
+- **Free gift egg every 48 hours** (`DinoConfig.giftEggHours`, `SaveData.lastGiftEggUtcTicks`, shared by all towns):
+  the hatch screen shows "Free egg in 47:59:12" under the egg count; when ready it turns into a pulsing green
+  "Free egg! Tap to take it" button. The first one comes 48 h after the first launch. Rule in DinoLife
+  (GiftEggSecondsLeft / TryClaimGiftEgg), tested. The Hatch! button is now green (was purple on the purple sky).
+- **Room milestone decorations fixed:** trim, bunting, fairy lights were placed 0.22 into the back walls (walls are
+  0.3 thick + a 0.07 cap overhang), so they only showed when the walls faded. They now hang 0.08 in front of the
+  inner faces, under the cap. Their material is never the fading-wall one (it was sometimes picked as the source and
+  drew see-through after the room); DinoOutfit caches colour copies per source material and forces them solid.
+  Decorations also get the town's colour mood.
+- **Fixes:** Pip's spin dance is gone (now a springy pogo), the flip jump is now a plain big jump (no somersault),
+  the wiggle no longer turns; the "tap the quest bar if
+  stuck" tip is said once; room views (upgrade zoom) aren't pushed back by the
+  camera's pan limits any more (they aimed at the wrong room near the edges), the view eases back in afterwards.
+
+## Corners HUD (design C) (2026-12-09, not committed yet)
+- **Design A (Cozy Wood) was built first, then the owner switched to C.** A's first version crashed the HUD
+  (Boost caption looked up at the wrong path → NullReference in HudPanel, then every frame in UIRoot.Update).
+- New art (UiArt): `BrassButton` (brass rim, cream face) and `WoodSlot`; skin fields `brassButton`, `slot`.
+  `Ui.BrassBtn` makes a round brass button.
+- **HudPanel (Corners):** top-left brass level badge (green progress ring, dino, "Lv N" tag) with population
+  under it; dark see-through capsules (`HudPanel.Smoke`) for coins (+rate) and gems (+ green plus) with big icons
+  hanging off the left; dark gear top-right; Goals and Boost brass buttons on the right; bottom corners big round
+  Shop (orange) and Town (green), smaller cream Dinos and Jobs, a big purple Hatch in the middle with a glow.
+- **Quest bubble** (QuestHud): Pip's brass portrait on the left at `HudPanel.QuestTop` + dark capsule with goal,
+  thin bar, progress and reward chip. Turns green when complete. `QuestHud.Flash` shows news inside it (lifted over
+  open windows for 2.6 s, picture in the bubble); `UIRoot.Announce` uses it for items bought/upgraded and managers
+  hired, falling back to the normal notice (moved up above the bottom-right buttons).
+- **Play-test fixes:** population moved into the top line (coins · population · gems, icons inside the capsules);
+  quest bubble, Goals and Boost moved up (no gap). Coin and building icons now really shrink when zooming out: they
+  were Buttons with UIPressSquish, which resets localScale every frame, so the zoom scale goes on a holder parent.
+  Dino list portraits show the whole dino (were zoomed 1.35× on the belly). Hatch screen: egg count + town room on
+  a card under the title, bigger egg, bigger "Chances" chips, brass close.
+- **Next round:** quest capsule sits right under the top line beside the level badge (`QuestTop` 128, compact);
+  population is two halves (egg + babies | dino + grown-ups, big numbers, tiny words); Goals (above Shop) and Boost
+  (above Town) moved to the bottom corners; notice card moved up to y 480. Pip's speech box shows Pip full body:
+  `skin.guideFull` is rendered from the 3D guide prefab by UiArt (DinoPortraits.OfObject → Art/UI/Dinos/GuideFull.png).
+- **Round 4:** one top line (small brass level disc "Lv/N" · coins 300 · population 250 · gems 224 · gear), new
+  `skin.baby` icon (baby dino peeking from a cracked egg), quest capsule full width right under it. Toast rises from
+  the bottom (`UIRoot.ToastY` 330) and sinks back. Jobs cards: buttons 40 from the edge, workplace picture moved
+  beside the need icon. Page look (fossil-sketch backgrounds + slimmer titles): 3 options rendered
+  (scratchpad pages/out/PageOptions.png), waiting for the owner's pick.
+- **Round 5 (owner picked page look B "Museum Label"):** new art `FossilTile` (tileable fossil sketches),
+  `FossilSkeleton` (faint skeleton at the page bottom), `TitleBone`. `Panel.MakeScreen`: slim parchment title band
+  (`HeaderHeight` 118, brass bolts, brown rule), title centred between two bones (HorizontalLayoutGroup sized to the
+  title), brass close; body starts right under it. Shop gems moved into the band (`ScreenHeader`). Section titles 60.
+  Pip's speech box films the live 3D Pip (ModelStage slot 2, `TownView.GuidePrefab`): behind the box's left end,
+  turned to look at the text, pops up on open, sways, bounces with squash while talking. Quest capsule is solid
+  parchment with ink text. Notices rise from the bottom (centred, `NoticeY` 460) with a brass picture disc that pops.
+- **Round 6 (UI milestone):** fossil sketches fainter (`Panel.FossilAlpha` 0.08, skeleton 0.09) and also inside
+  pop-up windows (MakeCard). Lists use `Ui.RowCard` (new flat `RowCard` sprite: one thin edge) and rounded-square
+  portrait tiles (no rings). Town floaters (+coins, need icons) are skipped while a window is open. Building badges
+  over rooms switched off (`WorldBubbles.ShowBuildingBadges`); upgrades go room tap → room window → "Building";
+  Pip's pointer follows that path (`RoomPanel.UpgradeBuildingButton`). Pip's model has a happy open-mouth smile;
+  in the speech box he stands on the box's corner facing the player, hops at each new line, rocks while talking.
+- **10 towns (instead of an endless town):** `TownDefinition` + `TownAtlas` (Data/Towns, written by
+  GameDataBuilder.BuildTowns once per asset): name, tagline, colour, world tint (MaterialPropertyBlock `_BaseColor` on
+  every non-dino MeshRenderer), building renames (14 ids), cost/income scale, dino outfit (`DinoOutfit`: hat/crown/
+  bow… from primitives with the dino's toon material, placed on the highest vertices). The scene stays one Town scene;
+  TownView makes a runtime catalog copy per town (`TownAtlas.RuntimeCatalog`) and a quest chain for towns 2–10
+  (`TownQuests.Build`). Save: active town in the normal fields, others in `SaveData.towns` (`TownSnapshot`);
+  `TownTravel` (tested) swaps them; gems/eggs/boost/settings shared. The next town opens when every place of this
+  town is open (coming-soon plots don't count); Pip announces it once (`townAnnounced`) and points at the Map.
+  UI: Map page (`MapPanel`), level badge → `TownInfoPanel` (this town, places bar, next town), "Town" list renamed
+  "Rooms", brass Map button above Goals (new `DockMap` icon). Only the active town runs (other towns don't earn).
+- **Also:** building window bar = progress to the next ×2 milestone (slides on upgrade) instead of the income cycle;
+  zoom-out capped at 15 (`IsoCameraController.ZoomOutCap`); dino rows taller; ProjectSettings names → Tiny Rex Dino Town.
+- **Round 8:** waiting lines: when every visitor spot of a building is taken, a dino joins its line outside the door
+  (`TownView.MaxQueue` 3, `TownLayout.QueueSpot`, DinoAgent `Waiting`, patience 25 s); a freed spot or a newly bought
+  item lets the first in line in (`ServeQueue`); a full line → the dino tries its next-most-urgent need. No coming-soon
+  places any more (museum → school design, hot springs → mud spa); 9 new places (napnook, bakery, library, theatre,
+  picnic, gym, pool, musichall, observatory) fill the 25 plots; `TownDefinition.placeCount` = 16 + town index, so every
+  town has one more place than the one before (absent plots stay wild, untappable). Town atlas moved to
+  `Resources/TownAtlas` (TownView falls back to it if the scene slot is empty: that's why the Map was empty).
+  Pip in the speech box is a drawn puppet (UiArt.PipPuppet: body, head+hat, arm, eyes open/closed, mouth closed/open):
+  blinks, mouth flaps while typing, waves hello, head tilts, hops at each line.
+- **Round 9:** pointer scrolls its list to the target once (`Ui.ScrollIntoView`) and hides the hand while the target
+  is scrolled out of sight (`Ui.VisibleInScroll`). Pip rises from the bottom-left corner in front of a low speech box;
+  no hello wave. Real names instead of "???" (Map, Rooms). The next town is bought with coins once every place is
+  open (`TownView.NextTownCost` = TownDefinition.openCost or 5 × this town's dearest place; `BuyNextTown`; Map "Open"
+  button; Pip announces it once). Tutorial (chain v8) = the basics only, all steps free and guided (hatch, collect,
+  upgrade, room item, level 10, manager, open Café, hatch, Café 5, town level 3, Playground); then Pip explains Jobs,
+  Goals, Rooms and the Map, and the quest bar goes away. Towns 2–10: a short free welcome (upgrade home to 5, open the
+  next place). Hatch screen: detailed nest (outline, woven twigs, leaves, feather), reveal = shockwave ring + zoom
+  punch, name/rarity/info arrive one by one on a soft card, smaller dino.
+- **Round 10:** tutorial (chain v9) = 6 different basics, all free: hatch, collect, upgrade to 10, hire manager,
+  buy a bed, open the Café. After it quests never stop: `TownQuests.WithEndless` appends quests made from the town's
+  places (open → level 10 → room things → manager, then levels 25/50/100; dino quests mixed in; steps the tutorial
+  covered are skipped). They start quietly (no flight/talk); tapping the quest bar flies there, Pip explains, and the
+  hand leads for 40 s. No notice pop-ups: news goes to the quest bar flash (`UIRoot.ShowNoticeCards` off); goal claims
+  celebrate on the goal card ("Goal complete!", green, reward bounces). Speech box full screen width; Pip's arms rest
+  (no waving). Hatch reveal texts moved under the nest, buttons lower.
+- **Round 11:** "Unknown item" fixed: the room window kept stale cards from another room (buttons bought by the old
+  index); it now always rebuilds on open, hides old cards at once, and an out-of-range buy just redraws. HUD:
+  population 276 and gems 262 wide. Speech box: flat parchment band edge to edge, flush with the bottom, brown rule
+  on top, no rounded corners; Pip peeks in from the left edge (partly off-screen) and slides in from the side.
+  Hatch reveal: cream parchment card with dark text under the nest, dino jumps up out of the nest (stretch/squash,
+  then breathes), 12 golden stars burst out and a few keep twinkling around the dino.
+- **Round 12:** RoomPanel crash fixed (Open refreshed the old cards before the rebuild → ArgumentOutOfRange, and the
+  Playground kept the Nursery's cards): rebuild now happens before Open, Refresh skips stale cards. Every window opens
+  scrolled to the top (`Panel.Open`). Room (1060 tall) and building windows are barely dimmed and the camera frames the
+  room above them (`TownView.FocusAbovePanel` / `FocusRoomAbovePanel`, zoom 11.5). Tutorial steps done in a window
+  close it after 0.6 s and show the place. Every unbuilt place is wild forest; the next ones show their price sign
+  over the forest and open the build window when tapped (`TownView.IsReachable`); building one plays
+  `BuildingView.Reveal` (thicket sinks, building grows out) and the camera flies there at zoom 14. Milestone upgrade:
+  building bounce, dust puff ring (`UIRoot.Dust`), "Income ×2!". HUD population 316 wide. Pip's lines rewritten
+  (chain v10). Pip look options rendered (scratchpad pip/out/PipOptions.png), waiting for the owner's pick.
+- **Round 13:** owner picked Pip look B: Pip is behind the speech band, half off the left edge, only head and
+  shoulders above it; the text uses the whole band (left padding 48). Pip's lines no longer mention buttons that are
+  hidden or gone (chain v11 + AutoHelp). Building sites are back: a place stays wild forest until the town reaches its
+  unlock level, then the forest clears by itself and the site with the price sign shows; building it pops the
+  building up (`Reveal` only sinks a thicket if the plot was still wild). Room-level style options rendered
+  (scratchpad rooms/out/RoomLevelOptions.png), waiting for the owner's pick.
+- **Round 14:** rooms grow with their ×2 milestones (owner: mix of A + B): `BuildingView.SetTier` (tier =
+  `TownModel.MilestonesReached`, max 2): tier 1 warmer walls (wall item looks tinted, with the town tint), gold trim
+  and bunting along the two back walls; tier 2 bluer walls, fairy lights and two balloons. Shapes via
+  `DinoOutfit.Shape/PlainMaterial` (the room's own toon material). Tutorial tour (chain v12, new `QuestGoal.OpenPage`,
+  `SaveData.pagesSeen`, `Panel.PageKey/CloseButton`): Pip's hand leads to Dinos, Jobs, Goals, Map (button, then the
+  page's close button) and finally to the quest bar ("tap me when you're stuck"). Hand on the coin pile instead of the
+  arrow (`UIRoot.CoinBubble`). Manager stands inside the room by the door (was on Pip's spot). Camera flies to a
+  building site when its forest clears. Pip moved right (PipX −395).
+- **Round 15:** collect-quest hand no longer jumps between the coin and the ground (it waits for the coin pile).
+  Upgrade/manager/town-level pointer: room window → its Building button (any room for town level), wrong room or
+  building window → its ✕; after the tutorial the hand also shows as soon as the quest's own window is open. Room
+  view: zoom 13.5 (walls stay solid; the see-through fade starts at 11) and framed between the top bars (13 %) and the
+  window. A building site's forest clearing closes open windows (not the hatch show or Pip) before the camera flies.
+- **Round 16:** the coin-hand flicker was `WorldBubbles.CoinOf` returning the holder's first child, which became the
+  pointer's own glow (the Highlighter slips it in behind its target) → the target switched every frame; now found by
+  name ("Tap"). Price buttons always show the real price (grey when too expensive) instead of "Need X more". Room
+  view zoom 15 (the zoom-out cap), top bars 14 %.
+- **Round 17:** "Open X" quests whose place still needs a higher town level now use the upgrade path (room window →
+  Building → Upgrade, any building), also after the tutorial. Room view aims at the walls' middle (+1.6 up) and the room
+  window is 930 tall, so the walls' tops clear the top bars. Room item hologram: tapping a card shows the item's next
+  look as a pulsing blue preview in its spot (`BuildingView.Preview/ClearPreview`); cleared on buy, other card, close.
+- **Round 18:** MissingReferenceException fixed: UIRoot.OnDestroy skipped unsubscribing when the TownView was already
+  destroyed (scene unload), so the old UI kept reacting to bus events (GameRoot's bus lives on); it now keeps its own
+  bus reference. `Panel.IsOpen` is null-safe. Window views zoom to fit: `TownView.RoomZoomFor(covered)` (a room is
+  about 5.3/zoom of the screen tall) may go past the zoom-out cap via `IsoCameraController.FocusOnView` (the override
+  ends when the player pinches/scrolls or the window closes); aim point `RoomAim` = walls' middle (+2.9).
+- **Round 19:** dino portraits rendered with more room (zoom 1.32, was 1.08: tails no longer cut). Pip has five
+  celebration dances picked at random, never twice in a row (spin hop, side shuffle, flip jump, happy wiggle, cheer;
+  `GuideAgent.Dance`). Pip follows the place the hand shows (`GuideAgent.Follow`, from `Tutorial.Point`) and strolls
+  to another open place every 14–22 s when nothing has been shown for 20 s.
+- **Release milestone (economy, money, builds):**
+  - Economy balanced with a simulation (scratch econ/sim.js, greedy best-value player): each place after the Café
+    costs 4.5× the one before and opens one town level later (`GameDataBuilder.Prices`, applied once via
+    `BuildingCatalog.economyVersion` 2, also to old assets; room item prices follow). A perfect player opens Dino
+    Town's 16 places in ~12.5 h (a new place every few minutes at first); before, it was 1.3 h (far too much money).
+  - Money: `UI/Monetization.cs` (`Products`, `Purchases` grants + restores, `OfferBubble` reward offers every
+    2.5–4 min with a 45 s countdown), interstitials at most every 10 min at a natural break (`UIRoot.TickMoney`,
+    `Panel.Close` → `WindowClosed`), No Ads (shop + settings), Restore purchases, more shop items (starter pack,
+    10 eggs, x2 2 h, coin mountain, 1200 gems), dino clothes (`Dinos/Wardrobe.cs`, `SaveData.outfitsOwned/outfit`,
+    `DinoOutfit.Chosen`, `TownView.WearOutfit`). Web: no store (paid items hidden); itch.io: no ads (offers hidden).
+  - Platforms: `Assets/_Game/Platform/` (no asmdef, compiles with the SDKs): `TinyRexPlatform` picks AdMob /
+    CrazyGames / none and Unity IAP / none; providers guarded by PLK_ADMOB, PLK_CRAZYGAMES, PLK_UNITY_IAP.
+    `Core/AdsConfig` (Resources/TinyRexAdsConfig: AdMob ids, privacy URL, test ads). Builds: `TinyRexBuild`
+    (Tiny Rex → Build: Google Play AAB, Android test APK, itch.io ZIP, CrazyGames folder). Owner steps: MONETIZATION.md.
+- **Next:** reusable "idle town" brain in CoreKit (owner said yes) + docs, after the towns are play-tested.
+- **Dinos keep apart** (DinoAgent.KeepApart): walking/waiting dinos push away from each other (half each) and from
+  dinos busy at a spot, gently (max 2.2 u/s), so they slide past instead of crossing through each other.
+- **Pointer on buttons:** soft warm glow behind the button (same parent, ignores layout) and the icon hopping, plus
+  the glove; no more yellow frame/ripple.
+- **Full-screen pages:** wooden header board, title on a parchment plaque with a brass medallion icon, brass close
+  button; warmer golden paper with darker edges. Card popups also get the brass close.
+
+## Play-test 7: storybook UI (2026-12-09, not committed yet)
+- **Storybook style** (UiArt):
+  - Parchment cards: warm paper darkening at the edge, with a fine ink rule inside the border.
+  - Parchment pills with an ink outline (top bar, messages). Paper-grain pages.
+  - A wooden bar for the dock and the full-screen headers (cream titles with an ink outline).
+  - Warm brown ink (#4E3A2E).
+  - Full-colour hand-drawn dock icons with brown outlines: bag, dino head, house, bolt, egg, briefcase.
+- **Top bar:** slimmer (94 high), parchment pills sized so level · coins · population · gems · settings all fit.
+  The population pill uses the dino head icon.
+- **Dock:** a wooden bar with cream paper tiles and the new icons; cream captions with an ink outline.
+- **Hints in the town:** tapping wild land shows a small parchment bubble where you tapped (`UIRoot.Hint`)
+  instead of a message at the top.
+- **Dino screen:**
+  - A full-screen page with a hero card: the live dino turning in a straw nest on a warm glow, with rarity and
+    age chips.
+  - Cards for growing up (with time left), the 6 needs, and the job with its earnings. The job button sits at
+    the bottom.
+- **Dino portraits in lists:** a round frame with a warm ring; the dino is zoomed in and masked.
+- **Room window:** always opens scrolled to the top, or to the tapped item, with leftover scrolling stopped, so
+  Pip's hand always points at a card you can see.
+- **Billboards:** name, price and picture sit in front of the board (no z-fighting). The price starts right of
+  the coin. The board moved inward, away from the road-corner planters.
+- **Hatch screen:** the egg scene sits a bit lower and slightly smaller, closer to the texts and buttons.
+
+## Play-test 6: warmer look, no fog, clearer town (2026-12-09, not committed yet: owner asked for no git until told)
+- **Fog removed:**
+  - Places out of reach are **wild land**: a thicket of trees, palms, bushes, rocks and flowers on the plot.
+    When the place becomes reachable, the thicket sinks into the ground and the construction site appears.
+  - The camera may only roam over the reached part of the town (`IsoCameraController.SetBounds`); max zoom is 22.
+  - `FogLayer.cs` and the cloud sprites are no longer used (safe to delete).
+- **Warmer, calmer look:**
+  - Grade: white balance +14, plum/honey split toning, less saturation and exposure, a warm vignette.
+  - Palette: richer greens, sand road, peach sky, warm sun, cream trim.
+  - UI: cream cards and pages, plum-brown ink, softer accents.
+- **Top bar:** level · coins · **population** (babies / grown-ups) · gems · settings, all fitted to one row.
+- **Dock:** chunky rounded-square tiles on a cream dock with a warm rim.
+- **Icons:** glyphs on buttons have a soft drop shadow.
+- **Building badge:** a bevelled tile in the room's colour with the room's own icon and a dark "Lv X" tag;
+  smaller, and higher above the wall.
+- **Coin piles** are smaller (town icons scale 10/zoom, 0.38–0.85).
+- **Notification cards** slide in from the right, next to the Goals button.
+- **Dino taps:** the dino nearest the finger on screen (within ~5% of the screen height) wins over rooms and items.
+- **Roads:** dashed centre lines, zebra crossings at every crossing, flower and bush planters at the crossing
+  corners.
+
 ## Play-test 5: bigger world, real fog, new screens (2026-12-09)
 - **5 × 5 town:** 25 plots, four roads each way, island ≈ 78 units across.
   - 7 new places reuse room designs (`RoomLayouts.Alias`): Sleepy Den, Snack Bar, Art School, Big Clinic,
