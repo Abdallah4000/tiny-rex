@@ -1,4 +1,4 @@
-using System.IO;
+using Plunkiva.Core;
 using UnityEngine;
 
 namespace TinyRex.Core
@@ -14,9 +14,8 @@ namespace TinyRex.Core
     }
 
     /// <summary>
-    /// JSON file in Application.persistentDataPath (Android, iOS, desktop, Editor).
-    /// Writes go to a temp file first and the previous save is kept as ".bak", so a crash during saving
-    /// never leaves the player without a save.
+    /// JSON file in Application.persistentDataPath (Android, iOS, desktop, Editor), through the kit's crash-safe
+    /// SaveFile: temp file first, the previous save kept as ".bak", read falls back to it.
     /// </summary>
     public sealed class FileSaveStorage : ISaveStorage
     {
@@ -24,46 +23,10 @@ namespace TinyRex.Core
 
         public FileSaveStorage(string path) => this.path = path;
 
-        private string BackupPath => path + ".bak";
-        private string TempPath => path + ".tmp";
-
-        public bool TryRead(out string json)
-        {
-            json = null;
-            string source = File.Exists(path) ? path : File.Exists(BackupPath) ? BackupPath : null;
-            if (source == null) return false;
-            try
-            {
-                json = File.ReadAllText(source);
-                return !string.IsNullOrEmpty(json);
-            }
-            catch (IOException e)
-            {
-                Debug.LogWarning($"Save could not be read from {source}: {e.Message}");
-                return false;
-            }
-        }
-
-        public void Write(string json)
-        {
-            string dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(TempPath, json);
-            if (File.Exists(path))
-            {
-                File.Copy(path, BackupPath, true);
-                File.Delete(path);
-            }
-            File.Move(TempPath, path);
-        }
-
-        public void WriteBackup(string json, string tag) => File.WriteAllText($"{path}.{tag}.json", json ?? string.Empty);
-
-        public void Delete()
-        {
-            foreach (string p in new[] { path, BackupPath, TempPath })
-                if (File.Exists(p)) File.Delete(p);
-        }
+        public bool TryRead(out string json) => SaveFile.TryRead(path, out json);
+        public void Write(string json) => SaveFile.Write(path, json);
+        public void WriteBackup(string json, string tag) => SaveFile.WriteCopy(path, json, tag);
+        public void Delete() => SaveFile.Delete(path);
     }
 
     /// <summary>PlayerPrefs storage, for WebGL builds (no reliable file system there).</summary>

@@ -1,11 +1,11 @@
 using System;
 
-namespace TinyRex.Core
+namespace Plunkiva.Core
 {
     /// <summary>
-    /// The ad network's "privacy choices" form (Google UMP). Google requires a way to change ad consent from inside
-    /// the game when the player's region needs it (EEA, UK, Switzerland). The AdMob provider fills these in; Settings
-    /// shows a "Privacy choices" row only while <see cref="Required"/> says so.
+    /// The ad network's "privacy choices" form (Google UMP). Google requires a way to change ad consent from inside the
+    /// game where the player's region needs it (EEA, UK, Switzerland). The ads provider fills these in (the kit's AdMob
+    /// template does); the settings screen shows a "Privacy choices" row only while <see cref="IsRequired"/> is true.
     /// </summary>
     public static class PrivacyOptions
     {

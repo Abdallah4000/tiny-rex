@@ -7,7 +7,7 @@ internally, what it needs, every Inspector field, every public method, and the r
 | | |
 |---|---|
 | Package name | `com.plunkiva.corekit` |
-| Version | 0.10.0 (0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
+| Version | 0.11.0 (0.11.0: StudioSplash (studio intro, automatic), UILoadingScreen, IsoCamera (+ fit area, frame a box above a panel), UISafeArea + UIAdaptiveScaler + ScreenAreaBetween, PlatformConfig, PrivacyOptions, SaveFile, InputHelper pinch + wheel · editor StoreBuilds (Google Play / APK / itch / CrazyGames with checks), Add Platform Scripts (AdMob + UMP, Unity IAP, CrazyGames templates) · 0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
 | Namespace | `Plunkiva.Core` (add `using Plunkiva.Core;` to your scripts) |
 | Unity | 2021.3 LTS or newer (tested design targets 2022 LTS and Unity 6) |
 | Location | `D:\Plunkiva Studio\CoreKit` |
@@ -878,6 +878,52 @@ where the slug is the game name before any `:` ("Tiny Rex: Dino Town" → `tiny-
 `https://<slug>-….pages.dev/` addresses. From code: `LegalPages.Write(settings, folder)`. Rewrite instead of editing
 the HTML by hand. Review the text once per game: it is a solid template, not legal advice.
 
+### 4.x Added in 0.11.0 (from Tiny Rex: Dino Town): a new game starts with these for free
+
+**`StudioSplash`**: the Plunkiva Studio intro. **Automatic, no setup**: when the app starts (first scene in the build
+list) a warm cream screen shows the bird popping in with a bounce and "Plunkiva STUDIO" fading up, then fades away
+(`StudioSplash.Duration` ≈ 2.1 s; a tap skips it after 0.5 s). It is an overlay (sorting order 32767), so the game
+keeps loading behind it. `IsShowing`, `Finished` (event), `Play(onDone)` to show it by hand, `AutoPlay = false` (set
+in a `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]`) to turn it off. Art: `Runtime/Resources/PlunkivaSplash/Bird.png`
++ `Word.png`, cut from the studio logo. Starting Play from another scene in the Editor skips it. `StoreBuilds` turns
+Unity's own splash off, so the studio intro is the first thing players see.
+
+**`UILoadingScreen.Begin(scene, options)`**: full loading screen in code: key art that fills any screen shape, logo
+pop, bar (+ optional runner hopping on its tip), percentage, rotating tips, studio line, version. Loads the scene in the
+background; its own timer waits for the studio splash, so splash → loading screen → game with no extra wait.
+Every art slot is optional; colours, texts and `MinSeconds` are in `Options`.
+
+**`IsoCamera`** (3D, orthographic): drag to pan with inertia, pinch / wheel zoom, soft pan limits (`SetBounds`),
+`FocusOn(point, zoom)` flights, `BlockInput` (windows stop the view). Two fit tools that look the same on every device:
+`SetFitArea(bounds)` lets the player zoom out until the whole area fits (above the normal `maxZoom`, up to
+`zoomOutLimit`); `FrameInScreenRect(box, screenRect, lean, minSize)` shows a whole world box inside a screen rectangle,
+e.g. a room between the top bar and an open bottom panel. Optional close-up shader float (`closeUpShaderValue`, e.g.
+fade walls when zoomed in). Subclass it to set game defaults (Tiny Rex: `IsoCameraController : IsoCamera`).
+
+**`UISafeArea`** (+ `UISafeArea.Add(parent)`): a stretched layer that follows the phone's safe area.
+**`UISafeArea.ScreenAreaBetween(canvasRect, topInset, bottomInset, gap)`**: the free screen rectangle in pixels between
+a top band and a bottom panel (canvas units), measured on the real device: pass it to `IsoCamera.FrameInScreenRect`.
+**`UIAdaptiveScaler`**: next to a CanvasScaler; tall phones match width, tablets match height (no overlapping top bars).
+
+**`PlatformConfig`** (ScriptableObject in Resources): AdMob ids, `useTestAds` (Google's test ids while on:
+`InterstitialId` / `RewardedId`), privacy / terms URLs, support e-mail (default `StudioInfo.ContactEmail`).
+**`PrivacyOptions`**: `Required` / `Show` / `IsRequired`, filled by the AdMob provider; show a "Privacy choices (ads)"
+row in Settings while `IsRequired`. **`SaveFile`**: `Write` (temp file + ".bak"), `TryRead` (falls back to ".bak"),
+`WriteCopy`, `Delete`: crash-safe JSON saves. **`InputHelper.TryGetTwoTouches`** (pinch) and **`ScrollDelta`** on both
+input backends.
+
+**Editor `StoreBuilds`** (Tools → Plunkiva → Build): Google Play AAB (IL2CPP, ARMv7 + ARM64, version code +1),
+Android test APK (debug key), itch.io ZIP (gzip + fallback), CrazyGames folder (Brotli). Checks first and stops with a
+clear list: build scenes, platform module, keystore + passwords, PlatformConfig (privacy URL, test ads, ad ids), SDK
+defines. Puts every changed setting back. A game can call `StoreBuilds.GooglePlay(new StoreBuilds.Settings { FilePrefix
+= "MyGame", ExtraChecks = … })` from its own menu.
+
+**Editor Tools → Plunkiva → Add Platform Scripts (ads + store)**: copies `Templates~/Platform` into
+`Assets/_Game/Platform` (namespace from the product name; never overwrites) and makes `Resources/PlatformConfig.asset`:
+`GamePlatform` (providers per platform before the first scene), `AdMobAdsProvider` (+ Google UMP consent and
+PrivacyOptions, `PLK_ADMOB`), `UnityIapStoreProvider` (Google Play Billing + restores, `PLK_UNITY_IAP`),
+`CrazyGamesAdsProvider` (`PLK_CRAZYGAMES`). Each compiles only with its define, so the game builds before any SDK.
+
 ---
 
 ## 5. Saved data
@@ -1051,6 +1097,13 @@ Session log entry.
 | Coins flying into the counter after a reward | `UICoinFly` |
 | Clouds / balloons drifting across a menu | `UIDrift` |
 | ZIP a web build for itch.io or portals; per-store build settings | `BuildUtility` (editor) |
+| Studio intro at app start | `StudioSplash` (automatic; nothing to do) |
+| Loading screen between boot and the game | `UILoadingScreen.Begin(scene, options)` |
+| Iso / town camera: pan, pinch, zoom out to fit, frame a room above a panel | `IsoCamera` (+ `UISafeArea.ScreenAreaBetween`) |
+| Notches / safe area; UI that fits tall phones and tablets | `UISafeArea`, `UIAdaptiveScaler` |
+| Store builds (Google Play AAB, APK, itch.io, CrazyGames) with checks | Tools → Plunkiva → Build (`StoreBuilds`) |
+| Real ads (AdMob + consent), purchases (Google Play), CrazyGames ads | Tools → Plunkiva → Add Platform Scripts · `PlatformConfig` · `PrivacyOptions` |
+| Crash-safe save file | `SaveFile` |
 | Privacy policy + terms pages to host; the studio's contact e-mail | Tools → Plunkiva → Legal Pages (`LegalPages`, editor) · `StudioInfo.ContactEmail` |
 
 ### Template for a new game script

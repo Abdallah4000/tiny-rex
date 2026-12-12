@@ -85,18 +85,8 @@ namespace TinyRex.UI
         /// is <paramref name="windowTop"/> canvas units above the bottom of the safe area. Measured on the real screen
         /// (canvas scale, notches, gesture bar), so a room framed in it looks the same on every device.
         /// </summary>
-        public Rect ScreenAbovePanel(float windowTop)
-        {
-            float scale = CanvasRect != null ? CanvasRect.lossyScale.x : 1f; // screen pixels per canvas unit
-            if (scale <= 0f) scale = 1f;
-            Rect safe = Screen.safeArea;
-            if (safe.width <= 0f || safe.height <= 0f) safe = new Rect(0f, 0f, Screen.width, Screen.height);
-            float gap = 16f * scale;
-            float top = safe.yMax - (HudPanel.QuestTop + 96f) * scale - gap;
-            float bottom = safe.yMin + windowTop * scale + gap;
-            if (top - bottom < 120f * scale) bottom = top - 120f * scale; // never an empty area (tiny landscape screens)
-            return Rect.MinMaxRect(safe.xMin + gap, bottom, safe.xMax - gap, top);
-        }
+        public Rect ScreenAbovePanel(float windowTop) =>
+            UISafeArea.ScreenAreaBetween(CanvasRect, HudPanel.QuestTop + 96f, windowTop);
 
         /// <summary>True while a modal window covers the town (taps don't reach buildings).</summary>
         public bool BlocksWorld
@@ -118,16 +108,16 @@ namespace TinyRex.UI
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = referenceResolution * UiScaleDown; // everything ~10% smaller on screen
-            gameObject.AddComponent<AdaptiveCanvasScaler>().Apply(); // width match on tall phones, height match on tablets
+            gameObject.AddComponent<UIAdaptiveScaler>().Apply(); // width match on tall phones, height match on tablets
             gameObject.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)transform;
 
             WorldLayer = Ui.Node("World", transform).Stretch();
-            HudLayer = SafeArea.Add(transform, "HUD"); // buttons stay clear of notches and rounded corners
+            HudLayer = UISafeArea.Add(transform, "HUD"); // buttons stay clear of notches and rounded corners
             PanelLayer = Ui.Node("Panels", transform).Stretch(); // each window keeps its content in the safe area itself
             FxLayerRect = Ui.Node("FX", transform).Stretch();
             TopLayer = Ui.Node("Top", transform).Stretch(); // full screen: the pointer works in canvas coordinates
-            TopSafeLayer = SafeArea.Add(TopLayer, "Top Safe");
+            TopSafeLayer = UISafeArea.Add(TopLayer, "Top Safe");
 
             bubbles = new WorldBubbles(this);
             hud = Add(new HudPanel(this));

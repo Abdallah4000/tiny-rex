@@ -1,34 +1,24 @@
+using Plunkiva.Core;
 using UnityEngine;
 
 namespace TinyRex.Core
 {
     /// <summary>
-    /// Real ad unit ids and the privacy page (kept in an asset, not in a scene, so rebuilding never loses them).
-    /// Asset: Assets/_Game/Resources/TinyRexAdsConfig.asset (made by Update Project). Read at start by the platform
-    /// bootstrap (Assets/_Game/Platform).
+    /// Tiny Rex's <see cref="PlatformConfig"/> (kit): AdMob ids, test-ads switch, privacy / terms links, support e-mail.
+    /// Asset: Assets/_Game/Resources/TinyRexAdsConfig.asset (made by Update Project; the kept name and fields mean an
+    /// existing asset keeps its values). Read at start by the platform bootstrap (Assets/_Game/Platform), by Settings,
+    /// and checked by the kit's store builds.
     /// </summary>
     [CreateAssetMenu(fileName = "TinyRexAdsConfig", menuName = "Tiny Rex/Ads Config")]
-    public sealed class AdsConfig : ScriptableObject
+    public sealed class AdsConfig : PlatformConfig
     {
         public const string ResourceName = "TinyRexAdsConfig";
 
-        [Header("AdMob (Android)")]
-        [Tooltip("Interstitial ad unit id from the AdMob console (ca-app-pub-…/…).")]
-        public string androidInterstitialId = "";
-        [Tooltip("Rewarded ad unit id from the AdMob console.")]
-        public string androidRewardedId = "";
-
-        [Header("Privacy")]
-        [Tooltip("Your privacy policy web page (required by Google Play and AdMob).")]
-        public string privacyPolicyUrl = "https://tiny-rex-privacy-policy.pages.dev/"; // StoreArt/legal/privacy-policy on Cloudflare Pages
-        [Tooltip("Your terms of service web page (shown in Settings next to the privacy policy).")]
-        public string termsOfServiceUrl = "https://tiny-rex-terms.pages.dev/"; // StoreArt/legal/terms-of-service on Cloudflare Pages
-        [Tooltip("Support e-mail shown on the store page and opened from Settings → Contact us.")]
-        public string supportEmail = "plunkivastudio@gmail.com";
-
-        [Header("Testing")]
-        [Tooltip("Use Google's public TEST ad units. Turn OFF only for the release build, after your real ids are filled in. " +
-                 "Never tap your own real ads: AdMob can ban the account.")]
-        public bool useTestAds = true;
+        public AdsConfig()
+        {
+            // a new asset starts with the hosted legal pages (StoreArt/legal, Cloudflare Pages)
+            privacyPolicyUrl = "https://tiny-rex-privacy-policy.pages.dev/";
+            termsOfServiceUrl = "https://tiny-rex-terms.pages.dev/";
+        }
     }
 }

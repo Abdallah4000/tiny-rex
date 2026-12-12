@@ -18,21 +18,16 @@ namespace TinyRex.Platform
     /// </summary>
     public static class TinyRexPlatform
     {
-        // Google's official public test units (safe to tap).
-        private const string TestInterstitialAndroid = "ca-app-pub-3940256099942544/1033173712";
-        private const string TestRewardedAndroid = "ca-app-pub-3940256099942544/5224354917";
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void SetProviders()
         {
             var config = Resources.Load<AdsConfig>(AdsConfig.ResourceName);
-            bool test = config == null || config.useTestAds;
-            _ = test;
+            _ = config;
 #if !UNITY_EDITOR
 #if PLK_ADMOB && UNITY_ANDROID
-            AdsManager.Provider = new AdMobAdsProvider(
-                test ? TestInterstitialAndroid : config.androidInterstitialId,
-                test ? TestRewardedAndroid : config.androidRewardedId);
+            AdsManager.Provider = config != null
+                ? new AdMobAdsProvider(config.InterstitialId, config.RewardedId) // Google's test ids while Use Test Ads is on
+                : new AdMobAdsProvider(PlatformConfig.TestInterstitialAndroid, PlatformConfig.TestRewardedAndroid);
 #elif PLK_CRAZYGAMES && UNITY_WEBGL
             // only on CrazyGames (and localhost) does the SDK answer ad requests; elsewhere it would pause the game
             if (CrazyGames.CrazySDK.IsAvailable) AdsManager.Provider = new CrazyGamesAdsProvider();

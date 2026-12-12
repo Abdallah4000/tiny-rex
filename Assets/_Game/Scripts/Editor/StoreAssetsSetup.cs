@@ -34,7 +34,7 @@ namespace TinyRex.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>No Unity splash (our loading screen comes first), app icons from Art/Icon.</summary>
+        /// <summary>No Unity splash (the kit's Plunkiva Studio intro comes first), app icons from Art/Icon.</summary>
         public static void ApplyPlayerArt()
         {
             PlayerSettings.SplashScreen.show = false; // optional since Unity 6 (also on Personal)

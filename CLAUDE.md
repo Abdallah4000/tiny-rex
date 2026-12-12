@@ -60,4 +60,7 @@ shader, portrait phone UI built in code. The repo folder is still called "Ghost 
   (AudioManager, Haptics, AdsManager, StoreService, InputHelper, SceneLoader, UI motion). Kit rules in its CLAUDE.md;
   only add things every game can reuse (0.8.0 added Idle BigNumber, UIRoundCorners, UIModelStage, SdfSculpt, ModelSnapshot;
   0.9.0 added Idle RewardTimer and MockStoreProvider.Prices; 0.10.0 added StudioInfo (contact e-mail
-  plunkivastudio@gmail.com) and Tools → Plunkiva → Legal Pages).
+  plunkivastudio@gmail.com) and Tools → Plunkiva → Legal Pages; 0.11.0 took over Tiny Rex's general parts: StudioSplash
+  (studio intro, automatic), UILoadingScreen, IsoCamera (IsoCameraController derives from it), UISafeArea /
+  UIAdaptiveScaler, PlatformConfig (AdsConfig derives from it), PrivacyOptions, SaveFile, StoreBuilds (Tiny Rex → Build
+  calls it), Add Platform Scripts templates). Improve those in the kit (studio repo first, then copy the kit here).

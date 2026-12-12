@@ -260,7 +260,7 @@ namespace TinyRex.Town
             float edge = layout.plotHalf + 1f;
             var area = new Bounds();
             area.SetMinMax(new Vector3(min.x - edge, 0f, min.y - edge), new Vector3(max.x + edge, 6f, max.y + edge));
-            cameraController.SetTownArea(area);
+            cameraController.SetFitArea(area);
         }
 
         private Material spriteMaterial;

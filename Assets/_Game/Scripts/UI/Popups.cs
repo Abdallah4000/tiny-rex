@@ -221,8 +221,8 @@ namespace TinyRex.UI
                 links.Add((Row(LinkRow(body, 0f, "Terms of service", skin.check, skin.green, () => Application.OpenURL(terms), skin.ink)), null));
             // ad consent (EEA / UK): Google's form, only where the player's region needs it
             links.Add((Row(LinkRow(body, 0f, "Privacy choices (ads)", skin.gear, skin.purple, () =>
-                TinyRex.Core.PrivacyOptions.Show?.Invoke(error => { if (error != null) root.Toast("Can't open it right now. Try again soon."); }), skin.ink)),
-                () => TinyRex.Core.PrivacyOptions.IsRequired));
+                PrivacyOptions.Show?.Invoke(error => { if (error != null) root.Toast("Can't open it right now. Try again soon."); }), skin.ink)),
+                () => PrivacyOptions.IsRequired));
             resetLabel = LinkRow(body, 0f, "Reset progress", skin.close, skin.red, Reset, skin.red);
             links.Add((Row(resetLabel), null));
             Text version = Ui.Label(body, $"{Application.productName} {Application.version} · Plunkiva Studio", 26, skin.soft, TextAnchor.MiddleCenter, false);

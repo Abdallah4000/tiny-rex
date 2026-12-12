@@ -39,7 +39,7 @@ namespace TinyRex.EditorTools
         private void OnDisable()
         {
             EditorApplication.update -= Tick;
-            IsoCameraController.StudioZoom = 0f;
+            IsoCameraController.ToolZoom = 0f;
         }
 
         private void OnGUI()
@@ -61,7 +61,7 @@ namespace TinyRex.EditorTools
                 if (GUILayout.Button("Camera: nursery close-up")) FrameRoom(town, "nursery", 9.5f);
                 if (GUILayout.Button("Camera: café close-up")) FrameRoom(town, "cafe", 9.5f);
                 if (GUILayout.Button("Camera: playground close-up")) FrameRoom(town, "playground", 9.5f);
-                if (GUILayout.Button("Camera: back to normal")) IsoCameraController.StudioZoom = 0f;
+                if (GUILayout.Button("Camera: back to normal")) IsoCameraController.ToolZoom = 0f;
                 EditorGUILayout.Space(4);
                 shotName = EditorGUILayout.Popup("Save as", shotName, ShotNames);
                 withUi = EditorGUILayout.Toggle("Include the game UI", withUi);
@@ -162,7 +162,7 @@ namespace TinyRex.EditorTools
                 halfH = Mathf.Max(halfH, Mathf.Abs(d.y) + 7f);
             }
             float zoom = Mathf.Max(halfH, halfW / Mathf.Max(0.3f, cam.aspect)) * 1.05f;
-            IsoCameraController.StudioZoom = zoom;
+            IsoCameraController.ToolZoom = zoom;
             town.CameraController.FocusOn(center, zoom);
         }
 
@@ -170,7 +170,7 @@ namespace TinyRex.EditorTools
         {
             BuildingView v = town.ViewOf(id);
             if (v == null || town.CameraController == null) return;
-            IsoCameraController.StudioZoom = zoom;
+            IsoCameraController.ToolZoom = zoom;
             town.CameraController.FocusOn(v.Center + Vector3.up * 1.6f, zoom);
         }
 

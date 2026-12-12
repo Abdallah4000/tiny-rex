@@ -198,6 +198,41 @@ namespace Plunkiva.Core
 
         private enum KeyPhase { Held, Down, Up }
 
+        /// <summary>Two fingers on the screen (pinch): their positions in pixels. False with fewer than two touches.</summary>
+        public static bool TryGetTwoTouches(out Vector2 first, out Vector2 second)
+        {
+            first = second = default;
+#if PLK_LEGACY_INPUT
+            if (Input.touchCount < 2) return false;
+            first = Input.GetTouch(0).position;
+            second = Input.GetTouch(1).position;
+            return true;
+#elif PLK_NEW_INPUT
+            Touchscreen ts = Touchscreen.current;
+            if (ts == null || !ts.touches[0].isInProgress || !ts.touches[1].isInProgress) return false;
+            first = ts.touches[0].position.ReadValue();
+            second = ts.touches[1].position.ReadValue();
+            return true;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>Mouse wheel this frame: above 0 = rolled away from you (zoom in). Use its sign; the size differs per backend.</summary>
+        public static float ScrollDelta
+        {
+            get
+            {
+#if PLK_LEGACY_INPUT
+                return Input.mouseScrollDelta.y;
+#elif PLK_NEW_INPUT
+                return Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+#else
+                return 0f;
+#endif
+            }
+        }
+
         private static bool Check(KeyCode code, KeyPhase phase)
         {
             if (code == KeyCode.None) return false;

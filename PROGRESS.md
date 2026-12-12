@@ -50,6 +50,17 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Core Kit 0.11.0: Plunkiva Studio intro + Tiny Rex's general parts moved to the kit (2026-12-12)
+- **Studio intro** (kit `StudioSplash`, design A "warm cream", picked from 3 renders): bird pops in, "Plunkiva STUDIO"
+  fades up, ~2.1 s, tap skips. Plays by itself at app start in every game; the town loads behind it, then the Tiny
+  Rex loading screen shows its usual 2.2 s (its timer waits for the intro).
+- Moved into the kit (Tiny Rex now uses them): loading screen (`UILoadingScreen`, tips stay in BootLoader), town
+  camera (`IsoCamera`; `IsoCameraController` only adds the wall fade), `UISafeArea` / `UIAdaptiveScaler` /
+  `ScreenAreaBetween` (ScreenFit.cs removed), `PrivacyOptions`, `PlatformConfig` (`AdsConfig` derives, same fields:
+  the asset keeps its values), `SaveFile` (FileSaveStorage uses it), store builds (`StoreBuilds`; Tiny Rex → Build
+  menus unchanged). New games also get Tools → Plunkiva → Add Platform Scripts (the AdMob / IAP / CrazyGames providers).
+- Compile check: kit + game + platform + tests together, 0 errors.
+
 ## Core Kit 0.10.0: StudioInfo + Legal Pages (2026-12-12)
 - Kit (studio repo + embedded copy) gained `StudioInfo.ContactEmail` = plunkivastudio@gmail.com and the editor window
   **Tools → Plunkiva → Legal Pages**, which writes `Legal/privacy-policy/index.html` + `Legal/terms-of-service/index.html`

@@ -144,7 +144,7 @@ namespace TinyRex.UI
 
         private RectTransform safeRoot;
         /// <summary>A full-screen child of this panel that follows the phone's safe area (made on first use).</summary>
-        protected RectTransform SafeRoot => safeRoot != null ? safeRoot : safeRoot = SafeArea.Add(Rt);
+        protected RectTransform SafeRoot => safeRoot != null ? safeRoot : safeRoot = UISafeArea.Add(Rt);
 
         /// <summary>Card (bottom sheet or centred window) with a title and a close button. Returns the body rect.</summary>
         protected RectTransform MakeCard(string title, float height, bool bottomSheet, out Text titleLabel)
@@ -212,7 +212,7 @@ namespace TinyRex.UI
             bottomShade.rectTransform.anchorMax = new Vector2(1f, 0.16f);
             SetCardHome(false);
             // the paper fills the whole screen; the header and the body stay inside the safe area (notches, corners)
-            RectTransform content = SafeArea.Add(card, "Content");
+            RectTransform content = UISafeArea.Add(card, "Content");
 
             // header "museum label": a slim parchment band with brass bolts and a brown rule under it,
             // the title centred between two little bones, brass close on the right

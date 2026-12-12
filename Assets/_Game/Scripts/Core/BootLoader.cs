@@ -1,12 +1,12 @@
-using TinyRex.UI;
 using Plunkiva.Core;
 using UnityEngine;
 
 namespace TinyRex.Core
 {
     /// <summary>
-    /// Lives in the Boot scene next to GameRoot: once the services are up, it shows the loading screen and loads the
-    /// first gameplay scene behind it.
+    /// Lives in the Boot scene next to GameRoot: the kit's Plunkiva Studio intro (StudioSplash) plays by itself when the
+    /// app starts; this shows the Tiny Rex loading screen (kit UILoadingScreen) and loads the first gameplay scene behind
+    /// both. The town already loads during the intro, so the intro adds no waiting.
     /// Setup: pick the scene in the dropdown (it must be in Build Profiles); Update Project fills in the art from
     /// Assets/_Game/Art/Loading (made by Tools/StoreArt/storeart.js). Without art the screen uses plain colours.
     /// </summary>
@@ -25,8 +25,19 @@ namespace TinyRex.Core
         [Tooltip("The little dino hopping on the bar's tip.")]
         [SerializeField] private Sprite runner;
         [SerializeField] private Font font;
-        [Tooltip("The loading screen stays at least this long, so the art can be seen.")]
+        [Tooltip("The loading screen stays at least this long (after the studio intro), so the art can be seen.")]
         [SerializeField] private float minSeconds = 2.2f;
+
+        private static readonly string[] Tips =
+        {
+            "Tip: tap the coins over a room to collect them.",
+            "Tip: hire a manager and the room earns while you're away.",
+            "Tip: every room item you buy makes the room earn more.",
+            "Tip: grown-up dinos can work in your rooms for extra coins.",
+            "Tip: tap any dino to see what it needs.",
+            "Tip: stuck? Tap the quest bar and Pip shows you the way.",
+            "Tip: open every place in a town to travel to the next one.",
+        };
 
         private void Start()
         {
@@ -35,10 +46,11 @@ namespace TinyRex.Core
                 Debug.LogWarning("BootLoader: no First Scene selected.", this);
                 return;
             }
-            LoadingScreen.Begin(firstScene, new LoadingScreen.Art
+            UILoadingScreen.Begin(firstScene, new UILoadingScreen.Options
             {
                 Background = background, Logo = logo, BarTrack = barTrack, BarFill = barFill, Runner = runner, Font = font,
-            }, minSeconds);
+                Title = "Tiny Rex: Dino Town", Tips = Tips, MinSeconds = minSeconds,
+            });
         }
     }
 }
