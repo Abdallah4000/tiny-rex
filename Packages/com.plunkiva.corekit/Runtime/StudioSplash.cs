@@ -6,22 +6,24 @@ using UnityEngine.UI;
 namespace Plunkiva.Core
 {
     /// <summary>
-    /// The Plunkiva Studio intro every game opens with: studio-navy screen, the white bird pops in with a bounce, "Plunkiva
-    /// STUDIO" fades up under it, then everything fades away (about 2 s; a tap skips it).
-    /// It is an overlay on top of everything, so the game keeps loading behind it and no time is lost.
+    /// The Plunkiva Studio intro every game opens with ("Minimal"): flat dark navy, the small white bird eases in, a thin
+    /// coral line draws under it, "Plunkiva STUDIO" rises into place, a short hold, then everything fades away
+    /// (≈ 2.4 s; a tap skips it). Calm eased motion, no bounce. It is an overlay on top of everything, so the game keeps
+    /// loading behind it and no time is lost.
     ///
     /// Automatic: it plays by itself when the app starts (the first scene in the build list), with no setup.
     /// To turn it off, set <see cref="AutoPlay"/> = false from a [RuntimeInitializeOnLoadMethod(BeforeSceneLoad)].
     /// Manual: <see cref="Play"/>. A loading screen can wait for it with <see cref="IsShowing"/> or <see cref="Finished"/>.
-    /// Art: Resources/PlunkivaSplash/Bird.png and Word.png in the kit (cut from the studio logo); plain text without them.
+    /// Art: Resources/PlunkivaSplash/Bird.png (white + coral) and Word.png (white + grey) in the kit, cut from the
+    /// studio logo; plain text without them.
     /// </summary>
     public sealed class StudioSplash : MonoBehaviour
     {
         /// <summary>Plays the intro on app start (first build scene). Set false before the first scene loads to skip it.</summary>
         public static bool AutoPlay = true;
 
-        /// <summary>Total time on screen in seconds (the bird and word animate in the first second).</summary>
-        public static float Duration = 2.1f;
+        /// <summary>Total time on screen in seconds (motion in the first 1.4 s, then a hold, then the fade).</summary>
+        public static float Duration = 2.4f;
 
         /// <summary>True from the first frame of the intro until it has faded away.</summary>
         public static bool IsShowing { get; private set; }
@@ -29,18 +31,19 @@ namespace Plunkiva.Core
         /// <summary>Called once the intro has faded away.</summary>
         public static event Action Finished;
 
-        /// <summary>Background colours: middle and edges (soft radial light). Studio navy, like the logo.</summary>
-        public static Color CenterColor = new Color(0.149f, 0.173f, 0.361f); // #262C5C
-        public static Color EdgeColor = new Color(0.067f, 0.078f, 0.180f);   // #11142E
+        /// <summary>Flat studio navy and the coral accent line.</summary>
+        public static Color BackgroundColor = new Color(0.071f, 0.082f, 0.184f); // #12152F
+        public static Color LineColor = new Color(1f, 0.42f, 0.29f);              // #FF6B4A
 
-        private const float FadeOut = 0.35f, SkipAfter = 0.5f;
-        private CanvasGroup group;
-        private RectTransform bird, word;
-        private CanvasGroup wordGroup;
+        // layout in 1080 × 1920 canvas units (centre of the screen = 0, 0)
+        private const float BirdSize = 230f, BirdY = 160f, LineWidth = 340f, LineHeight = 4f, LineY = 3f, WordWidth = 380f, WordY = -92f, WordRise = 30f;
+        private const float FadeOut = 0.4f, SkipAfter = 0.5f;
+
+        private CanvasGroup group, birdGroup, wordGroup;
+        private RectTransform bird, line, word;
         private float age;
         private bool leaving;
         private Action onDone;
-        private Texture2D glow;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState() // Enter Play Mode without a domain reload keeps statics
@@ -80,42 +83,46 @@ namespace Plunkiva.Core
             gameObject.AddComponent<GraphicRaycaster>(); // the game underneath gets no taps meanwhile
             group = gameObject.AddComponent<CanvasGroup>();
 
-            // navy background with a soft light in the middle (stays round on any screen shape)
-            Image back = Img(transform, null, EdgeColor, "Background");
-            Stretch(back.rectTransform);
+            Image back = Img(transform, null, BackgroundColor, "Background");
+            back.rectTransform.anchorMin = Vector2.zero;
+            back.rectTransform.anchorMax = Vector2.one;
+            back.rectTransform.offsetMin = back.rectTransform.offsetMax = Vector2.zero;
             back.raycastTarget = true;
-            glow = RadialTexture(128, CenterColor, EdgeColor);
-            Image light = Img(transform, Sprite.Create(glow, new Rect(0, 0, glow.width, glow.height), new Vector2(0.5f, 0.5f)), Color.white, "Light");
-            Stretch(light.rectTransform);
-            var fit = light.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = 1f;
 
             Sprite birdArt = LoadSprite("PlunkivaSplash/Bird"), wordArt = LoadSprite("PlunkivaSplash/Word");
-            if (birdArt != null && wordArt != null)
+            if (birdArt != null)
             {
                 bird = Img(transform, birdArt, Color.white, "Bird").rectTransform;
-                bird.sizeDelta = new Vector2(460f, 460f);
-                bird.anchoredPosition = new Vector2(0f, 170f);
+                bird.sizeDelta = new Vector2(BirdSize, BirdSize);
+                bird.anchoredPosition = new Vector2(0f, BirdY);
+                birdGroup = bird.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            line = Img(transform, null, LineColor, "Line").rectTransform;
+            line.sizeDelta = new Vector2(0f, LineHeight);
+            line.anchoredPosition = new Vector2(0f, LineY);
+
+            if (wordArt != null)
+            {
                 word = Img(transform, wordArt, Color.white, "Word").rectTransform;
-                word.sizeDelta = new Vector2(620f, 620f * wordArt.rect.height / Mathf.Max(1f, wordArt.rect.width));
-                word.anchoredPosition = new Vector2(0f, -190f);
+                word.sizeDelta = new Vector2(WordWidth, WordWidth * wordArt.rect.height / Mathf.Max(1f, wordArt.rect.width));
             }
             else
             {
                 var text = new GameObject("Studio", typeof(RectTransform)).AddComponent<Text>();
                 text.transform.SetParent(transform, false);
-                text.text = "Plunkiva\n<size=48>STUDIO</size>";
+                text.text = "Plunkiva\n<size=34>S T U D I O</size>";
                 text.supportRichText = true;
                 text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                text.fontSize = 120;
+                text.fontSize = 96;
                 text.fontStyle = FontStyle.Bold;
                 text.alignment = TextAnchor.MiddleCenter;
                 text.color = Color.white;
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
                 text.verticalOverflow = VerticalWrapMode.Overflow;
+                text.raycastTarget = false;
                 word = text.rectTransform;
-                word.sizeDelta = new Vector2(900f, 400f);
+                word.sizeDelta = new Vector2(900f, 300f);
             }
             wordGroup = word.gameObject.AddComponent<CanvasGroup>();
             Animate();
@@ -131,21 +138,26 @@ namespace Plunkiva.Core
 
         private void Animate()
         {
+            // 1. the bird eases in: fade + settle from 92 % (0.10 → 0.75 s)
+            float b = EaseOut(Phase(0.10f, 0.65f));
             if (bird != null)
             {
-                // pop in with an overshoot, a little tilt that settles, then a slow breath
-                float k = Mathf.Clamp01((age - 0.08f) / 0.55f), x = k - 1f;
-                float pop = k <= 0f ? 0f : 1f + 2.7f * x * x * x + 1.7f * x * x;
-                float breathe = 1f + Mathf.Sin(age * 3f) * 0.012f;
-                bird.localScale = Vector3.one * pop * breathe;
-                bird.localRotation = Quaternion.Euler(0f, 0f, (1f - k) * 14f + Mathf.Sin(age * 2.4f) * 1.5f * k);
+                birdGroup.alpha = b;
+                bird.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, b);
             }
-            float w = Mathf.Clamp01((age - 0.45f) / 0.4f);
-            w = w * w * (3f - 2f * w);
+            // 2. the coral line draws out from the middle (0.55 → 1.05 s)
+            line.sizeDelta = new Vector2(LineWidth * EaseInOut(Phase(0.55f, 0.5f)), LineHeight);
+            // 3. the name rises into place (0.85 → 1.35 s)
+            float w = EaseOut(Phase(0.85f, 0.5f));
             wordGroup.alpha = w;
-            word.anchoredPosition = new Vector2(0f, (bird != null ? -190f : 0f) - (1f - w) * 40f);
-            group.alpha = 1f - Mathf.Clamp01((age - (Duration - FadeOut)) / FadeOut);
+            word.anchoredPosition = new Vector2(0f, (bird != null ? WordY : 0f) - (1f - w) * WordRise);
+            // 4. hold, then fade everything
+            group.alpha = 1f - EaseInOut(Phase(Duration - FadeOut, FadeOut));
         }
+
+        private float Phase(float start, float length) => Mathf.Clamp01((age - start) / Mathf.Max(0.01f, length));
+        private static float EaseOut(float t) => 1f - (1f - t) * (1f - t) * (1f - t);
+        private static float EaseInOut(float t) => t < 0.5f ? 4f * t * t * t : 1f - Mathf.Pow(-2f * t + 2f, 3f) * 0.5f;
 
         private void Finish()
         {
@@ -160,7 +172,6 @@ namespace Plunkiva.Core
 
         private void OnDestroy()
         {
-            if (glow != null) Destroy(glow);
             if (IsShowing) { IsShowing = false; Finished?.Invoke(); } // destroyed early (scene reset): never leave waiters hanging
         }
 
@@ -183,29 +194,6 @@ namespace Plunkiva.Core
             img.preserveAspect = sprite != null;
             img.raycastTarget = false;
             return img;
-        }
-
-        private static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-        }
-
-        private static Texture2D RadialTexture(int size, Color center, Color edge)
-        {
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[size * size];
-            float c = (size - 1) * 0.5f;
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float d = Mathf.Clamp01(Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c);
-                    px[y * size + x] = Color.Lerp(center, edge, d * d * (3f - 2f * d));
-                }
-            t.SetPixels(px);
-            t.Apply(false, true);
-            return t;
         }
     }
 }
