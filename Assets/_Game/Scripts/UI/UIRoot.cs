@@ -80,6 +80,24 @@ namespace TinyRex.UI
         public RectTransform UnlockBuildButton => unlock.BuildButton;
         private GuideDialog guideDialog;
 
+        /// <summary>
+        /// The free screen area (pixels) between the top bars (top line + quest bar) and a bottom window whose top edge
+        /// is <paramref name="windowTop"/> canvas units above the bottom of the safe area. Measured on the real screen
+        /// (canvas scale, notches, gesture bar), so a room framed in it looks the same on every device.
+        /// </summary>
+        public Rect ScreenAbovePanel(float windowTop)
+        {
+            float scale = CanvasRect != null ? CanvasRect.lossyScale.x : 1f; // screen pixels per canvas unit
+            if (scale <= 0f) scale = 1f;
+            Rect safe = Screen.safeArea;
+            if (safe.width <= 0f || safe.height <= 0f) safe = new Rect(0f, 0f, Screen.width, Screen.height);
+            float gap = 16f * scale;
+            float top = safe.yMax - (HudPanel.QuestTop + 96f) * scale - gap;
+            float bottom = safe.yMin + windowTop * scale + gap;
+            if (top - bottom < 120f * scale) bottom = top - 120f * scale; // never an empty area (tiny landscape screens)
+            return Rect.MinMaxRect(safe.xMin + gap, bottom, safe.xMax - gap, top);
+        }
+
         /// <summary>True while a modal window covers the town (taps don't reach buildings).</summary>
         public bool BlocksWorld
         {

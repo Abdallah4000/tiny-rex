@@ -256,6 +256,11 @@ namespace TinyRex.Town
             if (!any) return;
             float pad = layout.plotHalf + 2f;
             cameraController.SetBounds(min - Vector2.one * pad, max + Vector2.one * pad);
+            // zooming out may go as far as showing all of it (rooms, walls and a little land around)
+            float edge = layout.plotHalf + 1f;
+            var area = new Bounds();
+            area.SetMinMax(new Vector3(min.x - edge, 0f, min.y - edge), new Vector3(max.x + edge, 6f, max.y + edge));
+            cameraController.SetTownArea(area);
         }
 
         private Material spriteMaterial;
@@ -384,52 +389,21 @@ namespace TinyRex.Town
         }
 
         /// <summary>
-        /// Frames a point in the free space between the top bars and a bottom window: <paramref name="coveredFraction"/>
-        /// is how much of the screen height the window covers (0.56 = 56 %), <paramref name="zoom"/> how close to get.
+        /// Frames the whole room (all four corners, walls included) inside <paramref name="screenArea"/>: the free
+        /// space between the top bars and an open window, in screen pixels (UIRoot.ScreenAbovePanel measures it on the
+        /// real device, so every screen shape, notch and UI scale gets the same result). With an
+        /// <paramref name="item"/> the view leans a little towards that thing, as far as the room still fits.
         /// </summary>
-        public void FocusAbovePanel(Vector3 point, float coveredFraction, float zoom)
+        public void FrameRoom(BuildingState b, Rect screenArea, int item = -1)
         {
-            if (cameraController == null || cam == null) return;
-            // the free area runs from the window's top up to the top bar + quest bar; its middle is above the screen
-            // centre by (covered − topBars) / 2 of the screen height (the screen is 2 × ortho size tall in world units)
-            const float topBars = 0.13f;
-            float screenUp = (coveredFraction - topBars) * zoom;
-            Vector3 up = cam.transform.up;
-            up.y = 0f;
-            float flat = up.magnitude; // how much a step "up the screen" moves along the ground
-            if (flat < 1e-3f) { cameraController.FocusOn(point, zoom); return; }
-            up /= flat;
-            float pitch = Mathf.Max(10f, cam.transform.eulerAngles.x) * Mathf.Deg2Rad;
-            Vector3 shift = up * (screenUp / Mathf.Sin(pitch));
-            cameraController.FocusOnView(point - shift, zoom);
+            BuildingView v = b != null ? ViewOf(b.Id) : null;
+            if (v == null || cameraController == null) return;
+            Vector3 lean = item >= 0 ? (v.ItemWorld(item) - v.Center) * 0.25f : Vector3.zero;
+            cameraController.FrameInScreenRect(v.RoomBounds(layout.plotHalf), screenArea, lean, RoomViewZoom);
         }
 
-        /// <summary>The whole room in view above an open window (room / building windows).</summary>
-        public void FocusRoomAbovePanel(BuildingState b, float coveredFraction)
-        {
-            BuildingView v = ViewOf(b.Id);
-            if (v != null) FocusAbovePanel(RoomAim(v.Center), coveredFraction, RoomZoomFor(coveredFraction));
-        }
-
-        /// <summary>
-        /// Where to aim for a room: the middle of its walls (not the floor), so the walls' tops stay clear of the top
-        /// bars and the room sits in the middle of the free space.
-        /// </summary>
-        public static Vector3 RoomAim(Vector3 roomCenter) => roomCenter + Vector3.up * 2.9f;
-
-        /// <summary>
-        /// Zoom at which a whole room (walls included) fits in the free space above a window that covers
-        /// <paramref name="coveredFraction"/> of the screen: a room is about 5.3 / zoom of the screen tall.
-        /// </summary>
-        public static float RoomZoomFor(float coveredFraction)
-        {
-            const float roomScreen = 5.3f, topBars = 0.13f, margin = 0.05f;
-            float free = 1f - coveredFraction - topBars - margin;
-            return Mathf.Clamp(roomScreen / Mathf.Max(0.1f, free), RoomViewZoom, 26f);
-        }
-
-        /// <summary>Zoom that shows a whole room, walls solid, in the space above a window.</summary>
-        public const float RoomViewZoom = 13.5f; // the closest a window view gets (walls stay solid)
+        /// <summary>The closest a window view gets (walls stay solid: they start fading at zoom 11).</summary>
+        public const float RoomViewZoom = 11.5f;
 
         // ---------- towns ----------
         /// <summary>Counts the places of this town (coming-soon plots don't count) and how many are open.</summary>

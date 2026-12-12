@@ -88,7 +88,8 @@ namespace TinyRex.UI
         {
             b = state;
             Open();
-            root.Town.FocusRoomAbovePanel(state, (1190f + 24f) / 1920f); // the building stays in view above the window
+            // the whole building stays in view above the window (+40: the round picture badge on the card's corner)
+            root.Town.FrameRoom(state, root.ScreenAbovePanel(1190f + 24f + 40f));
             barShown = root.Town.Model.MilestoneProgress(state); // starts where it is, then slides on upgrades
             Ui.SetFill(cycle, barShown);
         }

@@ -38,6 +38,31 @@ namespace TinyRex.Buildings
         public Vector3 BubbleWorld => transform.position + bubbleOffset;
         public Vector3 Center => transform.position;
 
+        /// <summary>
+        /// World box of the room as it looks now (floor, walls, things), kept to its plot so a tall prop or an effect
+        /// can't blow it up. A plot that isn't built yet gives the plot with standard wall height.
+        /// </summary>
+        public Bounds RoomBounds(float plotHalf)
+        {
+            Vector3 c = transform.position;
+            var plot = new Bounds(c + Vector3.up * 2.9f, new Vector3(plotHalf * 2f, 5.8f, plotHalf * 2f));
+            if (builtRoot == null || !builtRoot.activeInHierarchy) return plot;
+            Bounds b = default;
+            bool any = false;
+            foreach (MeshRenderer r in builtRoot.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            if (!any) return plot;
+            float lim = plotHalf + 0.8f;
+            Vector3 min = Vector3.Max(b.min, c + new Vector3(-lim, -0.2f, -lim));
+            Vector3 max = Vector3.Min(b.max, c + new Vector3(lim, 8f, lim));
+            b.SetMinMax(min, Vector3.Max(min, max));
+            return b;
+        }
+
         public void Refresh(BuildingState state)
         {
             bool open = state != null && state.Unlocked;

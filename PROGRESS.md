@@ -50,6 +50,17 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Camera: whole-town zoom-out, room framing on every device (2026-12-12)
+- **Zoom out to the whole town:** the zoom-out limit is no longer a fixed 15. TownView gives the camera the box of
+  the reached town (`SetTownArea`); the player can zoom out until all of it fits in 94 % × 70 % of the screen
+  (room for the top bars and bottom buttons), never past 45. It follows the screen shape. The camera steps back on
+  far zooms so near ground isn't clipped.
+- **Room above a window:** the old framing guessed (fixed 1920 canvas, 13 % top bars, 5.3-unit room). It now
+  measures: `UIRoot.ScreenAbovePanel(windowTop)` gives the real pixel area between the quest bar and the window's
+  top (canvas scale, notch, gesture bar), `BuildingView.RoomBounds` gives the room's real box (walls and things),
+  and `IsoCameraController.FrameInScreenRect` picks the zoom and aim that fit all of it there. Tapping an item
+  leans the view towards it only as far as the room still fits. Closest window zoom is 11.5 (walls stay solid).
+
 ## New repo: github.com/Abdallah4000/tiny-rex (2026-12-12)
 - Moved from the old `Ghost-Hotel-Tycoon` repo; `tiny-rex/phase-1` merged into `main`.
 - Self-contained: Core Kit 0.9.0 is now an embedded package (`Packages/com.plunkiva.corekit`, copied from the

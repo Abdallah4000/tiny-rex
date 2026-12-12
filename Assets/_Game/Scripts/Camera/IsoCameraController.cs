@@ -33,7 +33,107 @@ namespace TinyRex.CameraControl
 
         /// <summary>Farthest zoom-out that still shows the town's details (caps old scenes saved with a bigger value).</summary>
         private const float ZoomOutCap = 15f;
-        private float MaxZoom => Mathf.Max(Mathf.Min(maxZoom, ZoomOutCap), viewOverride, StudioZoom);
+        /// <summary>The player may always zoom out far enough to see the whole town they've reached (see SetTownArea).</summary>
+        private float MaxZoom => Mathf.Max(Mathf.Min(maxZoom, ZoomOutCap), townZoom, viewOverride, StudioZoom);
+
+        /// <summary>Farthest any view may go (a huge town still keeps its details readable).</summary>
+        private const float ZoomOutLimit = 45f;
+
+        [Tooltip("Share of the screen the whole town may fill when zoomed all the way out (room for the top bars and bottom buttons).")]
+        [SerializeField] private Vector2 townFill = new Vector2(0.94f, 0.7f);
+
+        private Bounds townArea;
+        private bool hasTownArea;
+        private float townZoom;
+
+        /// <summary>The part of the town the player has reached (world box): zooming out stops once all of it fits.</summary>
+        public void SetTownArea(Bounds area)
+        {
+            townArea = area;
+            hasTownArea = true;
+            UpdateTownZoom();
+        }
+
+        private void UpdateTownZoom()
+        {
+            if (!hasTownArea || cam == null) return;
+            Project(townArea, out Vector2 min, out Vector2 max);
+            townZoom = Mathf.Min(ZoomOutLimit, FitSize(max - min, new Vector2(cam.pixelWidth * townFill.x, cam.pixelHeight * townFill.y)));
+        }
+
+        /// <summary>
+        /// Frames a world box inside a screen rectangle (pixels, e.g. the free space between the top bars and a window):
+        /// the zoom is the closest at which the whole box fits (never closer than <paramref name="minSize"/>), and the
+        /// view may lean by <paramref name="leanWorld"/> as far as the spare room allows. The zoom may pass the player's
+        /// zoom-out limit until the player zooms or the window closes. Returns the zoom used.
+        /// </summary>
+        public float FrameInScreenRect(Bounds box, Rect screenPx, Vector3 leanWorld = default, float minSize = 0f)
+        {
+            if (cam == null) cam = GetComponent<Camera>();
+            float h = cam.pixelHeight, w = cam.pixelWidth;
+            screenPx = Rect.MinMaxRect(Mathf.Max(0f, screenPx.xMin), Mathf.Max(0f, screenPx.yMin), Mathf.Min(w, screenPx.xMax), Mathf.Min(h, screenPx.yMax));
+            if (screenPx.width < 20f || screenPx.height < 20f) screenPx = new Rect(0f, 0f, w, h);
+
+            Project(box, out Vector2 min, out Vector2 max);
+            Vector2 size = max - min;
+            float ortho = Mathf.Clamp(FitSize(size, screenPx.size), minSize, ZoomOutLimit);
+            float perUnit = h / (2f * ortho); // pixels per world unit
+
+            // lean towards a chosen thing, only as far as the box still stays inside the rectangle
+            Vector2 slack = Vector2.Max(Vector2.zero, (screenPx.size / perUnit - size) * 0.5f);
+            Vector2 lean = View(leanWorld);
+            lean = new Vector2(Mathf.Clamp(lean.x, -slack.x, slack.x), Mathf.Clamp(lean.y, -slack.y, slack.y));
+
+            // the rectangle's middle shows the box's middle; the screen's middle is where the camera looks
+            Vector2 target = (min + max) * 0.5f + lean;
+            Vector2 offsetPx = screenPx.center - new Vector2(w, h) * 0.5f;
+            Vector2 viewCenter = target - offsetPx / perUnit;
+
+            viewOverride = ortho;
+            FocusOn(GroundForView(viewCenter), ortho);
+            return ortho;
+        }
+
+        /// <summary>Orthographic size at which a view-space size (world units) fits a pixel area.</summary>
+        private float FitSize(Vector2 viewSize, Vector2 areaPx)
+        {
+            float h = cam.pixelHeight;
+            return Mathf.Max(viewSize.y * h / (2f * Mathf.Max(1f, areaPx.y)), viewSize.x * h / (2f * Mathf.Max(1f, areaPx.x)), 0.5f);
+        }
+
+        private Quaternion ViewRotation => Quaternion.Euler(pitch, yaw, 0f);
+
+        /// <summary>A world point (or offset) in view coordinates: (along the screen's right, along the screen's up).</summary>
+        private Vector2 View(Vector3 p)
+        {
+            Quaternion rot = ViewRotation;
+            return new Vector2(Vector3.Dot(p, rot * Vector3.right), Vector3.Dot(p, rot * Vector3.up));
+        }
+
+        /// <summary>The view-space rectangle a world box covers.</summary>
+        private void Project(Bounds b, out Vector2 min, out Vector2 max)
+        {
+            min = new Vector2(float.MaxValue, float.MaxValue);
+            max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < 8; i++)
+            {
+                var p = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                Vector2 v = View(p);
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+        }
+
+        /// <summary>The ground point (y = 0) the camera must look at for its view centre to be <paramref name="v"/>.</summary>
+        private Vector3 GroundForView(Vector2 v)
+        {
+            Quaternion rot = ViewRotation;
+            Vector3 right = rot * Vector3.right, up = rot * Vector3.up;
+            Vector3 flat = new Vector3(up.x, 0f, up.z);
+            float s = flat.magnitude; // how much of a step up the screen lies along the ground (sin of the tilt)
+            if (s < 1e-3f) return right * v.x;
+            return right * v.x + flat / s * (v.y / s);
+        }
 
         /// <summary>Editor store-shot tool only: while above 0 the view may zoom out this far and leaves the pan limits.</summary>
         public static float StudioZoom;
@@ -41,13 +141,6 @@ namespace TinyRex.CameraControl
         /// <summary>A window view may zoom out further than the player can (so a whole room fits above it); the player's
         /// own pinch or wheel ends it.</summary>
         private float viewOverride;
-
-        /// <summary>Flies to a point at a zoom that may go past the normal zoom-out limit (window views).</summary>
-        public void FocusOnView(Vector3 worldPoint, float zoom)
-        {
-            viewOverride = zoom;
-            FocusOn(worldPoint, zoom);
-        }
 
         [Tooltip("Zoom change per mouse-wheel notch, as a fraction of the current zoom.")]
         [Range(0.01f, 0.5f)] [SerializeField] private float wheelStep = 0.12f;
@@ -102,6 +195,7 @@ namespace TinyRex.CameraControl
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            UpdateTownZoom(); // (follows the screen shape)
             // a window is open (or the pointer is over UI): the town doesn't pan or zoom under it
             bool blocked = BlockInput != null && BlockInput();
             bool pinching = !blocked && HandlePinch();
@@ -225,7 +319,8 @@ namespace TinyRex.CameraControl
         private void Apply()
         {
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
-            transform.position = focus - transform.forward * distance;
+            // far zoom-outs show ground well in front of the focus: step back so none of it is behind the near plane
+            transform.position = focus - transform.forward * Mathf.Max(distance, zoom * 2.4f + 12f);
             cam.orthographicSize = zoom;
             float fade = Mathf.InverseLerp(wallFadeStartZoom, wallFadeFullZoom, zoom);
             Shader.SetGlobalFloat(WallFadeId, fade);

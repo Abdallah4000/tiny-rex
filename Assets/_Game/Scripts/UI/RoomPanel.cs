@@ -83,12 +83,12 @@ namespace TinyRex.UI
             Canvas.ForceUpdateCanvases();
             scroll.verticalNormalizedPosition = 1f;
             if (focusItem >= 0) FocusItem(focusItem, true);
-            else root.Town.FocusRoomAbovePanel(state, Covered);
+            else root.Town.FrameRoom(state, root.ScreenAbovePanel(WindowTop));
         }
 
         private const float PanelHeight = 930f;
-        /// <summary>Share of the screen the window covers (the room is framed above it).</summary>
-        private const float Covered = (PanelHeight + 24f) / 1920f;
+        /// <summary>The window's top edge above the safe area's bottom (canvas units): the room is framed above it.</summary>
+        private const float WindowTop = PanelHeight + 24f;
 
         /// <summary>Sections: things dinos use (beds, tables…), then decorations, then walls and floor; cheapest first.</summary>
         private void Rebuild()
@@ -212,7 +212,7 @@ namespace TinyRex.UI
             selected = index;
             BuildingView v = root.Town.ViewOf(b.Id);
             // the whole room stays in view above the window, centred a little towards the chosen thing
-            if (v != null) root.Town.FocusAbovePanel(TownView.RoomAim(Vector3.Lerp(v.Center, v.ItemWorld(index), 0.25f)), Covered, TownView.RoomZoomFor(Covered));
+            root.Town.FrameRoom(b, root.ScreenAbovePanel(WindowTop), index);
             if (v != null)
             {
                 if (preview) v.Preview(b, index); // the chosen thing shows as a hologram in its spot
