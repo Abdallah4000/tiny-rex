@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Plunkiva.Core
 {
     /// <summary>
-    /// The Plunkiva Studio intro every game opens with: warm cream screen, the bird pops in with a bounce, "Plunkiva
+    /// The Plunkiva Studio intro every game opens with: studio-navy screen, the white bird pops in with a bounce, "Plunkiva
     /// STUDIO" fades up under it, then everything fades away (about 2 s; a tap skips it).
     /// It is an overlay on top of everything, so the game keeps loading behind it and no time is lost.
     ///
@@ -29,9 +29,9 @@ namespace Plunkiva.Core
         /// <summary>Called once the intro has faded away.</summary>
         public static event Action Finished;
 
-        /// <summary>Background colours: middle and edges (soft radial light).</summary>
-        public static Color CenterColor = new Color(1f, 1f, 1f);
-        public static Color EdgeColor = new Color(1f, 0.922f, 0.816f); // #FFEBD0
+        /// <summary>Background colours: middle and edges (soft radial light). Studio navy, like the logo.</summary>
+        public static Color CenterColor = new Color(0.149f, 0.173f, 0.361f); // #262C5C
+        public static Color EdgeColor = new Color(0.067f, 0.078f, 0.180f);   // #11142E
 
         private const float FadeOut = 0.35f, SkipAfter = 0.5f;
         private CanvasGroup group;
@@ -80,7 +80,7 @@ namespace Plunkiva.Core
             gameObject.AddComponent<GraphicRaycaster>(); // the game underneath gets no taps meanwhile
             group = gameObject.AddComponent<CanvasGroup>();
 
-            // cream background with a soft light in the middle (stays round on any screen shape)
+            // navy background with a soft light in the middle (stays round on any screen shape)
             Image back = Img(transform, null, EdgeColor, "Background");
             Stretch(back.rectTransform);
             back.raycastTarget = true;
@@ -111,7 +111,7 @@ namespace Plunkiva.Core
                 text.fontSize = 120;
                 text.fontStyle = FontStyle.Bold;
                 text.alignment = TextAnchor.MiddleCenter;
-                text.color = new Color(0.086f, 0.102f, 0.227f); // #161A3A
+                text.color = Color.white;
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
                 text.verticalOverflow = VerticalWrapMode.Overflow;
                 word = text.rectTransform;

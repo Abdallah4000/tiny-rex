@@ -190,10 +190,7 @@ namespace Plunkiva.Core.EditorTools
 ";
         }
 
-        /// <summary>Link back to the studio's list of games (pages on the studio legal site sit two folders down).</summary>
-        private const string SiteNav = "<p class=\"nav\"><a href=\"../../\">← All Plunkiva Studio games</a></p>\n";
-
-        /// <summary>The privacy page. <paramref name="inSite"/>: on the studio legal site (relative links, back link).</summary>
+        /// <summary>The privacy page. <paramref name="inSite"/>: on the studio legal site (relative link to the terms).</summary>
         public static string PrivacyHtml(LegalPageSettings s, bool inSite = false)
         {
             string game = E(Game(s)), studio = E(s.studioName);
@@ -272,10 +269,10 @@ namespace Plunkiva.Core.EditorTools
             string intro = $"<p>This policy explains what information the game <b>{game}</b> (\"the game\") uses, why, and the\nchoices you have. The game is made by <b>{studio}</b> (\"we\", \"us\").</p>";
             string terms = inSite ? $"../{TermsFolder}/" : s.termsUrl;
             string footer = string.IsNullOrWhiteSpace(terms) ? "" : $"<p class=\"muted\">See also our {Link(terms, "Terms of Service")}.</p>";
-            return Page(s, "Privacy Policy", intro, d, footer, inSite ? SiteNav : "");
+            return Page(s, "Privacy Policy", intro, d, footer); // no link to other games: a game's page stands alone
         }
 
-        /// <summary>The terms page. <paramref name="inSite"/>: on the studio legal site (relative links, back link).</summary>
+        /// <summary>The terms page. <paramref name="inSite"/>: on the studio legal site (relative link to the privacy page).</summary>
         public static string TermsHtml(LegalPageSettings s, bool inSite = false)
         {
             string privacy = inSite ? $"../{PrivacyFolder}/" : s.privacyUrl;
@@ -338,7 +335,7 @@ namespace Plunkiva.Core.EditorTools
             d.Section("Contact", $"<p>{studio} · {Mail(s)}</p>");
 
             string intro = $"<p>These terms apply when you download or play <b>{game}</b> (\"the game\"), made by <b>{studio}</b>\n(\"we\", \"us\"). By playing, you agree to them. If you don't agree, please don't use the game.</p>";
-            return Page(s, "Terms of Service", intro, d, "", inSite ? SiteNav : "");
+            return Page(s, "Terms of Service", intro, d, "");
         }
 
         // ---------- studio legal site (one repo for every game) ----------
@@ -420,7 +417,6 @@ namespace Plunkiva.Core.EditorTools
             string game = E(Game(s));
             return $@"{Head($"{game} · Privacy & Terms", $"Privacy policy and terms of service of {game} by {E(s.studioName)}.", Accent(s))}
 <body><main>
-<p class=""nav""><a href=""../"">← All Plunkiva Studio games</a></p>
 <h1>{game}</h1>
 <p class=""muted"">{E(s.studioName)} · Last updated: {E(Date(s))}</p>
 <ul class=""games"">
