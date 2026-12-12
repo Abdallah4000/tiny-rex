@@ -13,5 +13,12 @@ namespace TinyRex.Core
     public sealed class AdsConfig : PlatformConfig
     {
         public const string ResourceName = "TinyRexAdsConfig";
+
+        public AdsConfig()
+        {
+            // a new asset (fresh clone → Update Project) starts with the hosted legal pages
+            privacyPolicyUrl = StudioInfo.LegalSiteUrl + "/tinyrex/privacy-policy/";
+            termsOfServiceUrl = StudioInfo.LegalSiteUrl + "/tinyrex/terms-of-service/";
+        }
     }
 }

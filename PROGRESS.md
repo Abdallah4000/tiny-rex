@@ -54,7 +54,9 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - Repo github.com/Abdallah4000/Plunkiva-Studio-p-p (clone: `D:\studio projects\Plunkiva-Studio-p-p`), Cloudflare
   Pages: `/` lists the games, `/tinyrex/privacy-policy/`, `/tinyrex/terms-of-service/`. `StoreArt/legal` removed.
 - Kit Legal Pages → **Write to the studio legal site** adds a game folder and rebuilds the front page.
-- Waiting for the Cloudflare address: then TinyRexAdsConfig privacy / terms URLs and `StudioInfo.LegalSiteUrl`.
+- Hosted at https://plunkiva-studio-p-p.pages.dev (all 4 pages checked: 200). TinyRexAdsConfig has
+  `/tinyrex/privacy-policy/` + `/tinyrex/terms-of-service/` (AdsConfig defaults to them too); kit
+  `StudioInfo.LegalSiteUrl` set, so new games get their addresses from the Legal Pages window by themselves.
 
 ## Core Kit 0.11.0: Plunkiva Studio intro + Tiny Rex's general parts moved to the kit (2026-12-12)
 - **Studio intro** (kit `StudioSplash`, design A "warm cream", picked from 3 renders): bird pops in, "Plunkiva STUDIO"

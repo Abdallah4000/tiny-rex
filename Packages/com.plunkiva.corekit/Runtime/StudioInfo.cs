@@ -16,7 +16,7 @@ namespace Plunkiva.Core
         /// <summary>Repo with every game's privacy policy and terms (hosted on Cloudflare Pages).</summary>
         public const string LegalSiteRepo = "https://github.com/Abdallah4000/Plunkiva-Studio-p-p";
 
-        /// <summary>Public address of that site (empty until it is hosted). Pages: &lt;address&gt;/&lt;game&gt;/privacy-policy/.</summary>
-        public const string LegalSiteUrl = "";
+        /// <summary>Public address of that site (no trailing slash). Pages: &lt;address&gt;/&lt;game&gt;/privacy-policy/.</summary>
+        public const string LegalSiteUrl = "https://plunkiva-studio-p-p.pages.dev";
     }
 }
