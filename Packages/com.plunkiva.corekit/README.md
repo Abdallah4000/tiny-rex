@@ -7,7 +7,7 @@ internally, what it needs, every Inspector field, every public method, and the r
 | | |
 |---|---|
 | Package name | `com.plunkiva.corekit` |
-| Version | 0.12.0 (0.12.0: Legal Pages write into the studio legal site repo (one Cloudflare Pages site, a folder per game, front page rebuilt), StudioInfo.LegalSiteRepo / LegalSiteUrl · 0.11.0: StudioSplash (studio intro, automatic), UILoadingScreen, IsoCamera (+ fit area, frame a box above a panel), UISafeArea + UIAdaptiveScaler + ScreenAreaBetween, PlatformConfig, PrivacyOptions, SaveFile, InputHelper pinch + wheel · editor StoreBuilds (Google Play / APK / itch / CrazyGames with checks), Add Platform Scripts (AdMob + UMP, Unity IAP, CrazyGames templates) · 0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
+| Version | 0.13.0 (0.13.0: Tools → Plunkiva → Set Up New Game (folders, platform scripts, PlatformConfig, legal pages published online with the links filled; offered on first open), LegalSite (find / clone / pull / commit + push the legal site) · 0.12.0: Legal Pages write into the studio legal site repo (one Cloudflare Pages site, a folder per game, front page rebuilt), StudioInfo.LegalSiteRepo / LegalSiteUrl · 0.11.0: StudioSplash (studio intro, automatic), UILoadingScreen, IsoCamera (+ fit area, frame a box above a panel), UISafeArea + UIAdaptiveScaler + ScreenAreaBetween, PlatformConfig, PrivacyOptions, SaveFile, InputHelper pinch + wheel · editor StoreBuilds (Google Play / APK / itch / CrazyGames with checks), Add Platform Scripts (AdMob + UMP, Unity IAP, CrazyGames templates) · 0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
 | Namespace | `Plunkiva.Core` (add `using Plunkiva.Core;` to your scripts) |
 | Unity | 2021.3 LTS or newer (tested design targets 2022 LTS and Unity 6) |
 | Location | `D:\Plunkiva Studio\CoreKit` |
@@ -878,6 +878,19 @@ where the slug is the game name before any `:` ("Tiny Rex: Dino Town" → `tiny-
 `https://<slug>-….pages.dev/` addresses. From code: `LegalPages.Write(settings, folder)`. Rewrite instead of editing
 the HTML by hand. Review the text once per game: it is a solid template, not legal advice.
 
+**0.13.0: Set Up New Game (one click, offered automatically).** The first time the kit is opened in a project
+without a PlatformConfig it asks "Set up as a new Plunkiva Studio game?" (once per project; later: Tools → Plunkiva →
+Set Up New Game). It makes, in this order:
+1. `Assets/_Game/` Scripts, Art, Audio, Data, Prefabs, Scenes, Resources;
+2. `Assets/_Game/Platform/` platform scripts + `Assets/_Game/Resources/PlatformConfig.asset` (Add Platform Scripts);
+3. the game's privacy policy and terms on the studio legal site, **published**: `LegalSite` finds the local clone
+   (remembered, or `Plunkiva-Studio-p-p` next to the project or a parent folder, or clones it into
+   Documents/Plunkiva), `git pull`, writes `<game>/…` + the front page, `git commit` + `git push`; Cloudflare Pages
+   puts it online at `StudioInfo.LegalSiteUrl/<game>/privacy-policy/` and `…/terms-of-service/` within a minute;
+4. both links + `StudioInfo.ContactEmail` in the PlatformConfig.
+Safe to run again (nothing overwritten except the legal pages, rebuilt from the saved answers). The Legal Pages window's
+**Write + publish online** does steps 3–4 after you change the answers. Needs git on the PATH, signed in to GitHub.
+
 **0.12.0: the studio legal site.** All games' pages live in ONE repo (`StudioInfo.LegalSiteRepo`, hosted on Cloudflare
 Pages from GitHub at `StudioInfo.LegalSiteUrl`): `/` lists every game, `/<game>/privacy-policy/` and
 `/<game>/terms-of-service/` (`<game>` = `LegalPages.GameId`: "Tiny Rex: Dino Town" → `tinyrex`). In the window set
@@ -1106,6 +1119,7 @@ Session log entry.
 | Coins flying into the counter after a reward | `UICoinFly` |
 | Clouds / balloons drifting across a menu | `UIDrift` |
 | ZIP a web build for itch.io or portals; per-store build settings | `BuildUtility` (editor) |
+| Start a new game (folders, ads/store scripts, legal pages online, links) | Tools → Plunkiva → Set Up New Game (offered on first open) |
 | Studio intro at app start | `StudioSplash` (automatic; nothing to do) |
 | Loading screen between boot and the game | `UILoadingScreen.Begin(scene, options)` |
 | Iso / town camera: pan, pinch, zoom out to fit, frame a room above a panel | `IsoCamera` (+ `UISafeArea.ScreenAreaBetween`) |

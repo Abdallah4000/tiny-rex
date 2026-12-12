@@ -479,8 +479,9 @@ don't edit the HTML by hand (it is overwritten). Contact: {s.contactEmail}.
         private void OnEnable()
         {
             folder = EditorPrefs.GetString(PrefKey, "Legal");
-            siteFolder = EditorPrefs.GetString(SiteFolderKey, ""); // one site for every project on this computer
-            siteUrl = EditorPrefs.GetString(SiteUrlKey, StudioInfo.LegalSiteUrl);
+            siteFolder = LegalSite.Find() ?? ""; // one site for every project on this computer
+            siteUrl = EditorPrefs.GetString(SiteUrlKey, "");
+            if (string.IsNullOrWhiteSpace(siteUrl)) siteUrl = StudioInfo.LegalSiteUrl;
             LoadOrDefaults();
         }
 
@@ -563,14 +564,31 @@ don't edit the HTML by hand (it is overwritten). Contact: {s.contactEmail}.
             s.termsUrl = EditorGUILayout.TextField("Terms URL", s.termsUrl);
 
             EditorGUILayout.Space(10f);
+            if (GUILayout.Button("Write + publish online (and fill the game's links)", GUILayout.Height(34f)))
+            {
+                if (SiteReady) LegalSite.Remember(siteFolder);
+                bool online = LegalSite.WriteAndPublish(s, out string report, siteUrl);
+                siteFolder = LegalSite.Find() ?? siteFolder;
+                PlatformConfig config = StoreBuilds.FindConfig();
+                if (config != null && !string.IsNullOrEmpty(s.privacyUrl))
+                {
+                    Undo.RecordObject(config, "Legal links");
+                    config.privacyPolicyUrl = s.privacyUrl;
+                    config.termsOfServiceUrl = s.termsUrl;
+                    EditorUtility.SetDirty(config);
+                    AssetDatabase.SaveAssets();
+                    report += $"\n\n{config.name} has both links.";
+                }
+                EditorUtility.DisplayDialog(online ? "Published" : "Not published", report, "OK");
+            }
             using (new EditorGUI.DisabledScope(!SiteReady))
-                if (GUILayout.Button("Write to the studio legal site", GUILayout.Height(32f)))
+                if (GUILayout.Button("Only write to the site folder (publish by hand)"))
                 {
                     string path = LegalPages.WriteToSite(s, siteFolder, siteUrl);
                     Debug.Log($"[LegalPages] Written to {path}. Privacy: {s.privacyUrl}  Terms: {s.termsUrl}. Now commit + push the site repo.");
                     EditorUtility.RevealInFinder(Path.Combine(path, "index.html"));
                 }
-            if (!SiteReady) EditorGUILayout.HelpBox("Pick the site folder (a local clone of the site repo) to write there.", MessageType.Warning);
+            if (!SiteReady) EditorGUILayout.HelpBox("No local clone found: publishing clones it into Documents/Plunkiva the first time.", MessageType.Info);
 
             Header("Without the site");
             EditorGUI.BeginChangeCheck();

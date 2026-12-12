@@ -61,15 +61,24 @@ namespace Plunkiva.Core.EditorTools
         private static bool MakeConfig()
         {
             if (Resources.LoadAll<PlatformConfig>("").Length > 0) return false;
+            FindOrMakeConfig();
+            return true;
+        }
+
+        /// <summary>The game's PlatformConfig (any in a Resources folder), or a new one at Assets/_Game/Resources/PlatformConfig.asset.</summary>
+        public static PlatformConfig FindOrMakeConfig()
+        {
+            PlatformConfig existing = Resources.LoadAll<PlatformConfig>("").FirstOrDefault();
+            if (existing != null) return existing;
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath));
             var config = ScriptableObject.CreateInstance<PlatformConfig>();
             AssetDatabase.CreateAsset(config, ConfigPath);
             AssetDatabase.SaveAssets();
-            return true;
+            return config;
         }
 
         /// <summary>"Tiny Rex: Dino Town" → "TinyRex.Platform".</summary>
-        private static string Namespace()
+        public static string Namespace()
         {
             string name = PlayerSettings.productName.Split(':')[0];
             string id = new string(name.Where(char.IsLetterOrDigit).ToArray());

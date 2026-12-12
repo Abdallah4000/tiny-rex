@@ -50,6 +50,12 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Core Kit 0.13.0: Set Up New Game (2026-12-12)
+- Kit menu Tools → Plunkiva → Set Up New Game (offered on a new project's first open): `Assets/_Game` folders,
+  platform scripts + PlatformConfig, legal pages written into the studio legal site and **pushed** (git, Cloudflare
+  publishes), links filled into the PlatformConfig. Legal Pages window: **Write + publish online**. Tiny Rex already
+  has its config, so it isn't asked.
+
 ## One legal site for every game + Core Kit 0.12.0 (2026-12-12)
 - Repo github.com/Abdallah4000/Plunkiva-Studio-p-p (clone: `D:\studio projects\Plunkiva-Studio-p-p`), Cloudflare
   Pages: `/` lists the games, `/tinyrex/privacy-policy/`, `/tinyrex/terms-of-service/`. `StoreArt/legal` removed.
