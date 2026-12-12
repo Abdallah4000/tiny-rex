@@ -59,4 +59,5 @@ shader, portrait phone UI built in code. The repo folder is still called "Ghost 
   github.com/Abdallah4000/Plunkiva-Studio `CoreKit/`; to update, copy the newer CoreKit folder over it): use its services
   (AudioManager, Haptics, AdsManager, StoreService, InputHelper, SceneLoader, UI motion). Kit rules in its CLAUDE.md;
   only add things every game can reuse (0.8.0 added Idle BigNumber, UIRoundCorners, UIModelStage, SdfSculpt, ModelSnapshot;
-  0.9.0 added Idle RewardTimer and MockStoreProvider.Prices).
+  0.9.0 added Idle RewardTimer and MockStoreProvider.Prices; 0.10.0 added StudioInfo (contact e-mail
+  plunkivastudio@gmail.com) and Tools → Plunkiva → Legal Pages).

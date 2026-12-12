@@ -7,7 +7,7 @@ internally, what it needs, every Inspector field, every public method, and the r
 | | |
 |---|---|
 | Package name | `com.plunkiva.corekit` |
-| Version | 0.8.0 (0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
+| Version | 0.10.0 (0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
 | Namespace | `Plunkiva.Core` (add `using Plunkiva.Core;` to your scripts) |
 | Unity | 2021.3 LTS or newer (tested design targets 2022 LTS and Unity 6) |
 | Location | `D:\Plunkiva Studio\CoreKit` |
@@ -860,6 +860,24 @@ now)`, `RewardTimer.Clock(seconds)` → `"47:59:12"`. The first reward comes N h
 **`MockStoreProvider.Prices`**: test prices per product id (`Prices[id] = "$1.99"`), so price buttons show numbers in the
 Editor's test store instead of a fallback word ("Buy"). Real stores give the player's local price.
 
+### 4.x Added in 0.10.0
+
+**`StudioInfo`** (static): `StudioInfo.Name` = "Plunkiva Studio", `StudioInfo.ContactEmail` = **plunkivastudio@gmail.com**.
+The one place for the studio's contact details: use it as the default for a game's support e-mail ("Contact us",
+store page) and anything else that names the studio. Kit tools default to it.
+
+**Editor `LegalPages` + window Tools → Plunkiva → Legal Pages (Privacy + Terms)** (namespace `Plunkiva.Core.EditorTools`):
+every game needs a public privacy policy (Google Play, AdMob) and terms. Answer a few questions (game name, ads network
+and consent form, store and purchases, No Ads, restore, minimum age, other services as `Name | what it does | link`),
+press **Write pages**, and it writes, relative to the Unity project folder (default `Legal/`, outside Assets):
+- `privacy-policy/index.html` and `terms-of-service/index.html`: plain phone-friendly HTML (light + dark), contact
+  `StudioInfo.ContactEmail`, each linking to the other;
+- `README.md`: how to host them, `legal-settings.json`: the answers (the next run starts from them).
+Host each folder as its own **Cloudflare Pages** project (*Upload assets*): `<slug>-privacy-policy` and `<slug>-terms`,
+where the slug is the game name before any `:` ("Tiny Rex: Dino Town" → `tiny-rex`); the window fills those
+`https://<slug>-….pages.dev/` addresses. From code: `LegalPages.Write(settings, folder)`. Rewrite instead of editing
+the HTML by hand. Review the text once per game: it is a solid template, not legal advice.
+
 ---
 
 ## 5. Saved data
@@ -1033,6 +1051,7 @@ Session log entry.
 | Coins flying into the counter after a reward | `UICoinFly` |
 | Clouds / balloons drifting across a menu | `UIDrift` |
 | ZIP a web build for itch.io or portals; per-store build settings | `BuildUtility` (editor) |
+| Privacy policy + terms pages to host; the studio's contact e-mail | Tools → Plunkiva → Legal Pages (`LegalPages`, editor) · `StudioInfo.ContactEmail` |
 
 ### Template for a new game script
 ```csharp

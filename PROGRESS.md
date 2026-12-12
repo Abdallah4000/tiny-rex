@@ -50,6 +50,11 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## Core Kit 0.10.0: StudioInfo + Legal Pages (2026-12-12)
+- Kit (studio repo + embedded copy) gained `StudioInfo.ContactEmail` = plunkivastudio@gmail.com and the editor window
+  **Tools → Plunkiva → Legal Pages**, which writes `Legal/privacy-policy/index.html` + `Legal/terms-of-service/index.html`
+  for any game. Tiny Rex keeps its hand-checked pages in `StoreArt/legal/` (same text, same structure).
+
 ## Camera: whole-town zoom-out, room framing on every device (2026-12-12)
 - **Zoom out to the whole town:** the zoom-out limit is no longer a fixed 15. TownView gives the camera the box of
   the reached town (`SetTownArea`); the player can zoom out until all of it fits in 94 % × 70 % of the screen
