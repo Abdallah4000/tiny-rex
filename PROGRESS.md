@@ -83,8 +83,9 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
   logo, bar pieces, wired by `StoreAssetsSetup` in Update Project), Art/Icon (1024 icon + Android adaptive layers, set in
   Player Settings unless you have your own icon), StoreArt/GooglePlay (icon 512, feature graphic, 5 framed
   screenshots). F12 in Play mode saves real captures to StoreArt/raw (`StoreScreenshotKey`), which the script frames.
-- **Legal:** `StoreArt/legal/privacy.html` + `terms.html` (host them, then fill `TinyRexAdsConfig`: privacy URL, terms
-  URL, support e-mail). Settings: Privacy policy, Terms of service, and "Privacy choices (ads)" (Google UMP form, only
+- **Legal:** `StoreArt/legal/privacy-policy/index.html` + `terms-of-service/index.html` (2026-12-12: one `index.html`
+  per folder for Cloudflare Pages, projects `tiny-rex-privacy-policy` / `tiny-rex-terms`; contact
+  plunkivastudio@gmail.com; `TinyRexAdsConfig` defaults to those URLs and that e-mail). Settings: Privacy policy, Terms of service, and "Privacy choices (ads)" (Google UMP form, only
   where required; `Core/PrivacyOptions`, set by the AdMob provider). Settings link rows now flow without gaps.
 - **Owner steps:** PUBLISHING.md (hosting, AdMob, IAP, build, Play Console forms, 12-tester closed test, store text).
 - **Round 2 (owner: logo and screenshots not catchy enough):** Tools/StoreArt has its own npm setup (resvg + opentype.js)

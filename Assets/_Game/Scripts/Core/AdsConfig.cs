@@ -20,11 +20,11 @@ namespace TinyRex.Core
 
         [Header("Privacy")]
         [Tooltip("Your privacy policy web page (required by Google Play and AdMob).")]
-        public string privacyPolicyUrl = "";
+        public string privacyPolicyUrl = "https://tiny-rex-privacy-policy.pages.dev/"; // StoreArt/legal/privacy-policy on Cloudflare Pages
         [Tooltip("Your terms of service web page (shown in Settings next to the privacy policy).")]
-        public string termsOfServiceUrl = "";
+        public string termsOfServiceUrl = "https://tiny-rex-terms.pages.dev/"; // StoreArt/legal/terms-of-service on Cloudflare Pages
         [Tooltip("Support e-mail shown on the store page and opened from Settings → Contact us.")]
-        public string supportEmail = "";
+        public string supportEmail = "plunkivastudio@gmail.com";
 
         [Header("Testing")]
         [Tooltip("Use Google's public TEST ad units. Turn OFF only for the release build, after your real ids are filled in. " +

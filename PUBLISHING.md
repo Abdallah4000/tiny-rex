@@ -5,16 +5,18 @@ Ads and purchases code details: MONETIZATION.md.
 
 ## 1. Put the privacy policy and terms online (15 min, free)
 Google needs a public web address for the privacy policy; the terms go next to it.
-1. In `StoreArt/legal/privacy.html` and `terms.html`, replace `YOUR-SUPPORT-EMAIL` (2× per file) with the support
-   e-mail you'll show on the store page.
-2. Host the two files. The easiest free option is **GitHub Pages**:
-   github.com → New repository `tinyrex-legal` (Public) → *Add file → Upload files* → drop both HTML files → Commit →
-   Settings → Pages → Branch `main` / root → Save. After a minute they are at
-   `https://<your-github-name>.github.io/tinyrex-legal/privacy.html` and `.../terms.html`.
-   (Google Sites works too: paste the text into a page and publish it.)
-3. Open both links on your phone to check them.
-4. In Unity, select `Assets/_Game/Resources/TinyRexAdsConfig.asset` and fill in **Privacy Policy Url**,
-   **Terms Of Service Url** and **Support Email**. The rows then appear in the game's Settings.
+The pages are ready, contact e-mail **plunkivastudio@gmail.com**, each folder holds one `index.html`:
+`StoreArt/legal/privacy-policy/` and `StoreArt/legal/terms-of-service/` (the same way Doodlenap's privacy page is hosted).
+1. Host each folder as its own **Cloudflare Pages** project: dash.cloudflare.com → Workers & Pages → Create →
+   Pages → *Upload assets* → project name **`tiny-rex-privacy-policy`** → drop the `privacy-policy` folder → Deploy.
+   Again with project name **`tiny-rex-terms`** and the `terms-of-service` folder.
+   They are then at `https://tiny-rex-privacy-policy.pages.dev/` and `https://tiny-rex-terms.pages.dev/`.
+   (Those names are already in the game and in the pages' links to each other. If Cloudflare gives a different
+   address, e.g. the name is taken, change it in both `index.html` files and in step 3.)
+2. Open both links on your phone to check them.
+3. In Unity, select `Assets/_Game/Resources/TinyRexAdsConfig.asset` and check **Privacy Policy Url**,
+   **Terms Of Service Url** and **Support Email** (a new asset gets these values by itself; an older asset made
+   before this change still has empty fields, so paste them). The rows then appear in the game's Settings.
 
 ## 2. Make ads work (AdMob)
 1. **Create the AdMob account**: admob.google.com, sign in with the same Google account as the Play Console, and add
@@ -58,7 +60,7 @@ Google needs a public web address for the privacy policy; the terms go next to i
    testers' Gmail addresses → upload the AAB → roll out → send them the opt-in link. Ask them to keep the game installed
    for the 14 days.
 3. **App content** (left menu → Policy → App content), fill every item:
-   - Privacy policy: your privacy.html link.
+   - Privacy policy: `https://tiny-rex-privacy-policy.pages.dev/`.
    - Ads: **Yes, my app contains ads**.
    - App access: all functionality is available without special access.
    - Content rating: take the IARC questionnaire (category Game; no violence, no gambling with real money, has ads,
