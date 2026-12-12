@@ -7,7 +7,7 @@ internally, what it needs, every Inspector field, every public method, and the r
 | | |
 |---|---|
 | Package name | `com.plunkiva.corekit` |
-| Version | 0.11.0 (0.11.0: StudioSplash (studio intro, automatic), UILoadingScreen, IsoCamera (+ fit area, frame a box above a panel), UISafeArea + UIAdaptiveScaler + ScreenAreaBetween, PlatformConfig, PrivacyOptions, SaveFile, InputHelper pinch + wheel · editor StoreBuilds (Google Play / APK / itch / CrazyGames with checks), Add Platform Scripts (AdMob + UMP, Unity IAP, CrazyGames templates) · 0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
+| Version | 0.12.0 (0.12.0: Legal Pages write into the studio legal site repo (one Cloudflare Pages site, a folder per game, front page rebuilt), StudioInfo.LegalSiteRepo / LegalSiteUrl · 0.11.0: StudioSplash (studio intro, automatic), UILoadingScreen, IsoCamera (+ fit area, frame a box above a panel), UISafeArea + UIAdaptiveScaler + ScreenAreaBetween, PlatformConfig, PrivacyOptions, SaveFile, InputHelper pinch + wheel · editor StoreBuilds (Google Play / APK / itch / CrazyGames with checks), Add Platform Scripts (AdMob + UMP, Unity IAP, CrazyGames templates) · 0.10.0: StudioInfo (studio name + contact e-mail plunkivastudio@gmail.com), editor Legal Pages (privacy policy + terms as hostable index.html folders) · 0.9.0: Idle RewardTimer, MockStoreProvider.Prices · 0.8.0: Idle BigNumber + BigNumberFormat, UIRoundCorners, UIModelStage · editor SdfSculpt (clay-like smooth meshes), ModelSnapshot (3D → UI sprite) · 0.7.2: UICoinFly, UIDrift · 0.7.1: AudioManager.PlaySound with pitch + Semitones, Juice.HitStop + ZoomPunch, UINumberRoll · 0.7.0: ShockwaveRings, MarchingDots, DangerPulse, Twinkle, DriftLoop · editor PixelCanvas + Sdf (procedural art), BuildUtility (portal ZIP, WebGL settings snapshot) · 0.6.6: no deprecated DEVELOPMENT_BUILD (runtime Debug.isDebugBuild) · 0.6.5: UnavailableAdsProvider · 0.6.4: serve script runs its own folder + auto-copied into WebGL builds · 0.6.3: Tools~/serve-webgl local test server · 0.6.2: visible mock purchase sheet · 0.6.1: visible mock ads in Editor/dev builds, AdsManager.IsShowing · 0.6: GameManager.Revive, AdPacing retry ads · 0.5: AspectFrame · 0.4: UI motion/popup scripts, StoreService, AdPacing, GameManager.UseLevelSaveKey) |
 | Namespace | `Plunkiva.Core` (add `using Plunkiva.Core;` to your scripts) |
 | Unity | 2021.3 LTS or newer (tested design targets 2022 LTS and Unity 6) |
 | Location | `D:\Plunkiva Studio\CoreKit` |
@@ -877,6 +877,15 @@ Host each folder as its own **Cloudflare Pages** project (*Upload assets*): `<sl
 where the slug is the game name before any `:` ("Tiny Rex: Dino Town" → `tiny-rex`); the window fills those
 `https://<slug>-….pages.dev/` addresses. From code: `LegalPages.Write(settings, folder)`. Rewrite instead of editing
 the HTML by hand. Review the text once per game: it is a solid template, not legal advice.
+
+**0.12.0: the studio legal site.** All games' pages live in ONE repo (`StudioInfo.LegalSiteRepo`, hosted on Cloudflare
+Pages from GitHub at `StudioInfo.LegalSiteUrl`): `/` lists every game, `/<game>/privacy-policy/` and
+`/<game>/terms-of-service/` (`<game>` = `LegalPages.GameId`: "Tiny Rex: Dino Town" → `tinyrex`). In the window set
+*Site folder* (local clone) and *Site address* once (remembered for every project), then **Write to the studio legal
+site**: it writes the game's folder (pages link to each other relatively, plus a back link), fills the two public
+addresses into the answers and rebuilds the front page. Commit + push the site repo; put the addresses in the game's
+PlatformConfig, Play Console and AdMob. Code: `LegalPages.WriteToSite(settings, siteFolder, siteUrl)`. "Write separate
+folders" is the old one-site-per-page way.
 
 ### 4.x Added in 0.11.0 (from Tiny Rex: Dino Town): a new game starts with these for free
 

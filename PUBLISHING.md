@@ -5,18 +5,17 @@ Ads and purchases code details: MONETIZATION.md.
 
 ## 1. Put the privacy policy and terms online (15 min, free)
 Google needs a public web address for the privacy policy; the terms go next to it.
-The pages are ready, contact e-mail **plunkivastudio@gmail.com**, each folder holds one `index.html`:
-`StoreArt/legal/privacy-policy/` and `StoreArt/legal/terms-of-service/` (the same way Doodlenap's privacy page is hosted).
-1. Host each folder as its own **Cloudflare Pages** project: dash.cloudflare.com → Workers & Pages → Create →
-   Pages → *Upload assets* → project name **`tiny-rex-privacy-policy`** → drop the `privacy-policy` folder → Deploy.
-   Again with project name **`tiny-rex-terms`** and the `terms-of-service` folder.
-   They are then at `https://tiny-rex-privacy-policy.pages.dev/` and `https://tiny-rex-terms.pages.dev/`.
-   (Those names are already in the game and in the pages' links to each other. If Cloudflare gives a different
-   address, e.g. the name is taken, change it in both `index.html` files and in step 3.)
-2. Open both links on your phone to check them.
-3. In Unity, select `Assets/_Game/Resources/TinyRexAdsConfig.asset` and check **Privacy Policy Url**,
-   **Terms Of Service Url** and **Support Email** (a new asset gets these values by itself; an older asset made
-   before this change still has empty fields, so paste them). The rows then appear in the game's Settings.
+All Plunkiva games share one legal site: repo **github.com/Abdallah4000/Plunkiva-Studio-p-p** (local clone
+`D:\studio projects\Plunkiva-Studio-p-p`), hosted on Cloudflare Pages. Tiny Rex's pages are in its `tinyrex/` folder,
+contact e-mail **plunkivastudio@gmail.com**.
+1. Host the repo once: dash.cloudflare.com → Workers & Pages → Create → Pages → **Connect to Git** → the repo →
+   Framework preset *None*, build command empty, output directory `/` → Save and Deploy. Every push publishes it.
+2. Tiny Rex's pages are then at `<site>/tinyrex/privacy-policy/` and `<site>/tinyrex/terms-of-service/`. Open both on
+   your phone.
+3. In Unity, select `Assets/_Game/Resources/TinyRexAdsConfig.asset` and fill in **Privacy Policy Url** and **Terms Of
+   Service Url** with those two addresses (**Support Email** is already plunkivastudio@gmail.com). The rows then appear
+   in the game's Settings. To change the text later: Tools → Plunkiva → Legal Pages → Write to the studio legal site,
+   then push the site repo.
 
 ## 2. Make ads work (AdMob)
 1. **Create the AdMob account**: admob.google.com, sign in with the same Google account as the Play Console, and add
@@ -60,7 +59,7 @@ The pages are ready, contact e-mail **plunkivastudio@gmail.com**, each folder ho
    testers' Gmail addresses → upload the AAB → roll out → send them the opt-in link. Ask them to keep the game installed
    for the 14 days.
 3. **App content** (left menu → Policy → App content), fill every item:
-   - Privacy policy: `https://tiny-rex-privacy-policy.pages.dev/`.
+   - Privacy policy: `<site>/tinyrex/privacy-policy/` (step 1).
    - Ads: **Yes, my app contains ads**.
    - App access: all functionality is available without special access.
    - Content rating: take the IARC questionnaire (category Game; no violence, no gambling with real money, has ads,

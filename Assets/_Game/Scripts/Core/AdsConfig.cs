@@ -13,12 +13,5 @@ namespace TinyRex.Core
     public sealed class AdsConfig : PlatformConfig
     {
         public const string ResourceName = "TinyRexAdsConfig";
-
-        public AdsConfig()
-        {
-            // a new asset starts with the hosted legal pages (StoreArt/legal, Cloudflare Pages)
-            privacyPolicyUrl = "https://tiny-rex-privacy-policy.pages.dev/";
-            termsOfServiceUrl = "https://tiny-rex-terms.pages.dev/";
-        }
     }
 }

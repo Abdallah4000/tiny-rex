@@ -12,5 +12,11 @@ namespace Plunkiva.Core
 
         /// <summary>Contact / support e-mail for every game (privacy policy, terms, store page, "Contact us").</summary>
         public const string ContactEmail = "plunkivastudio@gmail.com";
+
+        /// <summary>Repo with every game's privacy policy and terms (hosted on Cloudflare Pages).</summary>
+        public const string LegalSiteRepo = "https://github.com/Abdallah4000/Plunkiva-Studio-p-p";
+
+        /// <summary>Public address of that site (empty until it is hosted). Pages: &lt;address&gt;/&lt;game&gt;/privacy-policy/.</summary>
+        public const string LegalSiteUrl = "";
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using UnityEditor;
@@ -137,30 +138,49 @@ namespace Plunkiva.Core.EditorTools
             public override string ToString() => sb.ToString();
         }
 
-        private static string Page(LegalPageSettings s, string kind, string intro, Doc doc, string footer)
-        {
-            string accent = string.IsNullOrWhiteSpace(s.accentColor) ? "#4FA53A" : s.accentColor.Trim();
-            string game = E(Game(s));
-            return $@"<!doctype html>
-<html lang=""en"">
-<head>
-<meta charset=""utf-8"">
-<meta name=""viewport"" content=""width=device-width, initial-scale=1"">
-<title>{game} · {kind}</title>
-<meta name=""description"" content=""{kind} of the game {game} by {E(s.studioName)}."">
-<style>
-  :root {{ --ink:#4E3A2E; --paper:#FFF8E8; --accent:{E(accent)}; --link:#2F6FB5; }}
+        private static string Css(string accent) => $@"<style>
+  :root {{ --ink:#4E3A2E; --paper:#FFF8E8; --card:#FFFFFF; --accent:{E(accent)}; --link:#2F6FB5; }}
   @media (prefers-color-scheme: dark) {{
-    :root {{ --ink:#F2E6D6; --paper:#231C17; --link:#8CB9EE; }}
+    :root {{ --ink:#F2E6D6; --paper:#231C17; --card:#2E251F; --link:#8CB9EE; }}
   }}
   body {{ margin:0; background:var(--paper); color:var(--ink); font:17px/1.6 system-ui, -apple-system, ""Segoe UI"", Roboto, sans-serif; }}
   main {{ max-width:760px; margin:0 auto; padding:32px 16px 64px; }}
   h1 {{ font-size:30px; margin:0 0 4px; }} h2 {{ font-size:21px; margin:32px 0 8px; color:var(--accent); }}
   .muted {{ opacity:.7; }} a {{ color:var(--link); }} li {{ margin:4px 0; }}
-</style>
-</head>
+  .nav {{ margin:0 0 20px; font-size:15px; }}
+  .brand {{ display:flex; align-items:center; gap:14px; margin-bottom:8px; }} .brand svg {{ width:64px; height:64px; flex:none; }}
+  .games {{ list-style:none; padding:0; margin:24px 0; display:grid; gap:14px; }}
+  .games li {{ background:var(--card); border-radius:16px; padding:16px 20px; box-shadow:0 2px 10px rgba(78,58,46,.08); margin:0; }}
+  .games h2 {{ margin:0 0 6px; font-size:20px; }} .links a {{ margin-right:18px; white-space:nowrap; }}
+</style>";
+
+        /// <summary>The studio bird (from the logo), inline so the pages need no image files.</summary>
+        private const string BirdSvg = "<svg viewBox=\"-4 -4 108 108\" aria-hidden=\"true\"><g transform=\"rotate(-12 50 50) translate(2 4)\">" +
+            "<path d=\"M33 66 C24 74 14 80 3 82 C14 87 27 86 39 79 Z\" fill=\"#161A3A\"/>" +
+            "<path d=\"M31 32 L31 60 C31 73 41 81 53 81 C65 81 73 73 73 62 C73 54 69 48 63 46 L37 46 L37 32 Z\" fill=\"#161A3A\"/>" +
+            "<path d=\"M46 13 C46 7 51 3 58 4 C54 7 53 10 54 13 Z\" fill=\"#161A3A\"/>" +
+            "<circle cx=\"52\" cy=\"32\" r=\"15\" fill=\"#FFFFFF\" stroke=\"#161A3A\" stroke-width=\"12\"/><circle cx=\"56\" cy=\"30\" r=\"4\" fill=\"#161A3A\"/>" +
+            "<path d=\"M50 64 C40 48 26 41 6 40 C13 47 18 52 25 56 C17 57 11 60 6 65 C22 72 37 71 50 64 Z\" fill=\"#FF6B4A\"/>" +
+            "<path d=\"M68 25 L93 17 L81 32 L93 47 L68 39 Z\" fill=\"#FF6B4A\" stroke=\"#FF6B4A\" stroke-width=\"2\" stroke-linejoin=\"round\"/></g></svg>";
+
+        private static string Head(string title, string description, string accent) => $@"<!doctype html>
+<html lang=""en"">
+<head>
+<meta charset=""utf-8"">
+<meta name=""viewport"" content=""width=device-width, initial-scale=1"">
+<title>{title}</title>
+<meta name=""description"" content=""{description}"">
+{Css(accent)}
+</head>";
+
+        private static string Accent(LegalPageSettings s) => string.IsNullOrWhiteSpace(s.accentColor) ? "#4FA53A" : s.accentColor.Trim();
+
+        private static string Page(LegalPageSettings s, string kind, string intro, Doc doc, string footer, string nav = "")
+        {
+            string game = E(Game(s));
+            return $@"{Head($"{game} · {kind}", $"{kind} of the game {game} by {E(s.studioName)}.", Accent(s))}
 <body><main>
-<h1>{kind}</h1>
+{nav}<h1>{kind}</h1>
 <p class=""muted"">{game} · {E(s.studioName)} · Last updated: {E(Date(s))}</p>
 
 {intro}
@@ -170,7 +190,11 @@ namespace Plunkiva.Core.EditorTools
 ";
         }
 
-        public static string PrivacyHtml(LegalPageSettings s)
+        /// <summary>Link back to the studio's list of games (pages on the studio legal site sit two folders down).</summary>
+        private const string SiteNav = "<p class=\"nav\"><a href=\"../../\">← All Plunkiva Studio games</a></p>\n";
+
+        /// <summary>The privacy page. <paramref name="inSite"/>: on the studio legal site (relative links, back link).</summary>
+        public static string PrivacyHtml(LegalPageSettings s, bool inSite = false)
         {
             string game = E(Game(s)), studio = E(s.studioName);
             var shared = new List<string>();
@@ -246,12 +270,15 @@ namespace Plunkiva.Core.EditorTools
             d.Section("Contact", $"<p>{studio} · {Mail(s)}</p>");
 
             string intro = $"<p>This policy explains what information the game <b>{game}</b> (\"the game\") uses, why, and the\nchoices you have. The game is made by <b>{studio}</b> (\"we\", \"us\").</p>";
-            string footer = string.IsNullOrWhiteSpace(s.termsUrl) ? "" : $"<p class=\"muted\">See also our {Link(s.termsUrl, "Terms of Service")}.</p>";
-            return Page(s, "Privacy Policy", intro, d, footer);
+            string terms = inSite ? $"../{TermsFolder}/" : s.termsUrl;
+            string footer = string.IsNullOrWhiteSpace(terms) ? "" : $"<p class=\"muted\">See also our {Link(terms, "Terms of Service")}.</p>";
+            return Page(s, "Privacy Policy", intro, d, footer, inSite ? SiteNav : "");
         }
 
-        public static string TermsHtml(LegalPageSettings s)
+        /// <summary>The terms page. <paramref name="inSite"/>: on the studio legal site (relative links, back link).</summary>
+        public static string TermsHtml(LegalPageSettings s, bool inSite = false)
         {
+            string privacy = inSite ? $"../{PrivacyFolder}/" : s.privacyUrl;
             string game = E(Game(s)), studio = E(s.studioName), store = E(s.store);
             var d = new Doc();
 
@@ -302,16 +329,108 @@ namespace Plunkiva.Core.EditorTools
                 "or for the loss of data or virtual items, arising from your use of the game. Nothing in these terms limits rights you\n" +
                 "have as a consumer that can't be limited by law.</p>");
 
-            d.Section("Privacy", string.IsNullOrWhiteSpace(s.privacyUrl)
+            d.Section("Privacy", string.IsNullOrWhiteSpace(privacy)
                 ? "<p>How information is used is explained in our Privacy Policy.</p>"
-                : $"<p>How information is used is explained in our {Link(s.privacyUrl, "Privacy Policy")}.</p>");
+                : $"<p>How information is used is explained in our {Link(privacy, "Privacy Policy")}.</p>");
 
             d.Section("Ending these terms", "<p>You can stop at any time by uninstalling the game. We may end your licence if you break these terms.</p>");
             d.Section("Changes to these terms", "<p>We may update these terms. The date at the top shows the latest version. Continuing to play after a change means you accept it.</p>");
             d.Section("Contact", $"<p>{studio} · {Mail(s)}</p>");
 
             string intro = $"<p>These terms apply when you download or play <b>{game}</b> (\"the game\"), made by <b>{studio}</b>\n(\"we\", \"us\"). By playing, you agree to them. If you don't agree, please don't use the game.</p>";
-            return Page(s, "Terms of Service", intro, d, "");
+            return Page(s, "Terms of Service", intro, d, "", inSite ? SiteNav : "");
+        }
+
+        // ---------- studio legal site (one repo for every game) ----------
+        /// <summary>Folder name of a game on the studio legal site: "Tiny Rex: Dino Town" → "tinyrex".</summary>
+        public static string GameId(string gameName) =>
+            new string((gameName ?? "").Split(':')[0].ToLowerInvariant().Where(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')).ToArray());
+
+        /// <summary>A page's public address on the site: https://site/tinyrex/privacy-policy/ (empty without a site address).</summary>
+        public static string SiteUrl(string siteUrl, string gameId, string pageFolder) =>
+            string.IsNullOrWhiteSpace(siteUrl) ? "" : $"{siteUrl.Trim().TrimEnd('/')}/{gameId}/{pageFolder}/";
+
+        /// <summary>The answers saved for a game on the site, or null.</summary>
+        public static LegalPageSettings LoadFromSite(string siteFolder, string gameName)
+        {
+            string id = GameId(gameName);
+            return id.Length == 0 ? null : Load(Path.Combine(siteFolder, id));
+        }
+
+        /// <summary>
+        /// Writes a game into the studio legal site repo: &lt;site&gt;/&lt;gameId&gt;/ with index.html (links to both
+        /// pages), privacy-policy/index.html, terms-of-service/index.html and the answers; then rebuilds the site's
+        /// index.html (every game in the repo). With <paramref name="siteUrl"/> the settings get the public addresses.
+        /// Commit and push the site repo afterwards: Cloudflare Pages publishes it. Returns the game's folder.
+        /// </summary>
+        public static string WriteToSite(LegalPageSettings s, string siteFolder, string siteUrl)
+        {
+            string id = GameId(s.gameName);
+            if (id.Length == 0) throw new ArgumentException("The game needs a name.");
+            if (!string.IsNullOrWhiteSpace(siteUrl))
+            {
+                s.privacyUrl = SiteUrl(siteUrl, id, PrivacyFolder);
+                s.termsUrl = SiteUrl(siteUrl, id, TermsFolder);
+            }
+            if (string.IsNullOrWhiteSpace(s.lastUpdated)) s.lastUpdated = Date(s); // fixed date: rewrites don't change it
+            string dir = Path.Combine(Path.GetFullPath(siteFolder), id);
+            Directory.CreateDirectory(Path.Combine(dir, PrivacyFolder));
+            Directory.CreateDirectory(Path.Combine(dir, TermsFolder));
+            var utf8 = new UTF8Encoding(false);
+            File.WriteAllText(Path.Combine(dir, PrivacyFolder, "index.html"), PrivacyHtml(s, true), utf8);
+            File.WriteAllText(Path.Combine(dir, TermsFolder, "index.html"), TermsHtml(s, true), utf8);
+            File.WriteAllText(Path.Combine(dir, "index.html"), GameHtml(s), utf8);
+            File.WriteAllText(Path.Combine(dir, SettingsFile), JsonUtility.ToJson(s, true), utf8);
+            WriteSiteIndex(siteFolder);
+            return dir;
+        }
+
+        /// <summary>Rebuilds the site's front page from every game folder that has saved answers.</summary>
+        public static void WriteSiteIndex(string siteFolder)
+        {
+            string root = Path.GetFullPath(siteFolder);
+            var games = new List<(string id, LegalPageSettings s)>();
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                LegalPageSettings g = Load(dir);
+                if (g != null) games.Add((Path.GetFileName(dir), g));
+            }
+            games.Sort((a, b) => string.Compare(Game(a.s), Game(b.s), StringComparison.OrdinalIgnoreCase));
+            var list = new StringBuilder();
+            foreach (var (id, g) in games)
+                list.Append($"  <li><h2>{E(Game(g))}</h2><p class=\"links\"><a href=\"{id}/{PrivacyFolder}/\">Privacy Policy</a> " +
+                            $"<a href=\"{id}/{TermsFolder}/\">Terms of Service</a></p><p class=\"muted\">Last updated: {E(Date(g))}</p></li>\n");
+            var studio = new LegalPageSettings();
+            string html = $@"{Head($"{E(StudioInfo.Name)} · Privacy & Terms", $"Privacy policies and terms of service of the games by {E(StudioInfo.Name)}.", "#FF6B4A")}
+<body><main>
+<div class=""brand"">{BirdSvg}<div><h1>{E(StudioInfo.Name)}</h1><p class=""muted"" style=""margin:0"">Privacy policies and terms of service</p></div></div>
+<p>Pick a game to read how it handles your information and the rules for playing it.</p>
+<ul class=""games"">
+{list}</ul>
+<p>Questions about any of our games? {Mail(studio)}</p>
+</main></body>
+</html>
+";
+            File.WriteAllText(Path.Combine(root, "index.html"), html, new UTF8Encoding(false));
+        }
+
+        /// <summary>A game's own small page on the site: both links and the contact.</summary>
+        private static string GameHtml(LegalPageSettings s)
+        {
+            string game = E(Game(s));
+            return $@"{Head($"{game} · Privacy & Terms", $"Privacy policy and terms of service of {game} by {E(s.studioName)}.", Accent(s))}
+<body><main>
+<p class=""nav""><a href=""../"">← All Plunkiva Studio games</a></p>
+<h1>{game}</h1>
+<p class=""muted"">{E(s.studioName)} · Last updated: {E(Date(s))}</p>
+<ul class=""games"">
+  <li><h2><a href=""{PrivacyFolder}/"">Privacy Policy</a></h2><p class=""muted"" style=""margin:0"">What information the game uses, why, and your choices.</p></li>
+  <li><h2><a href=""{TermsFolder}/"">Terms of Service</a></h2><p class=""muted"" style=""margin:0"">The rules for playing, purchases and ads.</p></li>
+</ul>
+<p>Contact: {Mail(s)}</p>
+</main></body>
+</html>
+";
         }
 
         private static string HostingNote(LegalPageSettings s)
@@ -338,43 +457,72 @@ don't edit the HTML by hand (it is overwritten). Contact: {s.contactEmail}.
         }
     }
 
-    /// <summary>Tools → Plunkiva → Legal Pages: answer a few questions, write the privacy policy and terms pages.</summary>
+    /// <summary>
+    /// Tools → Plunkiva → Legal Pages: answer a few questions, then write the game's privacy policy and terms into the
+    /// studio legal site (one repo for every game, hosted on Cloudflare Pages from GitHub), or as separate folders.
+    /// </summary>
     public sealed class LegalPagesWindow : EditorWindow
     {
         private const string FolderPrefKey = "Plunkiva.LegalPages.Folder.";
+        private const string SiteFolderKey = "Plunkiva.LegalSite.Folder", SiteUrlKey = "Plunkiva.LegalSite.Url";
         private LegalPageSettings s;
-        private string folder;
+        private string folder, siteFolder, siteUrl;
         private Vector2 scroll;
 
         [MenuItem("Tools/Plunkiva/Legal Pages (Privacy + Terms)")]
-        public static void Open() => GetWindow<LegalPagesWindow>(true, "Legal Pages").minSize = new Vector2(460f, 560f);
+        public static void Open() => GetWindow<LegalPagesWindow>(true, "Legal Pages").minSize = new Vector2(480f, 600f);
 
         private static string ProjectRoot => Path.GetDirectoryName(Application.dataPath);
         private static string PrefKey => FolderPrefKey + ProjectRoot.Replace('\\', '/'); // one folder choice per project
+        private bool SiteReady => !string.IsNullOrWhiteSpace(siteFolder) && Directory.Exists(siteFolder);
 
         private void OnEnable()
         {
             folder = EditorPrefs.GetString(PrefKey, "Legal");
+            siteFolder = EditorPrefs.GetString(SiteFolderKey, ""); // one site for every project on this computer
+            siteUrl = EditorPrefs.GetString(SiteUrlKey, StudioInfo.LegalSiteUrl);
             LoadOrDefaults();
         }
 
         private void LoadOrDefaults()
         {
-            s = LegalPages.Load(Path.Combine(ProjectRoot, folder));
+            string name = PlayerSettings.productName;
+            s = (SiteReady ? LegalPages.LoadFromSite(siteFolder, name) : null) ?? LegalPages.Load(Path.Combine(ProjectRoot, folder));
             if (s != null) return;
-            s = new LegalPageSettings { gameName = PlayerSettings.productName };
-            LegalPages.SuggestUrls(s);
+            s = new LegalPageSettings { gameName = name };
+            if (SiteReady && !string.IsNullOrWhiteSpace(siteUrl))
+            {
+                string id = LegalPages.GameId(name);
+                s.privacyUrl = LegalPages.SiteUrl(siteUrl, id, LegalPages.PrivacyFolder);
+                s.termsUrl = LegalPages.SiteUrl(siteUrl, id, LegalPages.TermsFolder);
+            }
+            else LegalPages.SuggestUrls(s);
         }
 
         private void OnGUI()
         {
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            EditorGUILayout.HelpBox("Writes <folder>/privacy-policy/index.html and <folder>/terms-of-service/index.html " +
-                                    "(the folder is relative to the project, outside Assets). Host each folder as its own site.", MessageType.Info);
-
+            Header("Studio legal site (one repo for every game)");
+            EditorGUILayout.HelpBox($"Local clone of {StudioInfo.LegalSiteRepo}. Each game gets <site>/<game>/privacy-policy/ and " +
+                                    "terms-of-service/, and the site's front page lists every game. Commit + push the repo: Cloudflare Pages publishes it.",
+                                    MessageType.Info);
             EditorGUI.BeginChangeCheck();
-            folder = EditorGUILayout.TextField(new GUIContent("Output folder", "Relative to the Unity project folder."), folder);
-            if (EditorGUI.EndChangeCheck()) EditorPrefs.SetString(PrefKey, folder);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                siteFolder = EditorGUILayout.TextField("Site folder", siteFolder);
+                if (GUILayout.Button("…", GUILayout.Width(28f)))
+                {
+                    string picked = EditorUtility.OpenFolderPanel("Studio legal site (local clone)", siteFolder, "");
+                    if (!string.IsNullOrEmpty(picked)) siteFolder = picked;
+                }
+            }
+            siteUrl = EditorGUILayout.TextField(new GUIContent("Site address", "e.g. https://plunkiva-legal.pages.dev"), siteUrl);
+            if (EditorGUI.EndChangeCheck())
+            {
+                EditorPrefs.SetString(SiteFolderKey, siteFolder);
+                EditorPrefs.SetString(SiteUrlKey, siteUrl);
+            }
+            if (SiteReady) EditorGUILayout.LabelField("This game's folder: " + LegalPages.GameId(s.gameName), EditorStyles.miniLabel);
 
             Header("Game");
             s.gameName = EditorGUILayout.TextField("Game name", s.gameName);
@@ -410,16 +558,28 @@ don't edit the HTML by hand (it is overwritten). Contact: {s.contactEmail}.
             EditorGUILayout.LabelField("One per line:  Name | what it does | privacy link", EditorStyles.miniLabel);
             s.otherServices = EditorGUILayout.TextArea(s.otherServices, GUILayout.MinHeight(48f));
 
-            Header("Addresses");
+            Header("Addresses (filled in by the site; put them in the game's Platform Config, Google Play and AdMob)");
             s.privacyUrl = EditorGUILayout.TextField("Privacy policy URL", s.privacyUrl);
             s.termsUrl = EditorGUILayout.TextField("Terms URL", s.termsUrl);
-            if (GUILayout.Button("Use Cloudflare Pages addresses from the game name")) LegalPages.SuggestUrls(s);
 
             EditorGUILayout.Space(10f);
+            using (new EditorGUI.DisabledScope(!SiteReady))
+                if (GUILayout.Button("Write to the studio legal site", GUILayout.Height(32f)))
+                {
+                    string path = LegalPages.WriteToSite(s, siteFolder, siteUrl);
+                    Debug.Log($"[LegalPages] Written to {path}. Privacy: {s.privacyUrl}  Terms: {s.termsUrl}. Now commit + push the site repo.");
+                    EditorUtility.RevealInFinder(Path.Combine(path, "index.html"));
+                }
+            if (!SiteReady) EditorGUILayout.HelpBox("Pick the site folder (a local clone of the site repo) to write there.", MessageType.Warning);
+
+            Header("Without the site");
+            EditorGUI.BeginChangeCheck();
+            folder = EditorGUILayout.TextField(new GUIContent("Separate folders in", "Relative to the Unity project folder; each page folder is its own site."), folder);
+            if (EditorGUI.EndChangeCheck()) EditorPrefs.SetString(PrefKey, folder);
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("Reload saved answers")) LoadOrDefaults();
-                if (GUILayout.Button("Write pages", GUILayout.Height(30f)))
+                if (GUILayout.Button("Write separate folders"))
                 {
                     string path = LegalPages.Write(s, Path.Combine(ProjectRoot, folder));
                     Debug.Log($"[LegalPages] Written to {path}");
