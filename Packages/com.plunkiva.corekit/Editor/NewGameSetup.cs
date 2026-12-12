@@ -28,6 +28,9 @@ namespace Plunkiva.Core.EditorTools
 
         private static string ProjectKey => AskedKey + Path.GetDirectoryName(Application.dataPath).Replace('\\', '/');
 
+        /// <summary>True for a game made by Templates/new-game.js (marker file in the project folder).</summary>
+        public static bool FromTemplate => File.Exists(Path.Combine(Path.GetDirectoryName(Application.dataPath), ".plunkiva-template.json"));
+
         private static void OfferOnce()
         {
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -53,9 +56,19 @@ namespace Plunkiva.Core.EditorTools
                 report.AppendLine("✓ Folders in Assets/_Game");
 
                 EditorUtility.DisplayProgressBar("Set Up New Game", "Platform scripts", 0.3f);
-                List<string> added = PlatformScripts.Add("Assets/_Game/Platform", PlatformScripts.Namespace());
-                PlatformConfig config = PlatformScripts.FindOrMakeConfig();
-                report.AppendLine(added.Count > 0 ? $"✓ Platform scripts: {string.Join(", ", added.Select(Path.GetFileNameWithoutExtension))}" : "✓ Platform scripts (already there)");
+                PlatformConfig config;
+                if (FromTemplate)
+                {
+                    // made by Templates/new-game.js: the game brings its own ads/store code and config
+                    config = StoreBuilds.FindConfig();
+                    report.AppendLine("✓ Made from a template: its own ads + store scripts are kept");
+                }
+                else
+                {
+                    List<string> added = PlatformScripts.Add("Assets/_Game/Platform", PlatformScripts.Namespace());
+                    config = PlatformScripts.FindOrMakeConfig();
+                    report.AppendLine(added.Count > 0 ? $"✓ Platform scripts: {string.Join(", ", added.Select(Path.GetFileNameWithoutExtension))}" : "✓ Platform scripts (already there)");
+                }
 
                 EditorUtility.DisplayProgressBar("Set Up New Game", "Privacy policy + terms (publishing online)", 0.6f);
                 string site = LegalSite.Find();
@@ -75,6 +88,9 @@ namespace Plunkiva.Core.EditorTools
                     AssetDatabase.SaveAssets();
                     report.AppendLine($"✓ {config.name}: privacy + terms links and {config.supportEmail}");
                 }
+                else if (!string.IsNullOrEmpty(answers.privacyUrl))
+                    report.AppendLine("⚠ No PlatformConfig yet (a template game makes its own config when you build it): " +
+                                      "run this again afterwards, or paste the links into the game's config.");
             }
             finally
             {

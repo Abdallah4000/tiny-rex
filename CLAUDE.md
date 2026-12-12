@@ -6,6 +6,11 @@ shader, portrait phone UI built in code. The repo folder is still called "Ghost 
 
 **Read `PROGRESS.md` first**: what was built per milestone, the decisions, and what is left to do.
 
+**Tiny Rex is the source of the studio template `idle-town`** (Plunkiva Studio `Templates/idle-town/`): new games of
+this kind are cloned from this repo with the brand and theme words renamed. Keep theme (names, texts, art) in data,
+builders and art generators, not scattered through rules; when adding a new theme word (a species, a character name),
+add it to `Templates/idle-town/template.json` → themeWords and to TEMPLATE.md.
+
 ## How the owner likes to work
 - Don't guess look and feel: render 2–4 options as images first (scratchpad renderers: Node + `@resvg/resvg-js`
   from `Tools/StoreArt/node_modules`, after `npm install` there; 3D previews with the SDF toon renderer that
