@@ -33,7 +33,10 @@ namespace TinyRex.CameraControl
 
         /// <summary>Farthest zoom-out that still shows the town's details (caps old scenes saved with a bigger value).</summary>
         private const float ZoomOutCap = 15f;
-        private float MaxZoom => Mathf.Max(Mathf.Min(maxZoom, ZoomOutCap), viewOverride);
+        private float MaxZoom => Mathf.Max(Mathf.Min(maxZoom, ZoomOutCap), viewOverride, StudioZoom);
+
+        /// <summary>Editor store-shot tool only: while above 0 the view may zoom out this far and leaves the pan limits.</summary>
+        public static float StudioZoom;
 
         /// <summary>A window view may zoom out further than the player can (so a whole room fits above it); the player's
         /// own pinch or wheel ends it.</summary>
@@ -124,7 +127,7 @@ namespace TinyRex.CameraControl
 
             // pan limits: a window view (room above a window) may aim outside them; afterwards the view eases back in
             var inside = new Vector3(Mathf.Clamp(focus.x, boundsMin.x, boundsMax.x), focus.y, Mathf.Clamp(focus.z, boundsMin.y, boundsMax.y));
-            if (viewOverride <= 0f)
+            if (viewOverride <= 0f && StudioZoom <= 0f)
             {
                 if (dragging || pressed) focus = inside;
                 else focus = Vector3.Lerp(focus, inside, 1f - Mathf.Exp(-8f * dt));

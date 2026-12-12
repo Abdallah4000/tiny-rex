@@ -193,7 +193,7 @@ namespace TinyRex.UI
             if (!card.gameObject.activeSelf || Celebrating) return false;
             flash = 0f;
             flashColor = color;
-            card.SetParent(root.TopLayer, false); // over open windows, same place on screen
+            card.SetParent(root.TopSafeLayer, false); // over open windows, same place on screen (both in the safe area)
             card.SetAsLastSibling();
             title.text = headline;
             flashLine.text = line;

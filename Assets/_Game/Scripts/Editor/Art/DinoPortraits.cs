@@ -49,10 +49,14 @@ namespace TinyRex.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static bool Render(GameObject prefab, string path, Quaternion view, float zoom)
+        /// <summary>Big transparent render of any object straight to a file (store art, not imported as a sprite).</summary>
+        public static bool RenderFile(GameObject source, string filePath, Quaternion view, float zoom, int size) =>
+            Render(source, filePath, view, zoom, size);
+
+        private static bool Render(GameObject prefab, string path, Quaternion view, float zoom, int size = Size)
         {
             var root = new GameObject("PortraitRig") { hideFlags = HideFlags.HideAndDontSave };
-            var rt = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
+            var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
             Light oldSun = RenderSettings.sun;
             try
             {
@@ -109,8 +113,8 @@ namespace TinyRex.EditorTools
 
                 RenderTexture previous = RenderTexture.active;
                 RenderTexture.active = rt;
-                var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-                tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
                 tex.Apply();
                 RenderTexture.active = previous;
                 File.WriteAllBytes(path, tex.EncodeToPNG());

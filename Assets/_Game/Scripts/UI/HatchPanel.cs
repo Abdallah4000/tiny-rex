@@ -72,7 +72,7 @@ namespace TinyRex.UI
                 tw.rectTransform.At(Random.Range(0.05f, 0.95f), Random.Range(0.45f, 0.97f), Vector2.zero, new Vector2(s, s));
                 twinkles.Add(tw);
             }
-            RectTransform body = Ui.Node("Scene", Rt).Stretch(40f, 40f, 90f, 40f);
+            RectTransform body = Ui.Node("Scene", SafeRoot).Stretch(40f, 40f, 90f, 40f); // sky full screen, scene in the safe area
             card = body;
             SetCardHome(false);
             Text heading = Ui.Label(body, "Hatch an egg", 66, Color.white, TextAnchor.MiddleCenter, true, true);

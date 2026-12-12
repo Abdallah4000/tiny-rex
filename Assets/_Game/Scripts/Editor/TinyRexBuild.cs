@@ -143,6 +143,9 @@ namespace TinyRex.EditorTools
                 else
                 {
                     if (string.IsNullOrEmpty(ads.privacyPolicyUrl)) problems.Add("TinyRexAdsConfig: Privacy Policy URL is empty (Google Play requires one).");
+                    if (string.IsNullOrEmpty(ads.termsOfServiceUrl)) warnings.Add("TinyRexAdsConfig: Terms Of Service URL is empty (the Settings row stays hidden).");
+                    if (!ads.useTestAds && (string.IsNullOrEmpty(ads.androidInterstitialId) || string.IsNullOrEmpty(ads.androidRewardedId)))
+                        problems.Add("TinyRexAdsConfig: \"Use Test Ads\" is off but an AdMob ad unit id is empty.");
                     if (ads.useTestAds) warnings.Add("TinyRexAdsConfig: \"Use Test Ads\" is ON. Turn it off for the real release, after the AdMob ids are filled in.");
                 }
 #if !PLK_ADMOB

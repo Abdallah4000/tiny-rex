@@ -34,6 +34,8 @@ namespace TinyRex.UI
         public RectTransform PanelLayer { get; private set; }
         public RectTransform FxLayerRect { get; private set; }
         public RectTransform TopLayer { get; private set; }
+        /// <summary>Over everything, inside the safe area (messages, the quest bar's news).</summary>
+        public RectTransform TopSafeLayer { get; private set; }
 
         private readonly List<Panel> panels = new List<Panel>();
         private HudPanel hud;
@@ -98,15 +100,16 @@ namespace TinyRex.UI
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = referenceResolution * UiScaleDown; // everything ~10% smaller on screen
-            scaler.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<AdaptiveCanvasScaler>().Apply(); // width match on tall phones, height match on tablets
             gameObject.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)transform;
 
             WorldLayer = Ui.Node("World", transform).Stretch();
-            HudLayer = Ui.Node("HUD", transform).Stretch();
-            PanelLayer = Ui.Node("Panels", transform).Stretch();
+            HudLayer = SafeArea.Add(transform, "HUD"); // buttons stay clear of notches and rounded corners
+            PanelLayer = Ui.Node("Panels", transform).Stretch(); // each window keeps its content in the safe area itself
             FxLayerRect = Ui.Node("FX", transform).Stretch();
-            TopLayer = Ui.Node("Top", transform).Stretch();
+            TopLayer = Ui.Node("Top", transform).Stretch(); // full screen: the pointer works in canvas coordinates
+            TopSafeLayer = SafeArea.Add(TopLayer, "Top Safe");
 
             bubbles = new WorldBubbles(this);
             hud = Add(new HudPanel(this));
@@ -133,7 +136,7 @@ namespace TinyRex.UI
             tutorial = new Tutorial(this, guideDialog);
 
             // message chip: white pill with a coloured icon disc, slides in under the quest bar
-            toastBox = Ui.Node("Toast", TopLayer);
+            toastBox = Ui.Node("Toast", TopSafeLayer);
             toastBox.At(0.5f, 0f, new Vector2(0f, ToastY), new Vector2(760f, 96f)); // rises from the bottom of the screen
             Ui.SoftShadow(toastBox, new Color(skin.ink.r, skin.ink.g, skin.ink.b, 0.2f), 16f, 8f);
             Ui.Background(toastBox, skin.paperPill != null ? skin.paperPill : skin.pill, Color.white).raycastTarget = false;
@@ -386,7 +389,7 @@ namespace TinyRex.UI
 
         private void BuildNotice()
         {
-            notice = Ui.Card(TopLayer, Color.white, "Notice");
+            notice = Ui.Card(TopSafeLayer, Color.white, "Notice");
             notice.At(0.5f, 0f, new Vector2(0f, NoticeY), new Vector2(720f, 150f)); // centred above the bottom buttons
             noticeGlow = Ui.Img(notice, skin.softGlow, new Color(skin.yellow.r, skin.yellow.g, skin.yellow.b, 0.45f), "Glow");
             noticeGlow.rectTransform.Stretch(-80f, -80f, -80f, -80f);

@@ -1,0 +1,34 @@
+{
+  "name": "Plunkiva.Core",
+  "rootNamespace": "Plunkiva.Core",
+  "references": [
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.ugui",
+      "expression": "1.0.0",
+      "define": "PLK_UGUI"
+    },
+    {
+      "name": "com.unity.ugui",
+      "expression": "2.0.0",
+      "define": "PLK_TMP"
+    },
+    {
+      "name": "com.unity.textmeshpro",
+      "expression": "1.0.0",
+      "define": "PLK_TMP"
+    }
+  ],
+  "noEngineReferences": false
+}

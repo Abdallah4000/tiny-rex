@@ -142,10 +142,14 @@ namespace TinyRex.UI
         /// <summary>Called every frame while open (for animations).</summary>
         protected virtual void Animate(float dt) { }
 
+        private RectTransform safeRoot;
+        /// <summary>A full-screen child of this panel that follows the phone's safe area (made on first use).</summary>
+        protected RectTransform SafeRoot => safeRoot != null ? safeRoot : safeRoot = SafeArea.Add(Rt);
+
         /// <summary>Card (bottom sheet or centred window) with a title and a close button. Returns the body rect.</summary>
         protected RectTransform MakeCard(string title, float height, bool bottomSheet, out Text titleLabel)
         {
-            card = Ui.Card(Rt, skin.card, "Card");
+            card = Ui.Card(SafeRoot, skin.card, "Card");
             if (bottomSheet) card.At(0.5f, 0f, new Vector2(0f, 24f), new Vector2(1040f, height));
             else card.At(0.5f, 0.5f, new Vector2(0f, 40f), new Vector2(980f, height));
             card.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // eats clicks so the backdrop doesn't close
@@ -207,10 +211,12 @@ namespace TinyRex.UI
             bottomShade.rectTransform.Stretch(-200f, -200f, 0f, -120f);
             bottomShade.rectTransform.anchorMax = new Vector2(1f, 0.16f);
             SetCardHome(false);
+            // the paper fills the whole screen; the header and the body stay inside the safe area (notches, corners)
+            RectTransform content = SafeArea.Add(card, "Content");
 
             // header "museum label": a slim parchment band with brass bolts and a brown rule under it,
             // the title centred between two little bones, brass close on the right
-            RectTransform header = Ui.Node("Header", card);
+            RectTransform header = Ui.Node("Header", content);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
@@ -220,7 +226,7 @@ namespace TinyRex.UI
             Ui.SoftShadow(header, new Color(0.2f, 0.12f, 0.05f, 0.3f), 14f, 6f);
             Image band = Ui.Img(header, skin.paperTile, new Color(1f, 0.97f, 0.9f), "Band");
             if (skin.paperTile != null) band.type = Image.Type.Tiled;
-            band.rectTransform.Stretch();
+            band.rectTransform.Stretch(0f, 0f, -400f, 0f); // reaches up behind a notch to the screen's top edge
             band.raycastTarget = true;
             Image rule = Ui.Img(header, null, new Color(0.61f, 0.44f, 0.28f), "Rule");
             rule.rectTransform.anchorMin = new Vector2(0f, 0f);
@@ -268,7 +274,7 @@ namespace TinyRex.UI
             Image x = close.transform.Find("Icon")?.GetComponent<Image>();
             if (x != null) x.color = new Color(0.72f, 0.33f, 0.25f);
 
-            return Ui.Node("Body", card).Stretch(24f, 24f, HeaderHeight + 20f, 24f);
+            return Ui.Node("Body", content).Stretch(24f, 24f, HeaderHeight + 20f, 24f);
         }
 
         /// <summary>A section title inside a vertical list (e.g. "Beds & spots", "Decorations").</summary>

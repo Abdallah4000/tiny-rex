@@ -32,6 +32,15 @@ namespace TinyRex.Platform
         public void Initialize(Action<bool> onReady)
         {
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
+            // Settings → "Privacy choices" (Google requires it where consent applies)
+            TinyRex.Core.PrivacyOptions.Required = () =>
+                ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+            TinyRex.Core.PrivacyOptions.Show = done => ConsentForm.ShowPrivacyOptionsForm(error =>
+            {
+                if (error != null) Debug.Log("[Ads] privacy options error: " + error.Message);
+                if (ConsentInformation.CanRequestAds()) StartAds(null);
+                done?.Invoke(error?.Message);
+            });
             ConsentInformation.Update(new ConsentRequestParameters(), updateError =>
             {
                 if (updateError != null) Debug.Log("[Ads] consent update error: " + updateError.Message);

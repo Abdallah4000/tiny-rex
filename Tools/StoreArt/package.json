@@ -1,0 +1,9 @@
+{
+  "name": "tinyrex-storeart",
+  "private": true,
+  "description": "Tiny Rex logo, loading screen, icon and Google Play art (node storeart.js)",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "opentype.js": "^1.3.4"
+  }
+}

@@ -7,9 +7,7 @@
 // Writes TinyRexRounded-Regular.ttf (body text) and TinyRexRounded-Bold.ttf (titles, buttons, numbers).
 const fs = require('fs');
 const path = require('path');
-let opentype;
-try { opentype = require('opentype.js'); }
-catch { opentype = require('D:/studio projects/Mochiplop/Tools/FontGenerator/node_modules/opentype.js'); }
+const opentype = require('opentype.js'); // npm install in this folder first
 
 const STEPS = 96;   // segments per full ellipse
 const CAP = 20;     // segments per round end cap

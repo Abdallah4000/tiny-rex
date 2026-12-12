@@ -50,6 +50,41 @@ Unity 6.6 (6000.6.11f1) · URP · Android first (portrait) · Plunkiva Studio
 - **Small motion scripts:** `Sway` (palms), `Bob` (eggs), `SmokePuffs` (volcano), `DinoIdleVisual` (breathing,
   blinking, sleeping).
 
+## New repo: github.com/Abdallah4000/tiny-rex (2026-12-12)
+- Moved from the old `Ghost-Hotel-Tycoon` repo; `tiny-rex/phase-1` merged into `main`.
+- Self-contained: Core Kit 0.9.0 is now an embedded package (`Packages/com.plunkiva.corekit`, copied from the
+  Plunkiva-Studio repo, commit 9142d68) instead of `file:D:/Plunkiva Studio/CoreKit`; the font tool no longer
+  falls back to Mochiplop's node_modules.
+- Generated folders (meshes, materials, UI sprites, rendering, data, prefabs, resources, scenes, generated audio)
+  are ignored: Tiny Rex → Update Project rebuilds them on a fresh clone. See CLAUDE.md → Repo.
+
+## Publish prep: screen fit, loading screen, legal, store art (2026-12-11)
+- **UI fits every phone:** `UI/ScreenFit.cs`. `AdaptiveCanvasScaler` matches the width on phones taller than 9:16 (the
+  layout always has its 1080 width; extra height is free space) and the height on wider screens (tablets). The old fixed
+  0.5 match shrank the width on tall phones: top bar items overlapped, sheets went past the sides. `SafeArea` keeps
+  content clear of notches and rounded corners: HUD layer, `UIRoot.TopSafeLayer` (toast, notice, quest-bar news),
+  `Panel.SafeRoot` (cards), full-screen pages' header + body (the paper and the header band still reach the edges),
+  the hatch scene. TopLayer stays full screen (the pointer works in canvas coordinates).
+- **Loading screen** (`UI/LoadingScreen.cs`, started by `BootLoader`): key art filling any screen shape, logo pops in
+  and floats, parchment bar with a green fill and a rex hopping on its tip, percentage, rotating tips, studio + version.
+  Loads the Town async, at least 2.2 s, finishes after the town's first frames, then fades. Unity splash off.
+- **Art from code** (`Tools/StoreArt/storeart.js`, composed from the game's renders + font): Art/Loading (background,
+  logo, bar pieces, wired by `StoreAssetsSetup` in Update Project), Art/Icon (1024 icon + Android adaptive layers, set in
+  Player Settings unless you have your own icon), StoreArt/GooglePlay (icon 512, feature graphic, 5 framed
+  screenshots). F12 in Play mode saves real captures to StoreArt/raw (`StoreScreenshotKey`), which the script frames.
+- **Legal:** `StoreArt/legal/privacy.html` + `terms.html` (host them, then fill `TinyRexAdsConfig`: privacy URL, terms
+  URL, support e-mail). Settings: Privacy policy, Terms of service, and "Privacy choices (ads)" (Google UMP form, only
+  where required; `Core/PrivacyOptions`, set by the AdMob provider). Settings link rows now flow without gaps.
+- **Owner steps:** PUBLISHING.md (hosting, AdMob, IAP, build, Play Console forms, 12-tester closed test, store text).
+- **Round 2 (owner: logo and screenshots not catchy enough):** Tools/StoreArt has its own npm setup (resvg + opentype.js)
+  and two display fonts (Luckiest Guy, Apache 2.0; Lilita One, OFL; licences in fonts/). `logo.js`: letters as real
+  outlines with bounce/tilt, 3D extrusion, ink outline, glossy rim, dino spots and back plates; 3 options rendered
+  (StoreArt/logo/LogoOptions.png: A Dino Skin, B Hatch!, C Town Badge), waiting for the owner's pick.
+  `shots.js`: full-screen real captures with big 3D captions and a hero dino (town, hatch, bedroom, cafe, wardrobe).
+  Unity **Tiny Rex → Store Shots** (`Editor/StoreShots.cs`): 2048 px hero renders (`DinoPortraits.RenderFile`), a
+  showcase town grown with the game's own rules (save backed up / restored), sleepy nursery, camera framing
+  (`IsoCameraController.StudioZoom`), 2160×3840 captures with or without the UI into StoreArt/raw.
+
 ## Shop art, No Ads button, dino clothes per dino (2026-12-09, not committed yet)
 - **No Ads button on the main screen:** brass button on the right above Boost (mirrors Map), new "AD" + red strike
   icon (`UISkin.noAdsIcon`); hidden once bought, and where there's no store or no ads (web / itch.io).

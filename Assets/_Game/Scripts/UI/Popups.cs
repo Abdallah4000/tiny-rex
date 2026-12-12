@@ -175,6 +175,12 @@ namespace TinyRex.UI
         private readonly Switch[] switches;
         private readonly Text resetLabel, noAdsLabel, restoreLabel;
         private float resetArmedUntil;
+        private const float RowStep = 140f, FirstLinkY = 300f + 3f * RowStep + 30f;
+        /// <summary>Link rows in order; a row shows while its condition is true (null = always).</summary>
+        private readonly System.Collections.Generic.List<(RectTransform row, System.Func<bool> visible)> links =
+            new System.Collections.Generic.List<(RectTransform, System.Func<bool>)>();
+
+        private static RectTransform Row(Text label) => (RectTransform)label.transform.parent;
 
         public SettingsPanel(UIRoot root) : base(root, "Settings", true)
         {
@@ -190,30 +196,35 @@ namespace TinyRex.UI
 
             switches = new[]
             {
-                Row(body, 320f, "Sound", skin.needs[1], skin.orange, () => AudioManager.SoundOn, () => AudioManager.SoundOn = !AudioManager.SoundOn),
-                Row(body, 470f, "Music", skin.star, skin.purple, () => AudioManager.MusicOn, () => AudioManager.MusicOn = !AudioManager.MusicOn),
-                Row(body, 620f, "Vibration", skin.bolt, skin.blue, () => Haptics.Enabled, () => Haptics.Enabled = !Haptics.Enabled),
+                Row(body, 300f, "Sound", skin.needs[1], skin.orange, () => AudioManager.SoundOn, () => AudioManager.SoundOn = !AudioManager.SoundOn),
+                Row(body, 300f + RowStep, "Music", skin.star, skin.purple, () => AudioManager.MusicOn, () => AudioManager.MusicOn = !AudioManager.MusicOn),
+                Row(body, 300f + 2f * RowStep, "Vibration", skin.bolt, skin.blue, () => Haptics.Enabled, () => Haptics.Enabled = !Haptics.Enabled),
             };
 
-            float y = 800f;
+            // link rows: placed one under the other in Refresh, skipping the ones this phone doesn't need
+            var config = Resources.Load<TinyRex.Core.AdsConfig>(TinyRex.Core.AdsConfig.ResourceName);
             // no ads (real money) and restoring purchases on a new phone
-            noAdsLabel = LinkRow(body, y, "Remove ads", skin.close, skin.orange, () =>
+            noAdsLabel = LinkRow(body, 0f, "Remove ads", skin.close, skin.orange, () =>
             {
                 if (root.Town.SaveData.noAds) root.Toast("Ads are already off. Thank you!");
                 else root.Purchases?.Buy(Products.NoAds);
             }, skin.ink);
-            y += 150f;
-            restoreLabel = LinkRow(body, y, "Restore purchases", skin.check, skin.blue, () => root.Purchases?.Restore(), skin.ink);
-            y += 150f;
-            // the privacy page (Google Play requires it to be reachable in the game): the skin's link, or the ads config's
-            string privacy = !string.IsNullOrEmpty(skin.privacyUrl) ? skin.privacyUrl
-                : Resources.Load<TinyRex.Core.AdsConfig>(TinyRex.Core.AdsConfig.ResourceName)?.privacyPolicyUrl;
+            links.Add((Row(noAdsLabel), () => root.StoreAvailable && UIRoot.AdsAvailable)); // no store on the web, no ads on itch.io
+            restoreLabel = LinkRow(body, 0f, "Restore purchases", skin.check, skin.blue, () => root.Purchases?.Restore(), skin.ink);
+            links.Add((Row(restoreLabel), () => root.StoreAvailable));
+            // the privacy page and the terms (Google Play wants them reachable in the game): the skin's link, or the ads config's
+            string privacy = !string.IsNullOrEmpty(skin.privacyUrl) ? skin.privacyUrl : config != null ? config.privacyPolicyUrl : null;
             if (!string.IsNullOrEmpty(privacy))
-            {
-                LinkRow(body, y, "Privacy policy", skin.check, skin.green, () => Application.OpenURL(privacy), skin.ink);
-                y += 150f;
-            }
-            resetLabel = LinkRow(body, y, "Reset progress", skin.close, skin.red, Reset, skin.red);
+                links.Add((Row(LinkRow(body, 0f, "Privacy policy", skin.check, skin.green, () => Application.OpenURL(privacy), skin.ink)), null));
+            string terms = config != null ? config.termsOfServiceUrl : null;
+            if (!string.IsNullOrEmpty(terms))
+                links.Add((Row(LinkRow(body, 0f, "Terms of service", skin.check, skin.green, () => Application.OpenURL(terms), skin.ink)), null));
+            // ad consent (EEA / UK): Google's form, only where the player's region needs it
+            links.Add((Row(LinkRow(body, 0f, "Privacy choices (ads)", skin.gear, skin.purple, () =>
+                TinyRex.Core.PrivacyOptions.Show?.Invoke(error => { if (error != null) root.Toast("Can't open it right now. Try again soon."); }), skin.ink)),
+                () => TinyRex.Core.PrivacyOptions.IsRequired));
+            resetLabel = LinkRow(body, 0f, "Reset progress", skin.close, skin.red, Reset, skin.red);
+            links.Add((Row(resetLabel), null));
             Text version = Ui.Label(body, $"{Application.productName} {Application.version} · Plunkiva Studio", 26, skin.soft, TextAnchor.MiddleCenter, false);
             version.rectTransform.At(0.5f, 0f, new Vector2(0f, 10f), new Vector2(900f, 40f));
         }
@@ -275,9 +286,17 @@ namespace TinyRex.UI
             SetText(resetLabel, Time.unscaledTime < resetArmedUntil ? "Tap again to delete everything" : "Reset progress");
             Purchases p = root.Purchases;
             SetText(noAdsLabel, root.Town.SaveData.noAds ? "Ads removed. Thank you!" : $"Remove ads  ({(p != null ? p.PriceOf(Products.NoAds) : Products.DefaultPrice(Products.NoAds))})");
-            // no store on the web (and no ads on itch.io): those rows aren't shown there
-            noAdsLabel.transform.parent.gameObject.SetActive(root.StoreAvailable && UIRoot.AdsAvailable);
-            restoreLabel.transform.parent.gameObject.SetActive(root.StoreAvailable);
+            // the link rows one under the other, without gaps for the hidden ones
+            float y = FirstLinkY;
+            foreach (var (row, visible) in links)
+            {
+                bool on = visible == null || visible();
+                if (row.gameObject.activeSelf != on) row.gameObject.SetActive(on);
+                if (!on) continue;
+                row.offsetMin = new Vector2(0f, -y - 128f);
+                row.offsetMax = new Vector2(0f, -y);
+                y += RowStep;
+            }
         }
 
         private void Reset()

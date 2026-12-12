@@ -112,3 +112,22 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Tiny Rex: Unity crash-recovery scenes and Node tool dependencies (restore with npm install)
+/[Aa]ssets/_Recovery*
+node_modules/
+
+# Tiny Rex: rebuilt by Tiny Rex -> Update Project (folder + its .meta)
+/Assets/_Game/Art/Meshes*
+/Assets/_Game/Art/Materials*
+/Assets/_Game/Art/UI*
+/Assets/_Game/Art/Rendering*
+/Assets/_Game/Art/VFX*
+/Assets/_Game/Audio/Generated*
+/Assets/_Game/Data*
+/Assets/_Game/Prefabs*
+/Assets/_Game/Resources*
+/Assets/_Game/Scenes*
+
+# Claude Code personal settings
+.claude/settings.local.json

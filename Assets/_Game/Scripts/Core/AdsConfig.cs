@@ -21,6 +21,10 @@ namespace TinyRex.Core
         [Header("Privacy")]
         [Tooltip("Your privacy policy web page (required by Google Play and AdMob).")]
         public string privacyPolicyUrl = "";
+        [Tooltip("Your terms of service web page (shown in Settings next to the privacy policy).")]
+        public string termsOfServiceUrl = "";
+        [Tooltip("Support e-mail shown on the store page and opened from Settings → Contact us.")]
+        public string supportEmail = "";
 
         [Header("Testing")]
         [Tooltip("Use Google's public TEST ad units. Turn OFF only for the release build, after your real ids are filled in. " +

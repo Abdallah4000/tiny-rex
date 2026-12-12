@@ -1,0 +1,13 @@
+{
+  "name": "Plunkiva.Core.Editor",
+  "rootNamespace": "Plunkiva.Core.EditorTools",
+  "references": [
+    "Plunkiva.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}

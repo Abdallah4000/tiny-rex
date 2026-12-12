@@ -142,6 +142,7 @@ namespace TinyRex.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, PackageId);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            StoreAssetsSetup.ApplyPlayerArt(); // app icon, no Unity splash (the loading screen comes first)
         }
 
         private static void BuildBootScene()
@@ -163,6 +164,7 @@ namespace TinyRex.EditorTools
             var lso = new SerializedObject(loader);
             lso.FindProperty("firstScene").stringValue = Path.GetFileNameWithoutExtension(TinyRexTownBuilder.ScenePath);
             lso.ApplyModifiedPropertiesWithoutUndo();
+            StoreAssetsSetup.WireLoadingScreen(loader); // key art, logo, loading bar
 
             // Shown for a frame while the Town loads.
             var camGo = new GameObject("Boot Camera") { tag = "MainCamera" };
